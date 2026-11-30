@@ -1,7 +1,8 @@
-import { nativeTheme } from 'electron';
+import { nativeTheme, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
+import { logWarn } from '../../shared/logger';
 
 import { applyKeepWindowOnBlur } from '../lifecycle/window';
 import { setX11Backend } from '../ozone';
@@ -17,6 +18,7 @@ vi.mock('../lifecycle/window', () => ({
 
 vi.mock('../../shared/logger', () => ({
   logInfo: vi.fn(),
+  logWarn: vi.fn(),
 }));
 
 const onMock = vi.fn();
@@ -32,7 +34,7 @@ vi.mock('electron', () => ({
     setLoginItemSettings: vi.fn(),
   } satisfies Pick<Electron.App, 'isPackaged' | 'setLoginItemSettings'>,
   shell: {
-    openExternal: vi.fn(),
+    openExternal: vi.fn(async () => undefined),
   } satisfies Pick<Electron.Shell, 'openExternal'>,
   powerMonitor: {
     on: vi.fn(),
@@ -158,6 +160,56 @@ describe('main/handlers/system.ts', () => {
       webContentsSend.mockClear();
       lockHandler?.();
       expect(webContentsSend).toHaveBeenCalledWith(EVENTS.SYSTEM_SLEEP);
+    });
+  });
+
+  describe('OPEN_EXTERNAL', () => {
+    function openExternal(payload: unknown) {
+      registerSystemHandlers(menubar);
+      const call = onMock.mock.calls.find(([event]) => event === EVENTS.OPEN_EXTERNAL);
+      if (!call) {
+        throw new Error('OPEN_EXTERNAL handler not registered');
+      }
+      call[1]({}, payload);
+    }
+
+    it.each([
+      ['HTTPS://GitHub.com/gitify-app/gitify', 'https://github.com/gitify-app/gitify', true],
+      ['http://git.internal:3000/issues/42', 'http://git.internal:3000/issues/42', false],
+    ])('opens %s in the default browser', (url, expected, activate) => {
+      openExternal({ url, activate });
+
+      expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(expected, { activate });
+    });
+
+    it.each(['file:///example.txt', 'gitify:example', '//example.com', '/issues/42', 'https://'])(
+      'does not open unsupported or malformed URL %s',
+      (url) => {
+        openExternal({ url, activate: true });
+
+        expect(shell.openExternal).not.toHaveBeenCalled();
+      },
+    );
+
+    it('ignores malformed IPC payloads', () => {
+      openExternal(undefined);
+      openExternal(null);
+      openExternal({ url: 42, activate: true });
+      openExternal({ url: 'https://example.com', activate: 'true' });
+
+      expect(shell.openExternal).not.toHaveBeenCalled();
+    });
+
+    it('handles failures to open the default browser', async () => {
+      vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('no browser'));
+
+      openExternal({ url: 'https://example.com', activate: true });
+      await Promise.resolve();
+
+      expect(logWarn).toHaveBeenCalledWith(
+        'main:open-external',
+        'Failed to open link in the default browser',
+      );
     });
   });
 

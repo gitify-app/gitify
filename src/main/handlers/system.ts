@@ -2,7 +2,7 @@ import { app, nativeTheme, powerMonitor, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
-import { logInfo } from '../../shared/logger';
+import { logInfo, logWarn } from '../../shared/logger';
 
 import { handleMainEvent, onMainEvent, sendRendererEvent } from '../events';
 import { applyKeepWindowOnBlur, applyWindowVibrancy } from '../lifecycle/window';
@@ -82,9 +82,22 @@ export function registerSystemHandlers(mb: Menubar): void {
   /**
    * Open the given URL in the user's default browser, with an option to activate the app.
    */
-  onMainEvent(EVENTS.OPEN_EXTERNAL, (_, { url, activate }) =>
-    shell.openExternal(url, { activate }),
-  );
+  onMainEvent(EVENTS.OPEN_EXTERNAL, (_, payload) => {
+    const { url, activate } = payload ?? {};
+    if (typeof url !== 'string' || typeof activate !== 'boolean') {
+      return;
+    }
+
+    // Validate at the IPC boundary; the renderer's link filter is not a security boundary.
+    const target = URL.parse(url);
+    if (!target || (target.protocol !== 'https:' && target.protocol !== 'http:')) {
+      return;
+    }
+
+    void shell.openExternal(target.href, { activate }).catch(() => {
+      logWarn('main:open-external', 'Failed to open link in the default browser');
+    });
+  });
 
   /**
    * Update the application's auto-launch setting based on the provided configuration.
