@@ -1,5 +1,26 @@
 # Changelog
 
+## [8.3.1](https://github.com/gitify-app/gitify/compare/v8.3.0...v8.3.1) (2026-12-01)
+
+
+### 🐛 Bug Fixes
+
+* **security:** validate external links in the main process ([#3755](https://github.com/gitify-app/gitify/issues/3755)) ([5fd9286](https://github.com/gitify-app/gitify/commit/5fd9286f9241fafc84ab05231b18a71d83b2a72e))
+* show update download status in tray menu ([#3735](https://github.com/gitify-app/gitify/issues/3735)) ([b1d3b76](https://github.com/gitify-app/gitify/commit/b1d3b7629fb4e32a5e1ad65188dd795e4cf54a69))
+
+
+### 🤖 Continuous Integration
+
+* use self-repository references for reusable workflows ([#3733](https://github.com/gitify-app/gitify/issues/3733)) ([e382d54](https://github.com/gitify-app/gitify/commit/e382d54659387d579458a45daa7e97ddca115866))
+
+
+### 📦 Dependency Updates (Core)
+
+* **deps-core:** update @octokit/graphql to v9.0.6 ([#3752](https://github.com/gitify-app/gitify/issues/3752)) ([af54283](https://github.com/gitify-app/gitify/commit/af542836f377b1770588076874b397bc14a26e97))
+* **deps-core:** update @primer/octicons-react to v19.43.0 ([#3744](https://github.com/gitify-app/gitify/issues/3744)) ([cb2d68f](https://github.com/gitify-app/gitify/commit/cb2d68fc2382b70e0b6c7b4943c62688040d6011))
+* **deps-core:** update @primer/react to v38.47.0 ([#3745](https://github.com/gitify-app/gitify/issues/3745)) ([c606154](https://github.com/gitify-app/gitify/commit/c606154e0b639b9f1dc9740d2174249002d15863))
+* **deps-core:** update electron to v45.5.0 ([#3746](https://github.com/gitify-app/gitify/issues/3746)) ([f1a6316](https://github.com/gitify-app/gitify/commit/f1a6316129487997c7ba484a8773d701525e57ae))
+
 ## [8.3.0](https://github.com/gitify-app/gitify/compare/v8.2.0...v8.3.0) (2026-11-25)
 
 
