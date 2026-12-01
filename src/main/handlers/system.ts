@@ -7,7 +7,7 @@ import { logInfo, logWarn } from '../../shared/logger';
 import { handleMainEvent, onMainEvent, sendRendererEvent } from '../events';
 import { applyKeepWindowOnBlur, applyWindowVibrancy } from '../lifecycle/window';
 import { setX11Backend } from '../ozone';
-import { isDevMode } from '../utils';
+import { isDevMode, sanitizeExternalUrl } from '../utils';
 
 /**
  * Register IPC handlers for OS-level system operations.
@@ -89,13 +89,13 @@ export function registerSystemHandlers(mb: Menubar): void {
     }
 
     // Validate at the IPC boundary; the renderer's link filter is not a security boundary.
-    const target = URL.parse(url);
-    if (!target || (target.protocol !== 'https:' && target.protocol !== 'http:')) {
+    const safeUrl = sanitizeExternalUrl(url);
+    if (!safeUrl) {
       return;
     }
 
-    void shell.openExternal(target.href, { activate }).catch(() => {
-      logWarn('main:open-external', 'Failed to open link in the default browser');
+    void shell.openExternal(safeUrl, { activate }).catch(() => {
+      logWarn('main:open-external', 'Failed to open external link');
     });
   });
 

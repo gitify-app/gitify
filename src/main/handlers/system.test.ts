@@ -182,14 +182,18 @@ describe('main/handlers/system.ts', () => {
       expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(expected, { activate });
     });
 
-    it.each(['file:///example.txt', 'gitify:example', '//example.com', '/issues/42', 'https://'])(
-      'does not open unsupported or malformed URL %s',
-      (url) => {
-        openExternal({ url, activate: true });
+    it.each([
+      'file:///example.txt',
+      'gitify:example',
+      '//example.com',
+      '/issues/42',
+      'https://',
+      'https://user:password@example.com',
+    ])('does not open unsupported or malformed URL %s', (url) => {
+      openExternal({ url, activate: true });
 
-        expect(shell.openExternal).not.toHaveBeenCalled();
-      },
-    );
+      expect(shell.openExternal).not.toHaveBeenCalled();
+    });
 
     it('ignores malformed IPC payloads', () => {
       openExternal(undefined);
@@ -206,10 +210,7 @@ describe('main/handlers/system.ts', () => {
       openExternal({ url: 'https://example.com', activate: true });
       await Promise.resolve();
 
-      expect(logWarn).toHaveBeenCalledWith(
-        'main:open-external',
-        'Failed to open link in the default browser',
-      );
+      expect(logWarn).toHaveBeenCalledWith('main:open-external', 'Failed to open external link');
     });
   });
 

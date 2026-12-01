@@ -16,6 +16,33 @@ export function isDevMode(): boolean {
   return !app.isPackaged;
 }
 
+/** Protocols that external links are allowed to use. */
+const ALLOWED_EXTERNAL_PROTOCOLS = new Set(['http:', 'https:']);
+
+/**
+ * Validates and normalizes a URL before it is handed to the operating system.
+ *
+ * Only absolute HTTP(S) URLs are accepted. Relative URLs, non-web schemes
+ * (e.g. `file:`, `javascript:` or custom app protocols) and URLs with embedded
+ * credentials are rejected.
+ *
+ * @param value - The URL to validate.
+ * @returns The normalized URL, or `null` when it is not safe to open.
+ */
+export function sanitizeExternalUrl(value: string): string | null {
+  const url = URL.parse(value);
+
+  if (!url || !ALLOWED_EXTERNAL_PROTOCOLS.has(url.protocol)) {
+    return null;
+  }
+
+  if (url.hostname === '' || url.username !== '' || url.password !== '') {
+    return null;
+  }
+
+  return url.href;
+}
+
 /**
  * Capture the current window contents and save a PNG file to the user's home directory.
  * The filename includes an ISO timestamp and the application name.
