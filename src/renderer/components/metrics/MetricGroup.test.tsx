@@ -1,3 +1,5 @@
+import userEvent from '@testing-library/user-event';
+
 import { renderWithProviders } from '../../__helpers__/test-utils';
 import { mockGitifyNotification } from '../../__mocks__/notifications-mocks';
 import { mockSettings } from '../../__mocks__/state-mocks';
@@ -200,7 +202,9 @@ describe('renderer/components/metrics/MetricGroup.tsx', () => {
       settings: { ...mockSettings, showPills: true },
     });
 
-    const textContent = tree.container.textContent;
+    await userEvent.hover(tree.getByRole('button', { name: /labels/ }));
+
+    const textContent = tree.getByRole('tooltip').textContent;
     expect(textContent).toContain('Priority: High');
     expect(textContent).toContain('enhancement');
     expect(textContent.indexOf('Priority: High')).toBeLessThan(textContent.indexOf('enhancement'));
