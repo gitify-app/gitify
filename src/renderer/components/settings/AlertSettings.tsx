@@ -11,6 +11,7 @@ import { SectionHeading } from '../primitives/SectionHeading';
 
 import { VolumeDownIcon } from '../../icons/VolumeDownIcon';
 import { VolumeUpIcon } from '../../icons/VolumeUpIcon';
+import { sendTestNotification } from '../../utils/system/native';
 import {
   canDecreaseVolume,
   canIncreaseVolume,
@@ -51,6 +52,19 @@ export function AlertSettings() {
             'Display native operating system notifications for new unread notifications.',
           )}
         />
+
+        <SettingsRow
+          label={t('settings.alerts.test_desktop', 'Test desktop notifications')}
+          name="testDesktopNotifications"
+          tooltip={t(
+            'settings.alerts.test_desktop_help',
+            'Send a sample desktop notification to see how alerts appear on this device. The notification sound plays too when it is enabled.',
+          )}
+        >
+          <Button onClick={sendTestNotification} size="small">
+            {t('native.send_test', 'Send test notification')}
+          </Button>
+        </SettingsRow>
 
         <SettingsToggle
           checked={playSound}

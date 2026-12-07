@@ -5,10 +5,33 @@ import {
   NATIVE_NOTIFICATION_SUMMARY_ID,
 } from '../../../shared/nativeNotifications';
 
+import useSettingsStore from '../../stores/useSettingsStore';
+
 import type { GitifyNotification } from '../../types';
 
 import i18n from '../../i18n';
 import { getAccountUUID } from '../auth/utils';
+import { raiseSoundNotification } from './audio';
+
+/**
+ * Sends a desktop notification without creating a notification thread, with
+ * the notification sound when it is enabled, at the configured volume.
+ */
+export function sendTestNotification(): void {
+  window.gitify.nativeNotifications.show({
+    // A fresh identity per send: republishing one identity makes the main
+    // process remove it first, and that removal can swallow the new banner.
+    id: `test-${Date.now()}`,
+    title: i18n.t('native.test_title', 'Gitify test notification'),
+    body: i18n.t('native.test_body', 'Desktop notifications from Gitify appear here.'),
+  });
+
+  const { playSound, notificationVolume } = useSettingsStore.getState();
+
+  if (playSound) {
+    void raiseSoundNotification(notificationVolume);
+  }
+}
 
 /**
  * Build the structured payload for one notification.
