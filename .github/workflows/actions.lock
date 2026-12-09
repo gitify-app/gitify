@@ -20,7 +20,7 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'voidzero-dev/setup-vp@v1.22.0'
     '.github/workflows/release.yml':
-        - 'googleapis/release-please-action@v5.0.0'
+        - 'googleapis/release-please-action@v5.0.1'
     '.github/workflows/renovate.yml': []
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
@@ -71,9 +71,9 @@ dependencies:
         commit: 'sha1-33d7b85da1a04171e211befe2c739303b9a4c066'
         owner_id: 9919
         repo_id: 259445878
-    'googleapis/release-please-action@v5.0.0':
-        ref: 'v5.0.0'
-        commit: 'sha1-45996ed1f6d02564a971a2fa1b5860e934307cf7'
+    'googleapis/release-please-action@v5.0.1':
+        ref: 'v5.0.1'
+        commit: 'sha1-21a2b05a5faf3c5fea4996318c611f7d506ce848'
         owner_id: 16785467
         repo_id: 262236530
     'sonarsource/sonarqube-scan-action@v8.5.1':
