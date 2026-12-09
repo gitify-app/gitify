@@ -25,7 +25,7 @@ overrides:
   # Force patched versions of transitive dev-tooling deps pulled in by
   # react-devtools (old electron/got/cross-spawn) so they don't trip security
   # scanners. None of these ship in the packaged app.
-  cross-spawn: '7.1.2'
+  cross-spawn: '8.0.0'
   got: '11.8.6'
   electron: 'catalog:'
   vite@*: 'catalog:'
