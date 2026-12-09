@@ -240,8 +240,8 @@ importers:
         specifier: 3.2.0
         version: 3.2.0(graphql@17.1.0)
       '@legendapp/list':
-        specifier: 3.9.2
-        version: 3.9.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: 3.9.3
+        version: 3.9.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@octokit/core':
         specifier: 7.0.8
         version: 7.0.8
@@ -1052,8 +1052,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@legendapp/list@3.9.2':
-    resolution: {integrity: sha512-xIrVg6Oy1UKbYXQPc2yBfWEWBFT6T+dZ4WOSUUKmOXSkr9PhcTRjmg03vGDZJBvLoN592bzgWqAo61vKig5KLg==}
+  '@legendapp/list@3.9.3':
+    resolution: {integrity: sha512-HCv1hHoHLvvRrTszmuKGbxwqtWp+4dRwCyTOXiTzIc1M3Te9D2PrGWOP4XmEeZgufVGKzb035WBzySrF+RQ/1w==}
     peerDependencies:
       react: '*'
       react-dom: '*'
@@ -5578,7 +5578,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@legendapp/list@3.9.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@legendapp/list@3.9.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       use-sync-external-store: 1.7.0(react@19.3.1)
