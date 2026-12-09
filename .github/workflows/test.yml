@@ -52,7 +52,7 @@ jobs:
     # matching browser build. `scripts/visual.sh` derives the image from it for
     # local runs, and `src/main/ciDependencyCompatibility.test.ts` asserts the
     # two stay in sync so the version cannot drift unnoticed.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+    container: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
 
     steps:
       - name: Checkout
