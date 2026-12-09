@@ -103,7 +103,7 @@
     "@octokit/openapi-types": "29.0.1",
     "@octokit/plugin-paginate-rest": "16.0.0",
     "@octokit/plugin-rest-endpoint-methods": "18.0.0",
-    "@octokit/request": "10.0.16",
+    "@octokit/request": "10.0.19",
     "@octokit/request-error": "7.1.2",
     "@octokit/types": "18.0.0",
     "@parcel/watcher": "2.6.0",
