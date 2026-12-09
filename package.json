@@ -100,7 +100,7 @@
     "@octokit/core": "7.0.8",
     "@octokit/graphql": "9.0.6",
     "@octokit/oauth-methods": "6.0.5",
-    "@octokit/openapi-types": "29.0.1",
+    "@octokit/openapi-types": "30.0.0",
     "@octokit/plugin-paginate-rest": "16.0.0",
     "@octokit/plugin-rest-endpoint-methods": "18.0.0",
     "@octokit/request": "10.0.19",
