@@ -8,6 +8,7 @@ import { useSettingsStore } from '../../stores';
 
 import type { Percentage } from '../../types';
 
+import * as audio from '../../utils/system/audio';
 import { AlertSettings } from './AlertSettings';
 
 describe('renderer/components/settings/AlertSettings.tsx', () => {
@@ -42,6 +43,50 @@ describe('renderer/components/settings/AlertSettings.tsx', () => {
         'Play a sound when new unread notifications arrive after filtering. Use the notification volume controls to adjust the sound level.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('explains the test notification in its help tooltip', async () => {
+    renderWithProviders(<AlertSettings />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Help: Test desktop notifications' }));
+
+    expect(
+      screen.getByText(
+        'Send a sample desktop notification to see how alerts appear on this device. The notification sound plays too when it is enabled.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('sends one test notification without enabling desktop notifications', async () => {
+    const show = vi.mocked(window.gitify.nativeNotifications.show);
+    show.mockClear();
+    renderWithProviders(<AlertSettings />, {
+      settings: { ...mockSettings, showNotifications: false },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send test notification' }));
+
+    expect(show).toHaveBeenCalledExactlyOnceWith({
+      id: expect.stringMatching(/^test-\d+$/),
+      title: 'Gitify test notification',
+      body: 'Desktop notifications from Gitify appear here.',
+    });
+    expect(useSettingsStore.getState().showNotifications).toBe(false);
+  });
+
+  it.each([
+    [true, [[35]]],
+    [false, []],
+  ])('plays the test sound at the current volume when sound is %s', async (playSound, calls) => {
+    const raiseSound = vi.spyOn(audio, 'raiseSoundNotification').mockResolvedValue();
+    renderWithProviders(<AlertSettings />, {
+      settings: { ...mockSettings, playSound, notificationVolume: 35 as Percentage },
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send test notification' }));
+
+    expect(raiseSound.mock.calls).toEqual(calls);
+    raiseSound.mockRestore();
   });
 
   it('shows notification volume and its tooltip when sound is enabled', async () => {
