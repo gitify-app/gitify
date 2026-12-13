@@ -109,7 +109,7 @@
     "@parcel/watcher": "2.6.0",
     "@primer/css": "22.3.4",
     "@primer/octicons-react": "19.43.1",
-    "@primer/primitives": "11.10.0",
+    "@primer/primitives": "11.10.1",
     "@primer/react": "38.49.0",
     "@tailwindcss/vite": "4.3.5",
     "@tanstack/react-query": "5.108.7",

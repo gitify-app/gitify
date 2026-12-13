@@ -274,13 +274,13 @@ importers:
         version: 2.6.0
       '@primer/css':
         specifier: 22.3.4
-        version: 22.3.4(@primer/primitives@11.10.0)
+        version: 22.3.4(@primer/primitives@11.10.1)
       '@primer/octicons-react':
         specifier: 19.43.1
         version: 19.43.1(react@19.3.1)
       '@primer/primitives':
-        specifier: 11.10.0
-        version: 11.10.0
+        specifier: 11.10.1
+        version: 11.10.1
       '@primer/react':
         specifier: 38.49.0
         version: 38.49.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)
@@ -1519,8 +1519,8 @@ packages:
     peerDependencies:
       react: '>=16.3'
 
-  '@primer/primitives@11.10.0':
-    resolution: {integrity: sha512-ihZxIst4Izry284StKFjpbYvX6R/IBFTLu+qiuAmR93PsKF2hdjoabhSYwKI8iCxOUx94jVP55bI3NoY7STjYQ==}
+  '@primer/primitives@11.10.1':
+    resolution: {integrity: sha512-JY18zbxWucJx0xbUlVjYl1fER2jRadMhZPkbHada2fbNicnjdkEWtuoilIPbEYE7qFc+kqWpO8mGoYPyexVbvw==}
 
   '@primer/react@38.49.0':
     resolution: {integrity: sha512-4xf3Pziz9YWGGdccpUwBQIEvcNajaZgla0LvHsStGt2ExCIPDEjVB9t7WadBdE/hgE1Wh+COfcLcxKo/UoHQPw==}
@@ -5881,9 +5881,9 @@ snapshots:
 
   '@primer/behaviors@1.11.0': {}
 
-  '@primer/css@22.3.4(@primer/primitives@11.10.0)':
+  '@primer/css@22.3.4(@primer/primitives@11.10.1)':
     dependencies:
-      '@primer/primitives': 11.10.0
+      '@primer/primitives': 11.10.1
 
   '@primer/live-region-element@0.8.2':
     dependencies:
@@ -5893,7 +5893,7 @@ snapshots:
     dependencies:
       react: 19.3.1
 
-  '@primer/primitives@11.10.0': {}
+  '@primer/primitives@11.10.1': {}
 
   '@primer/react@38.49.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@19.3.1)(react@19.3.1)':
     dependencies:
@@ -5904,7 +5904,7 @@ snapshots:
       '@primer/behaviors': 1.11.0
       '@primer/live-region-element': 0.8.2
       '@primer/octicons-react': 19.43.1(react@19.3.1)
-      '@primer/primitives': 11.10.0
+      '@primer/primitives': 11.10.1
       '@tanstack/react-virtual': 3.14.28(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       clsx: 2.1.1
       color2k: 2.2.0
