@@ -81,6 +81,16 @@ export interface AccountsActions {
   primaryAccount: () => Account | undefined;
 
   /**
+   * Whether at least one account supports the pull request views dashboards.
+   */
+  hasPullRequestViews: () => boolean;
+
+  /**
+   * Whether at least one account supports the issue views dashboard.
+   */
+  hasIssueViews: () => boolean;
+
+  /**
    * Resets accounts to default state.
    */
   reset: () => void;

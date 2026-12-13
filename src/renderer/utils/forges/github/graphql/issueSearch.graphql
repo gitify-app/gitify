@@ -1,0 +1,7 @@
+#import './issueSearchResult.graphql'
+
+query SearchIssues($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+}

@@ -21,13 +21,13 @@ exports[`renderer/components/layout/AppLayout.tsx > renders itself & its childre
       data-wrap="nowrap"
     >
       <div
-        class="prc-Stack-Stack-UQ9k6"
+        class="w-full prc-Stack-Stack-UQ9k6"
         data-align="center"
         data-component="Stack"
         data-direction="vertical"
         data-gap="condensed"
         data-justify="start"
-        data-padding="normal"
+        data-padding="condensed"
         data-wrap="nowrap"
       >
         <button
@@ -139,13 +139,13 @@ exports[`renderer/components/layout/AppLayout.tsx > renders itself & its childre
         </span>
       </div>
       <div
-        class="prc-Stack-Stack-UQ9k6"
+        class="w-full prc-Stack-Stack-UQ9k6"
         data-align="center"
         data-component="Stack"
         data-direction="vertical"
         data-gap="condensed"
         data-justify="start"
-        data-padding="normal"
+        data-padding="condensed"
         data-wrap="nowrap"
       >
         <button

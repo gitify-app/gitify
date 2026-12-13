@@ -20,11 +20,12 @@ describe('renderer/routes/Settings.tsx', () => {
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
       'Settings',
       'Appearance',
-      'Inbox',
+      'Notifications',
       'Fetch',
-      'List',
+      'Behavior',
       'GitHub',
       'Missing notification scopes',
+      'Display',
       'Alerts',
       'Tray',
       'System',
@@ -41,7 +42,7 @@ describe('renderer/routes/Settings.tsx', () => {
       expectSetting(label);
     }
 
-    // Inbox -> Fetch
+    // Notifications -> Fetch
     for (const label of [
       'Fetch interval',
       'Fetch all notifications',
@@ -50,25 +51,23 @@ describe('renderer/routes/Settings.tsx', () => {
       expectSetting(label);
     }
 
-    // Inbox -> List
+    // Notifications -> Behavior
+    for (const label of ['Show account header', 'Delay notification removal']) {
+      expectSetting(label);
+    }
+
+    // Notifications -> GitHub
     for (const label of [
-      'Group by',
-      'Show account header',
-      'Show full notification title',
-      'Show reference',
-      'Delay notification removal',
+      'Fetch only participating',
+      'Fetch detailed notifications',
+      'Mark as done on open',
+      'Mark as done on unsubscribe',
     ]) {
       expectSetting(label);
     }
 
-    // Inbox -> GitHub
-    for (const label of [
-      'Fetch only participating',
-      'Fetch detailed notifications',
-      'Show notification metrics',
-      'Mark as done on open',
-      'Mark as done on unsubscribe',
-    ]) {
+    // Display
+    for (const label of ['Group by', 'Show full titles', 'Show reference', 'Show metrics']) {
       expectSetting(label);
     }
 
@@ -107,7 +106,7 @@ describe('renderer/routes/Settings.tsx', () => {
     expect(screen.getByRole('button', { name: 'Reset Settings' })).toBeInTheDocument();
   });
 
-  it('separates inbox behavior from alert delivery', async () => {
+  it('separates notification, display, and alert ownership', async () => {
     await act(async () => {
       renderWithProviders(<SettingsRoute />, {
         accounts: [mockGitHubCloudAccount],
@@ -126,21 +125,26 @@ describe('renderer/routes/Settings.tsx', () => {
     };
 
     const appearance = section('Appearance');
-    const inbox = section('Inbox');
+    const display = section('Display');
+    const notifications = section('Notifications');
     const alerts = section('Alerts');
     const system = section('System');
 
+    expect(within(display).getByRole('button', { name: 'Show metrics' })).toBeInTheDocument();
+    expect(within(display).getByRole('button', { name: 'Show full titles' })).toBeInTheDocument();
+    expect(within(display).getByRole('button', { name: 'Show reference' })).toBeInTheDocument();
+    expect(within(display).getByRole('button', { name: 'Help: Group by' })).toBeInTheDocument();
     expect(
-      within(inbox).getByRole('button', { name: 'Show notification metrics', hidden: true }),
-    ).toBeInTheDocument();
-    expect(
-      within(inbox).getByRole('button', { name: 'Show full notification title' }),
-    ).toBeInTheDocument();
-    expect(
-      within(inbox).queryByRole('button', { name: 'Show desktop notifications' }),
+      within(notifications).queryByRole('button', { name: 'Show metrics' }),
     ).not.toBeInTheDocument();
     expect(
-      within(appearance).queryByRole('button', { name: 'Show full notification title' }),
+      within(notifications).queryByRole('button', { name: 'Show full titles' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(notifications).queryByRole('button', { name: 'Show desktop notifications' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(appearance).queryByRole('button', { name: 'Show full titles' }),
     ).not.toBeInTheDocument();
     expect(
       within(alerts).getByRole('button', { name: 'Show desktop notifications' }),
@@ -148,9 +152,7 @@ describe('renderer/routes/Settings.tsx', () => {
     expect(
       within(alerts).getByRole('button', { name: 'Show app update notifications' }),
     ).toBeInTheDocument();
-    expect(
-      within(alerts).queryByRole('button', { name: 'Show notification metrics', hidden: true }),
-    ).not.toBeInTheDocument();
+    expect(within(alerts).queryByRole('button', { name: 'Show metrics' })).not.toBeInTheDocument();
     expect(
       within(system).queryByRole('button', { name: 'Show desktop notifications' }),
     ).not.toBeInTheDocument();

@@ -1,9 +1,9 @@
+import type { Link } from '../../../../../types';
+import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
-import type { Link } from '../../../../../types';
-import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** The possible states of a check run in a status rollup. */
 export type CheckRunState =
   /** The check run requires action. */
@@ -348,6 +348,135 @@ export type IssueDetailsFragment = { __typename: 'Issue', number: number, title:
          | null }
      | null> | null } | null, reactions: { totalCount: number }, reactionGroups: Array<{ content: ReactionContent, reactors: { totalCount: number } }> | null };
 
+export type SearchIssuesQueryVariables = Exact<{
+  query: string;
+  first: number;
+}>;
+
+
+export type SearchIssuesQuery = { search: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue', id: string, number: number, title: string, url: Link, state: IssueState, updatedAt: string, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest' }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null } };
+
+export type IssueSearchResultFragment = { issueCount: number, nodes: Array<
+    | { __typename: 'App' }
+    | { __typename: 'Discussion' }
+    | { __typename: 'Issue', id: string, number: number, title: string, url: Link, state: IssueState, updatedAt: string, author:
+        | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+        | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+        | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+        | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+        | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+       | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+          | { __typename: 'Organization', login: string, avatarUrl: Link }
+          | { __typename: 'User', login: string, avatarUrl: Link }
+         }, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+    | { __typename: 'MarketplaceListing' }
+    | { __typename: 'Organization' }
+    | { __typename: 'PullRequest' }
+    | { __typename: 'Repository' }
+    | { __typename: 'User' }
+   | null> | null };
+
+export type SearchIssueViewsQueryVariables = Exact<{
+  assigned: string;
+  created: string;
+  mentioned: string;
+  involves: string;
+  first: number;
+}>;
+
+
+export type SearchIssueViewsQuery = { assigned: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue', id: string, number: number, title: string, url: Link, state: IssueState, updatedAt: string, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest' }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, created: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue', id: string, number: number, title: string, url: Link, state: IssueState, updatedAt: string, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest' }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, mentioned: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue', id: string, number: number, title: string, url: Link, state: IssueState, updatedAt: string, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest' }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, involves: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue', id: string, number: number, title: string, url: Link, state: IssueState, updatedAt: string, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest' }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null } };
+
 export type FetchMergedDetailsTemplateQueryVariables = Exact<{
   ownerINDEX: string;
   nameINDEX: string;
@@ -624,6 +753,472 @@ export type PullRequestReviewThreadConnectionFieldsFragment = { nodes: Array<{ i
           | { login: string }
          | null } | null> | null } } | null> | null };
 
+export type SearchPullRequestsQueryVariables = Exact<{
+  query: string;
+  first: number;
+}>;
+
+
+export type SearchPullRequestsQuery = { search: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null } };
+
+export type SearchPullRequestInboxQueryVariables = Exact<{
+  needsReview: string;
+  teamReview: string;
+  drafts: string;
+  waiting: string;
+  needsAction: string;
+  ready: string;
+  first: number;
+}>;
+
+
+export type SearchPullRequestInboxQuery = { needsReview: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, teamReview: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, drafts: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, waiting: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, needsAction: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, ready: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null } };
+
+export type PullRequestSearchResultFragment = { issueCount: number, nodes: Array<
+    | { __typename: 'App' }
+    | { __typename: 'Discussion' }
+    | { __typename: 'Issue' }
+    | { __typename: 'MarketplaceListing' }
+    | { __typename: 'Organization' }
+    | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+        | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+        | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+        | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+        | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+        | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+       | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+          | { __typename: 'Organization', login: string, avatarUrl: Link }
+          | { __typename: 'User', login: string, avatarUrl: Link }
+         }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+    | { __typename: 'Repository' }
+    | { __typename: 'User' }
+   | null> | null };
+
+export type SearchPullRequestSavedQueryVariables = Exact<{
+  authored: string;
+  assigned: string;
+  involves: string;
+  reviewRequests: string;
+  first: number;
+}>;
+
+
+export type SearchPullRequestSavedQuery = { authored: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, assigned: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, involves: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, reviewRequests: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null } };
+
+export type SearchPullRequestViewsQueryVariables = Exact<{
+  needsReview: string;
+  teamReview: string;
+  drafts: string;
+  waiting: string;
+  needsAction: string;
+  ready: string;
+  authored: string;
+  assigned: string;
+  involves: string;
+  reviewRequests: string;
+  done: string;
+  first: number;
+}>;
+
+
+export type SearchPullRequestViewsQuery = { needsReview: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, teamReview: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, drafts: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, waiting: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, needsAction: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, ready: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, authored: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, assigned: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, involves: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, reviewRequests: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null }, done: { issueCount: number, nodes: Array<
+      | { __typename: 'App' }
+      | { __typename: 'Discussion' }
+      | { __typename: 'Issue' }
+      | { __typename: 'MarketplaceListing' }
+      | { __typename: 'Organization' }
+      | { __typename: 'PullRequest', id: string, number: number, title: string, url: Link, state: PullRequestState, isDraft: boolean, merged: boolean, updatedAt: string, reviewDecision: PullRequestReviewDecision | null, author:
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Bot' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'EnterpriseUserAccount' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Mannequin' }
+          | { login: string, htmlUrl: Link, avatarUrl: Link, type: 'Organization' }
+          | { name: string | null, login: string, htmlUrl: Link, avatarUrl: Link, type: 'User' }
+         | null, repository: { name: string, nameWithOwner: string, url: Link, owner:
+            | { __typename: 'Organization', login: string, avatarUrl: Link }
+            | { __typename: 'User', login: string, avatarUrl: Link }
+           }, statusCheckRollup: { state: StatusState } | null, labels: { totalCount: number, nodes: Array<{ name: string, color: string } | null> | null } | null, comments: { totalCount: number } }
+      | { __typename: 'Repository' }
+      | { __typename: 'User' }
+     | null> | null } };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -656,6 +1251,65 @@ export const AuthorFieldsFragmentDoc = new TypedDocumentString(`
   }
 }
     `, {"fragmentName":"AuthorFields"}) as unknown as TypedDocumentString<AuthorFieldsFragment, unknown>;
+export const LabelFieldsFragmentDoc = new TypedDocumentString(`
+    fragment LabelFields on Label {
+  name
+  color
+}
+    `, {"fragmentName":"LabelFields"}) as unknown as TypedDocumentString<LabelFieldsFragment, unknown>;
+export const IssueSearchResultFragmentDoc = new TypedDocumentString(`
+    fragment IssueSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on Issue {
+      id
+      number
+      title
+      url
+      state
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}`, {"fragmentName":"IssueSearchResult"}) as unknown as TypedDocumentString<IssueSearchResultFragment, unknown>;
 export const ReactionGroupFieldsFragmentDoc = new TypedDocumentString(`
     fragment ReactionGroupFields on ReactionGroup {
   content
@@ -737,12 +1391,6 @@ fragment CommentFields on DiscussionComment {
     ...ReactionGroupFields
   }
 }`, {"fragmentName":"DiscussionCommentFields"}) as unknown as TypedDocumentString<DiscussionCommentFieldsFragment, unknown>;
-export const LabelFieldsFragmentDoc = new TypedDocumentString(`
-    fragment LabelFields on Label {
-  name
-  color
-}
-    `, {"fragmentName":"LabelFields"}) as unknown as TypedDocumentString<LabelFieldsFragment, unknown>;
 export const DiscussionDetailsFragmentDoc = new TypedDocumentString(`
     fragment DiscussionDetails on Discussion {
   __typename
@@ -1435,6 +2083,65 @@ fragment PullRequestReviewThreadConnectionFields on PullRequestReviewThreadConne
     }
   }
 }`, {"fragmentName":"MergedDetailsQueryTemplate"}) as unknown as TypedDocumentString<MergedDetailsQueryTemplateFragment, unknown>;
+export const PullRequestSearchResultFragmentDoc = new TypedDocumentString(`
+    fragment PullRequestSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on PullRequest {
+      id
+      number
+      title
+      url
+      state
+      isDraft
+      merged
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      reviewDecision
+      statusCheckRollup {
+        state
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}`, {"fragmentName":"PullRequestSearchResult"}) as unknown as TypedDocumentString<PullRequestSearchResultFragment, unknown>;
 export const FetchDiscussionByNumberDocument = new TypedDocumentString(`
     query FetchDiscussionByNumber($owner: String!, $name: String!, $number: Int!, $lastThreadedComments: Int, $lastReplies: Int, $firstLabels: Int) {
   repository(owner: $owner, name: $name) {
@@ -1654,6 +2361,131 @@ fragment IssueDetails on Issue {
     ...ReactionGroupFields
   }
 }`) as unknown as TypedDocumentString<FetchIssueByNumberQuery, FetchIssueByNumberQueryVariables>;
+export const SearchIssuesDocument = new TypedDocumentString(`
+    query SearchIssues($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}
+fragment IssueSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on Issue {
+      id
+      number
+      title
+      url
+      state
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<SearchIssuesQuery, SearchIssuesQueryVariables>;
+export const SearchIssueViewsDocument = new TypedDocumentString(`
+    query SearchIssueViews($assigned: String!, $created: String!, $mentioned: String!, $involves: String!, $first: Int!) {
+  assigned: search(query: $assigned, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+  created: search(query: $created, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+  mentioned: search(query: $mentioned, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+  involves: search(query: $involves, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}
+fragment IssueSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on Issue {
+      id
+      number
+      title
+      url
+      state
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<SearchIssueViewsQuery, SearchIssueViewsQueryVariables>;
 export const FetchMergedDetailsTemplateDocument = new TypedDocumentString(`
     query FetchMergedDetailsTemplate($ownerINDEX: String!, $nameINDEX: String!, $numberINDEX: Int!, $isDiscussionNotificationINDEX: Boolean!, $isIssueNotificationINDEX: Boolean!, $isPullRequestNotificationINDEX: Boolean!, $lastComments: Int, $lastThreadedComments: Int, $lastReplies: Int, $lastReviews: Int, $firstReviewThreads: Int, $firstLabels: Int, $firstClosingIssues: Int, $firstIssueFieldValues: Int) {
   ...MergedDetailsQueryTemplate
@@ -2110,3 +2942,313 @@ fragment PullRequestReviewThreadConnectionFields on PullRequestReviewThreadConne
     }
   }
 }`) as unknown as TypedDocumentString<FetchPullRequestByNumberQuery, FetchPullRequestByNumberQueryVariables>;
+export const SearchPullRequestsDocument = new TypedDocumentString(`
+    query SearchPullRequests($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}
+fragment PullRequestSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on PullRequest {
+      id
+      number
+      title
+      url
+      state
+      isDraft
+      merged
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      reviewDecision
+      statusCheckRollup {
+        state
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<SearchPullRequestsQuery, SearchPullRequestsQueryVariables>;
+export const SearchPullRequestInboxDocument = new TypedDocumentString(`
+    query SearchPullRequestInbox($needsReview: String!, $teamReview: String!, $drafts: String!, $waiting: String!, $needsAction: String!, $ready: String!, $first: Int!) {
+  needsReview: search(query: $needsReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  teamReview: search(query: $teamReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  drafts: search(query: $drafts, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  waiting: search(query: $waiting, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  needsAction: search(query: $needsAction, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  ready: search(query: $ready, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}
+fragment PullRequestSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on PullRequest {
+      id
+      number
+      title
+      url
+      state
+      isDraft
+      merged
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      reviewDecision
+      statusCheckRollup {
+        state
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<SearchPullRequestInboxQuery, SearchPullRequestInboxQueryVariables>;
+export const SearchPullRequestSavedDocument = new TypedDocumentString(`
+    query SearchPullRequestSaved($authored: String!, $assigned: String!, $involves: String!, $reviewRequests: String!, $first: Int!) {
+  authored: search(query: $authored, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  assigned: search(query: $assigned, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  involves: search(query: $involves, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  reviewRequests: search(query: $reviewRequests, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}
+fragment PullRequestSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on PullRequest {
+      id
+      number
+      title
+      url
+      state
+      isDraft
+      merged
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      reviewDecision
+      statusCheckRollup {
+        state
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<SearchPullRequestSavedQuery, SearchPullRequestSavedQueryVariables>;
+export const SearchPullRequestViewsDocument = new TypedDocumentString(`
+    query SearchPullRequestViews($needsReview: String!, $teamReview: String!, $drafts: String!, $waiting: String!, $needsAction: String!, $ready: String!, $authored: String!, $assigned: String!, $involves: String!, $reviewRequests: String!, $done: String!, $first: Int!) {
+  needsReview: search(query: $needsReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  teamReview: search(query: $teamReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  drafts: search(query: $drafts, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  waiting: search(query: $waiting, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  needsAction: search(query: $needsAction, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  ready: search(query: $ready, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  authored: search(query: $authored, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  assigned: search(query: $assigned, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  involves: search(query: $involves, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  reviewRequests: search(query: $reviewRequests, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  done: search(query: $done, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}
+    fragment AuthorFields on Actor {
+  login
+  htmlUrl: url
+  avatarUrl: avatarUrl
+  type: __typename
+  ... on EnterpriseUserAccount {
+    name
+  }
+  ... on User {
+    name
+  }
+}
+fragment LabelFields on Label {
+  name
+  color
+}
+fragment PullRequestSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on PullRequest {
+      id
+      number
+      title
+      url
+      state
+      isDraft
+      merged
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      reviewDecision
+      statusCheckRollup {
+        state
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}`) as unknown as TypedDocumentString<SearchPullRequestViewsQuery, SearchPullRequestViewsQueryVariables>;

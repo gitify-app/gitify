@@ -1,0 +1,50 @@
+#import './pullRequestSearchResult.graphql'
+
+query SearchPullRequestViews(
+  $needsReview: String!
+  $teamReview: String!
+  $drafts: String!
+  $waiting: String!
+  $needsAction: String!
+  $ready: String!
+  $authored: String!
+  $assigned: String!
+  $involves: String!
+  $reviewRequests: String!
+  $done: String!
+  $first: Int!
+) {
+  needsReview: search(query: $needsReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  teamReview: search(query: $teamReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  drafts: search(query: $drafts, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  waiting: search(query: $waiting, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  needsAction: search(query: $needsAction, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  ready: search(query: $ready, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  authored: search(query: $authored, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  assigned: search(query: $assigned, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  involves: search(query: $involves, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  reviewRequests: search(query: $reviewRequests, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  done: search(query: $done, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}

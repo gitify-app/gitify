@@ -1,0 +1,22 @@
+#import './issueSearchResult.graphql'
+
+query SearchIssueViews(
+  $assigned: String!
+  $created: String!
+  $mentioned: String!
+  $involves: String!
+  $first: Int!
+) {
+  assigned: search(query: $assigned, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+  created: search(query: $created, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+  mentioned: search(query: $mentioned, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+  involves: search(query: $involves, type: ISSUE, first: $first) {
+    ...IssueSearchResult
+  }
+}

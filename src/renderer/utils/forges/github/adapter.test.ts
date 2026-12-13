@@ -14,7 +14,11 @@ import { createDeviceCode } from '@octokit/oauth-methods';
 
 import type { MockedFunction } from 'vite-plus/test';
 
-import { mockGitHubCliAccount, mockGitHubCloudAccount } from '../../../__mocks__/account-mocks';
+import {
+  mockGitHubCliAccount,
+  mockGitHubCloudAccount,
+  mockGitHubEnterpriseServerAccount,
+} from '../../../__mocks__/account-mocks';
 import { mockPartialGitifyNotification } from '../../../__mocks__/notifications-mocks';
 
 import type { ClientID, GitifyNotificationUser, Hostname, Link, Token } from '../../../types';
@@ -81,6 +85,24 @@ describe('renderer/utils/forges/github/adapter.ts', () => {
       expect(githubAdapter.accountOps.getNotificationsUrl(mockGitHubCloudAccount)).toBe(
         'https://github.com/notifications',
       );
+    });
+
+    it('exposes pull request views on cloud hosts but not GitHub Enterprise Server', () => {
+      const support = githubAdapter.accountOps.pullRequestViews;
+
+      expect(support).toBeDefined();
+      expect(support!.supports(mockGitHubCloudAccount)).toBe(true);
+      expect(support!.supports(mockGitHubEnterpriseServerAccount)).toBe(false);
+      expect(support!.definitions(mockGitHubCloudAccount)).toHaveLength(11);
+    });
+
+    it('exposes issue views on cloud hosts but not GitHub Enterprise Server', () => {
+      const support = githubAdapter.accountOps.issueViews;
+
+      expect(support).toBeDefined();
+      expect(support!.supports(mockGitHubCloudAccount)).toBe(true);
+      expect(support!.supports(mockGitHubEnterpriseServerAccount)).toBe(false);
+      expect(support!.definitions(mockGitHubCloudAccount)).toHaveLength(5);
     });
 
     it('maps each auth method to its icon', () => {

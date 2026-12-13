@@ -8,7 +8,15 @@ import {
   mockGitHubEnterpriseServerAccount,
   mockPersonalAccessTokenAccount,
 } from '../__mocks__/account-mocks';
+import {
+  buildMockIssueViewAccountState,
+  buildMockIssueViewsState,
+} from '../__mocks__/issue-view-mocks';
 import { mockMultipleAccountNotifications } from '../__mocks__/notifications-mocks';
+import {
+  buildMockPullRequestViewAccountState,
+  buildMockPullRequestViewsState,
+} from '../__mocks__/pull-request-view-mocks';
 
 import { DesignLanguage, type SettingsState, Theme } from '../types';
 
@@ -22,8 +30,10 @@ import { GitHubLoginWithDeviceFlowRoute } from './github/LoginWithDeviceFlow';
 import { GitHubLoginWithCLIRoute } from './github/LoginWithGitHubCLI';
 import { GitHubLoginWithPersonalAccessTokenRoute } from './github/LoginWithPersonalAccessToken';
 import { GitLabLoginWithPersonalAccessTokenRoute } from './gitlab/LoginWithPersonalAccessToken';
+import { IssuesRoute } from './Issues';
 import { LoginRoute } from './Login';
 import { NotificationsRoute } from './Notifications';
+import { InboxRoute, PullRequestsRoute } from './PullRequests';
 import { SettingsRoute } from './Settings';
 
 type RouteState = Omit<VisualRenderOptions, 'theme' | 'designLanguage'>;
@@ -45,6 +55,36 @@ const ROUTES: RouteCase[] = [
     name: 'notifications',
     element: <NotificationsRoute />,
     state: { ...AUTHENTICATED, notifications: mockMultipleAccountNotifications },
+  },
+  {
+    name: 'inbox',
+    element: <InboxRoute />,
+    state: {
+      accounts: [mockGitHubCloudAccount],
+      initialEntries: ['/inbox'],
+      pullRequestViewAccount: buildMockPullRequestViewAccountState(),
+      pullRequestViews: buildMockPullRequestViewsState(),
+    },
+  },
+  {
+    name: 'pull-requests',
+    element: <PullRequestsRoute />,
+    state: {
+      accounts: [mockGitHubCloudAccount],
+      initialEntries: ['/pull-requests'],
+      pullRequestViewAccount: buildMockPullRequestViewAccountState(),
+      pullRequestViews: buildMockPullRequestViewsState(),
+    },
+  },
+  {
+    name: 'issues',
+    element: <IssuesRoute />,
+    state: {
+      accounts: [mockGitHubCloudAccount],
+      initialEntries: ['/issues'],
+      issueViewAccount: buildMockIssueViewAccountState(),
+      issueViews: buildMockIssueViewsState(),
+    },
   },
   {
     name: 'filters',

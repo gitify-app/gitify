@@ -1,10 +1,16 @@
-export type NavDestinationId = 'home' | 'filters' | 'settings';
+export type NavDestinationId =
+  | 'home'
+  | 'inbox'
+  | 'pullRequests'
+  | 'issues'
+  | 'filters'
+  | 'settings';
 
 export interface NavDestination {
   /** Stable identifier used to map presentation details such as the icon. */
   id: NavDestinationId;
   /** Route the destination resolves to. */
-  path: '/' | '/filters' | '/settings';
+  path: '/' | '/inbox' | '/pull-requests' | '/issues' | '/filters' | '/settings';
   /** Keyboard key that activates the destination. */
   shortcutKey: string;
   /** Whether the destination only matches its exact path. */
@@ -21,6 +27,21 @@ export const NAV_ITEMS: readonly NavDestination[] = [
     path: '/',
     shortcutKey: 'h',
     exact: true,
+  },
+  {
+    id: 'inbox',
+    path: '/inbox',
+    shortcutKey: 'b',
+  },
+  {
+    id: 'pullRequests',
+    path: '/pull-requests',
+    shortcutKey: 'p',
+  },
+  {
+    id: 'issues',
+    path: '/issues',
+    shortcutKey: 'i',
   },
   {
     id: 'filters',

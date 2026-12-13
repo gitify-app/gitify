@@ -560,6 +560,60 @@ export interface GitifyCheckSummary {
   total: number;
 }
 
+/** Display state for a pull request row in the pull request views dashboard. */
+export type GitifyPullRequestViewState = 'OPEN' | 'CLOSED' | 'MERGED' | 'DRAFT';
+
+/**
+ * A pull request returned by a pre-defined view search.
+ *
+ * This is deliberately not a `GitifyNotification`: a view row represents the
+ * current state of a pull request, not an unread event or a notification
+ * thread.
+ */
+export interface GitifyPullRequestViewItem {
+  /** Stable GraphQL node id. */
+  id: string;
+  number: number;
+  title: string;
+  /** Web URL for the pull request. */
+  url: Link;
+  /** Display state, with draft and merged resolved from the GraphQL fields. */
+  state: GitifyPullRequestViewState;
+  isDraft: boolean;
+  updatedAt: string;
+  repository: GitifyRepository;
+  author?: GitifyNotificationUser;
+  /** Overall review status, when the search result includes one. */
+  reviewDecision?: GitifyReviewDecision;
+  /** Commit-status rollup state, when the search result includes one. */
+  checksState?: GitifyCheckSummary['state'];
+  commentCount?: number;
+  labels?: GitifyLabels[];
+  labelCount?: number;
+}
+
+/** Display state for an issue row in the issue views dashboard. */
+export type GitifyIssueViewState = 'OPEN' | 'CLOSED';
+
+/**
+ * An issue returned by a pre-defined issue view search.
+ */
+export interface GitifyIssueViewItem {
+  /** Stable GraphQL node id. */
+  id: string;
+  number: number;
+  title: string;
+  /** Web URL for the issue. */
+  url: Link;
+  state: GitifyIssueViewState;
+  updatedAt: string;
+  repository: GitifyRepository;
+  author?: GitifyNotificationUser;
+  commentCount?: number;
+  labels?: GitifyLabels[];
+  labelCount?: number;
+}
+
 export interface GitifyPullRequestReviewer {
   user: string;
   state?: PullRequestReviewState;

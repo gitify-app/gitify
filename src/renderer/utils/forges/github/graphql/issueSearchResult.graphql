@@ -1,0 +1,38 @@
+#import './common.graphql'
+
+fragment IssueSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on Issue {
+      id
+      number
+      title
+      url
+      state
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}

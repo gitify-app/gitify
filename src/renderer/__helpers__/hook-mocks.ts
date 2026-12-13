@@ -1,4 +1,8 @@
+import type { useIssueViewAccount } from '../hooks/issues/useIssueViewAccount';
+import type { useIssueViews } from '../hooks/issues/useIssueViews';
 import type { useNotificationActions } from '../hooks/notifications/useNotificationActions';
+import type { usePullRequestViewAccount } from '../hooks/pullRequests/usePullRequestViewAccount';
+import type { usePullRequestViews } from '../hooks/pullRequests/usePullRequestViews';
 import type { useLogins } from '../hooks/useLogins';
 import type { useNotifications } from '../hooks/useNotifications';
 
@@ -17,12 +21,28 @@ import type { useNotifications } from '../hooks/useNotifications';
 export type NotificationsState = ReturnType<typeof useNotifications>;
 export type LoginsState = ReturnType<typeof useLogins>;
 export type NotificationActionsState = ReturnType<typeof useNotificationActions>;
+export type PullRequestViewsState = ReturnType<typeof usePullRequestViews>;
+export type PullRequestViewAccountState = ReturnType<typeof usePullRequestViewAccount>;
+export type IssueViewsState = ReturnType<typeof useIssueViews>;
+export type IssueViewAccountState = ReturnType<typeof useIssueViewAccount>;
 
 let notificationsDefaults: NotificationsState | null = null;
 let notificationsOverrides: Partial<NotificationsState> = {};
 
 let loginsDefaults: LoginsState | null = null;
 let loginsOverrides: Partial<LoginsState> = {};
+
+let pullRequestViewsDefaults: PullRequestViewsState | null = null;
+let pullRequestViewsOverrides: Partial<PullRequestViewsState> = {};
+
+let pullRequestViewAccountDefaults: PullRequestViewAccountState | null = null;
+let pullRequestViewAccountOverrides: Partial<PullRequestViewAccountState> = {};
+
+let issueViewsDefaults: IssueViewsState | null = null;
+let issueViewsOverrides: Partial<IssueViewsState> = {};
+
+let issueViewAccountDefaults: IssueViewAccountState | null = null;
+let issueViewAccountOverrides: Partial<IssueViewAccountState> = {};
 
 let isOnline = true;
 
@@ -59,6 +79,40 @@ function buildLoginsDefaults(): LoginsState {
   };
 }
 
+function buildPullRequestViewsDefaults(): PullRequestViewsState {
+  return {
+    definitions: [],
+    sections: [],
+    isFetching: false,
+    refetchAll: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+function buildIssueViewsDefaults(): IssueViewsState {
+  return {
+    definitions: [],
+    sections: [],
+    isFetching: false,
+    refetchAll: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+function buildIssueViewAccountDefaults(): IssueViewAccountState {
+  return {
+    accounts: [],
+    selectedAccount: undefined,
+    selectAccount: vi.fn(),
+  };
+}
+
+function buildPullRequestViewAccountDefaults(): PullRequestViewAccountState {
+  return {
+    accounts: [],
+    selectedAccount: undefined,
+    selectAccount: vi.fn(),
+  };
+}
+
 /** Current mocked `useNotifications` return value. */
 export function getMockedNotificationsState(): NotificationsState {
   notificationsDefaults ??= buildNotificationsDefaults();
@@ -88,6 +142,30 @@ export function getMockedLoginsState(): LoginsState {
   return { ...loginsDefaults, ...loginsOverrides };
 }
 
+/** Current mocked `usePullRequestViews` return value. */
+export function getMockedPullRequestViewsState(): PullRequestViewsState {
+  pullRequestViewsDefaults ??= buildPullRequestViewsDefaults();
+  return { ...pullRequestViewsDefaults, ...pullRequestViewsOverrides };
+}
+
+/** Current mocked `usePullRequestViewAccount` return value. */
+export function getMockedPullRequestViewAccountState(): PullRequestViewAccountState {
+  pullRequestViewAccountDefaults ??= buildPullRequestViewAccountDefaults();
+  return { ...pullRequestViewAccountDefaults, ...pullRequestViewAccountOverrides };
+}
+
+/** Current mocked `useIssueViews` return value. */
+export function getMockedIssueViewsState(): IssueViewsState {
+  issueViewsDefaults ??= buildIssueViewsDefaults();
+  return { ...issueViewsDefaults, ...issueViewsOverrides };
+}
+
+/** Current mocked `useIssueViewAccount` return value. */
+export function getMockedIssueViewAccountState(): IssueViewAccountState {
+  issueViewAccountDefaults ??= buildIssueViewAccountDefaults();
+  return { ...issueViewAccountDefaults, ...issueViewAccountOverrides };
+}
+
 /** Current mocked `useOnlineStatus` return value. */
 export function getMockedIsOnline(): boolean {
   return isOnline;
@@ -103,6 +181,28 @@ export function setLoginsOverrides(overrides: Partial<LoginsState>): void {
   loginsOverrides = { ...loginsOverrides, ...overrides };
 }
 
+/** Override parts of the mocked `usePullRequestViews` return value. */
+export function setPullRequestViewsOverrides(overrides: Partial<PullRequestViewsState>): void {
+  pullRequestViewsOverrides = { ...pullRequestViewsOverrides, ...overrides };
+}
+
+/** Override parts of the mocked `usePullRequestViewAccount` return value. */
+export function setPullRequestViewAccountOverrides(
+  overrides: Partial<PullRequestViewAccountState>,
+): void {
+  pullRequestViewAccountOverrides = { ...pullRequestViewAccountOverrides, ...overrides };
+}
+
+/** Override parts of the mocked `useIssueViews` return value. */
+export function setIssueViewsOverrides(overrides: Partial<IssueViewsState>): void {
+  issueViewsOverrides = { ...issueViewsOverrides, ...overrides };
+}
+
+/** Override parts of the mocked `useIssueViewAccount` return value. */
+export function setIssueViewAccountOverrides(overrides: Partial<IssueViewAccountState>): void {
+  issueViewAccountOverrides = { ...issueViewAccountOverrides, ...overrides };
+}
+
 /** Override the mocked `useOnlineStatus` return value. */
 export function setIsOnlineOverride(online: boolean): void {
   isOnline = online;
@@ -114,5 +214,13 @@ export function resetHookMocks(): void {
   notificationsOverrides = {};
   loginsDefaults = null;
   loginsOverrides = {};
+  pullRequestViewsDefaults = null;
+  pullRequestViewsOverrides = {};
+  pullRequestViewAccountDefaults = null;
+  pullRequestViewAccountOverrides = {};
+  issueViewsDefaults = null;
+  issueViewsOverrides = {};
+  issueViewAccountDefaults = null;
+  issueViewAccountOverrides = {};
   isOnline = true;
 }

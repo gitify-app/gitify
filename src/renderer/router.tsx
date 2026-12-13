@@ -10,9 +10,11 @@ import { GitHubLoginWithDeviceFlowRoute } from './routes/github/LoginWithDeviceF
 import { GitHubLoginWithCLIRoute } from './routes/github/LoginWithGitHubCLI';
 import { GitHubLoginWithPersonalAccessTokenRoute } from './routes/github/LoginWithPersonalAccessToken';
 import { GitLabLoginWithPersonalAccessTokenRoute } from './routes/gitlab/LoginWithPersonalAccessToken';
+import { IssuesRoute } from './routes/Issues';
 import { LoginRoute } from './routes/Login';
 import { NotificationsRoute } from './routes/Notifications';
 import { ProtectedLayout } from './routes/ProtectedLayout';
+import { InboxRoute, PullRequestsRoute } from './routes/PullRequests';
 import { RootLayout } from './routes/RootLayout';
 import { SettingsRoute } from './routes/Settings';
 
@@ -58,6 +60,9 @@ export const routes: RouteObject[] = [
         errorElement: <RouteError />,
         children: [
           { element: <NotificationsRoute />, index: true },
+          { element: <InboxRoute />, path: 'inbox' },
+          { element: <PullRequestsRoute />, path: 'pull-requests' },
+          { element: <IssuesRoute />, path: 'issues' },
           { element: <FiltersRoute />, path: 'filters' },
           { element: <SettingsRoute />, path: 'settings' },
           { element: <AccountsRoute />, path: 'accounts' },

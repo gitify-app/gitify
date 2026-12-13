@@ -4,6 +4,9 @@ import { routes } from './router';
 
 const ROUTE_CASES: Array<[path: string, expectedLeaf: string]> = [
   ['/', 'index'],
+  ['/inbox', 'inbox'],
+  ['/pull-requests', 'pull-requests'],
+  ['/issues', 'issues'],
   ['/filters', 'filters'],
   ['/settings', 'settings'],
   ['/accounts', 'accounts'],

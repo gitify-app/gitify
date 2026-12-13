@@ -1,0 +1,22 @@
+#import './pullRequestSearchResult.graphql'
+
+query SearchPullRequestSaved(
+  $authored: String!
+  $assigned: String!
+  $involves: String!
+  $reviewRequests: String!
+  $first: Int!
+) {
+  authored: search(query: $authored, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  assigned: search(query: $assigned, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  involves: search(query: $involves, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  reviewRequests: search(query: $reviewRequests, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}

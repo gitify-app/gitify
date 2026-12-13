@@ -3,11 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Stack } from '@primer/react';
 
-import { cn } from 'cn';
-
-import { useSettingsStore } from '../../stores';
-
-import { type GitifyNotification, Opacity, Size } from '../../types';
+import { type GitifyNotification, Size } from '../../types';
 
 import { isGroupByDate } from '../../utils/notifications/group';
 import { openRepository } from '../../utils/system/links';
@@ -19,7 +15,6 @@ export interface NotificationHeaderProps {
 
 export function NotificationHeader({ notification }: NotificationHeaderProps) {
   const { t } = useTranslation();
-  const showNumber = useSettingsStore((s) => s.showNumber);
 
   return (
     isGroupByDate() && (
@@ -44,9 +39,6 @@ export function NotificationHeader({ notification }: NotificationHeaderProps) {
               userType={notification.repository.owner.type}
             />
           </button>
-          <div className={cn('text-xxs', Opacity.READ, !showNumber && 'hidden')}>
-            {notification.display.identifier}
-          </div>
         </Stack>
       </div>
     )

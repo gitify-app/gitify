@@ -98,6 +98,53 @@ describe('renderer/utils/forges/registry.ts', () => {
       expect(getAccountAdapter(mockGitHubCloudAccount).oauthScopes).toBeDefined();
     });
 
+    it('binds pull request views only for supported accounts', () => {
+      const cloud = getAccountAdapter(mockGitHubCloudAccount);
+      const enterprise = getAccountAdapter(mockGitHubEnterpriseServerAccount);
+
+      expect(cloud.pullRequestViews).toBeDefined();
+      expect(cloud.pullRequestViews?.definitions()).toHaveLength(11);
+      expect(enterprise.pullRequestViews).toBeUndefined();
+      expect(getAccountAdapter(mockGiteaAccount).pullRequestViews).toBeUndefined();
+      expect(getAccountAdapter(mockBitbucketAccount).pullRequestViews).toBeUndefined();
+      expect(getAccountAdapter(mockGitLabAccount).pullRequestViews).toBeUndefined();
+    });
+
+    it('binds issue views only for supported accounts', () => {
+      const cloud = getAccountAdapter(mockGitHubCloudAccount);
+      const enterprise = getAccountAdapter(mockGitHubEnterpriseServerAccount);
+
+      expect(cloud.issueViews).toBeDefined();
+      expect(cloud.issueViews?.definitions()).toHaveLength(5);
+      expect(enterprise.issueViews).toBeUndefined();
+      expect(getAccountAdapter(mockGiteaAccount).issueViews).toBeUndefined();
+      expect(getAccountAdapter(mockBitbucketAccount).issueViews).toBeUndefined();
+      expect(getAccountAdapter(mockGitLabAccount).issueViews).toBeUndefined();
+    });
+
+    it('passes the account and arguments through the issue view bundle', async () => {
+      const searchSpy = vi
+        .spyOn(getAdapter('github').accountOps.issueViews!, 'search')
+        .mockResolvedValue({ items: [], totalCount: 0 });
+
+      await getAccountAdapter(mockGitHubCloudAccount).issueViews!.search('is:issue author:@me', 25);
+
+      expect(searchSpy).toHaveBeenCalledWith(mockGitHubCloudAccount, 'is:issue author:@me', 25);
+    });
+
+    it('passes the account and arguments through the pull request view bundle', async () => {
+      const searchSpy = vi
+        .spyOn(getAdapter('github').accountOps.pullRequestViews!, 'search')
+        .mockResolvedValue({ items: [], totalCount: 0 });
+
+      await getAccountAdapter(mockGitHubCloudAccount).pullRequestViews!.search(
+        'is:pr author:@me',
+        25,
+      );
+
+      expect(searchSpy).toHaveBeenCalledWith(mockGitHubCloudAccount, 'is:pr author:@me', 25);
+    });
+
     it('keeps interleaved operations isolated between accounts on the same forge', async () => {
       const markSpy = vi
         .spyOn(getAdapter('github').accountOps, 'markThreadAsRead')

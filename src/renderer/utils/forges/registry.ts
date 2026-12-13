@@ -1,5 +1,5 @@
 import type { Account, Forge, Link } from '../../types';
-import type { ForgeAccountAdapter, ForgeAdapter } from './types';
+import type { ForgeAccountAdapter, ForgeAdapter, PullRequestViewDefinition } from './types';
 
 import { bitbucketAdapter } from './bitbucket/adapter';
 import { giteaAdapter } from './gitea/adapter';
@@ -52,6 +52,26 @@ export function getAccountAdapter(account: Account): ForgeAccountAdapter {
   // Optional method, so bind it to keep a single reference and avoid an unbound
   // method reference (the adapter ops are otherwise called as `accountOps.x(...)`).
   const onAccountTokenChange = accountOps.onAccountTokenChange?.bind(accountOps);
+  const pullRequestViews = accountOps.pullRequestViews?.supports(account)
+    ? {
+        definitions: () => accountOps.pullRequestViews!.definitions(account),
+        search: (query: string, first: number) =>
+          accountOps.pullRequestViews!.search(account, query, first),
+        searchView: (definition: PullRequestViewDefinition, first: number) =>
+          accountOps.pullRequestViews!.searchView(account, definition, first),
+        getSearchUrl: (query: string, webPath?: string) =>
+          accountOps.pullRequestViews!.getSearchUrl(account, query, webPath),
+      }
+    : undefined;
+  const issueViews = accountOps.issueViews?.supports(account)
+    ? {
+        definitions: () => accountOps.issueViews!.definitions(account),
+        search: (query: string, first: number) =>
+          accountOps.issueViews!.search(account, query, first),
+        getSearchUrl: (query: string, webPath?: string) =>
+          accountOps.issueViews!.getSearchUrl(account, query, webPath),
+      }
+    : undefined;
 
   return {
     capabilities: {
@@ -70,6 +90,8 @@ export function getAccountAdapter(account: Account): ForgeAccountAdapter {
     getIssuesUrl: () => accountOps.getIssuesUrl(account),
     getPullRequestsUrl: () => accountOps.getPullRequestsUrl(account),
     getNotificationsUrl: () => accountOps.getNotificationsUrl(account),
+    pullRequestViews,
+    issueViews,
     oauthScopes: oauthScopes
       ? {
           hasRequired: () => oauthScopes.hasRequired(account),

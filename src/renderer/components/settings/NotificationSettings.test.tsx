@@ -14,9 +14,9 @@ import { Constants } from '../../constants';
 import { useAccountsStore, useSettingsStore } from '../../stores';
 
 import * as comms from '../../utils/system/comms';
-import { InboxSettings } from './InboxSettings';
+import { NotificationSettings } from './NotificationSettings';
 
-describe('renderer/components/settings/InboxSettings.tsx', () => {
+describe('renderer/components/settings/NotificationSettings.tsx', () => {
   let toggleSettingSpy: ReturnType<typeof vi.spyOn>;
   let updateSettingSpy: ReturnType<typeof vi.spyOn>;
 
@@ -26,21 +26,10 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
     navigateMock.mockReset();
   });
 
-  it('changes the groupBy choice', async () => {
-    await act(async () => {
-      renderWithProviders(<InboxSettings />);
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Date' }));
-
-    expect(updateSettingSpy).toHaveBeenCalledTimes(1);
-    expect(updateSettingSpy).toHaveBeenCalledWith('groupBy', 'DATE');
-  });
-
   describe('fetch interval settings', () => {
     it('updates the fetch interval values when using the buttons', async () => {
       await act(async () => {
-        renderWithProviders(<InboxSettings />);
+        renderWithProviders(<NotificationSettings />);
       });
 
       await act(async () => {
@@ -74,7 +63,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
 
     it('prevents going lower than minimum interval', async () => {
       await act(async () => {
-        renderWithProviders(<InboxSettings />, {
+        renderWithProviders(<NotificationSettings />, {
           settings: {
             ...mockSettings,
             fetchInterval:
@@ -100,7 +89,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
 
     it('prevents going above maximum interval', async () => {
       await act(async () => {
-        renderWithProviders(<InboxSettings />, {
+        renderWithProviders(<NotificationSettings />, {
           settings: {
             ...mockSettings,
             fetchInterval:
@@ -128,18 +117,15 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
   it.each([
     ['Fetch all notifications', 'fetchAllNotifications'],
     ['Fetch detailed notifications', 'detailedNotifications'],
-    ['Show notification metrics', 'showPills'],
-    ['Show reference', 'showNumber'],
     ['Fetch only participating', 'participating'],
     ['Fetch read and done notifications', 'fetchReadNotifications'],
     ['Mark as done on open', 'markAsDoneOnOpen'],
     ['Mark as done on unsubscribe', 'markAsDoneOnUnsubscribe'],
     ['Show account header', 'showAccountHeader'],
-    ['Show full notification title', 'wrapNotificationTitle'],
     ['Delay notification removal', 'delayNotificationState'],
   ] as const)('toggles %s switch', async (label, setting) => {
     await act(async () => {
-      renderWithProviders(<InboxSettings />, {
+      renderWithProviders(<NotificationSettings />, {
         accounts: [mockGitHubCloudAccount],
       });
     });
@@ -152,7 +138,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
 
   it('reactively hides the account header switch when a second account is added', async () => {
     await act(async () => {
-      renderWithProviders(<InboxSettings />, {
+      renderWithProviders(<NotificationSettings />, {
         accounts: [mockGitHubCloudAccount],
       });
     });
@@ -171,7 +157,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
   describe('GitHub-specific settings', () => {
     it('hides GitHub-only settings when no GitHub account is connected', async () => {
       await act(async () => {
-        renderWithProviders(<InboxSettings />, {
+        renderWithProviders(<NotificationSettings />, {
           accounts: [mockGitLabAccount],
         });
       });
@@ -184,7 +170,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
 
     it('disables mark as done when the GitHub account does not support it', async () => {
       await act(async () => {
-        renderWithProviders(<InboxSettings />, {
+        renderWithProviders(<NotificationSettings />, {
           accounts: [mockGitHubEnterpriseServerAccount],
         });
       });
@@ -202,37 +188,9 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
       ).toHaveLength(2);
     });
 
-    it('hides notification metrics when detailed notifications are disabled', async () => {
-      await act(async () => {
-        renderWithProviders(<InboxSettings />, {
-          accounts: [mockGitHubCloudAccount],
-          settings: { ...mockSettings, detailedNotifications: false },
-        });
-      });
-
-      expect(screen.getByTestId('reveal-notificationMetrics')).toHaveAttribute(
-        'data-state',
-        'closed',
-      );
-    });
-
-    it('shows notification metrics when detailed notifications are enabled', async () => {
-      await act(async () => {
-        renderWithProviders(<InboxSettings />, {
-          accounts: [mockGitHubCloudAccount],
-          settings: { ...mockSettings, detailedNotifications: true },
-        });
-      });
-
-      expect(screen.getByTestId('reveal-notificationMetrics')).toHaveAttribute(
-        'data-state',
-        'open',
-      );
-    });
-
     it('shows a banner when GitHub accounts are missing scopes', async () => {
       await act(async () => {
-        renderWithProviders(<InboxSettings />, {
+        renderWithProviders(<NotificationSettings />, {
           accounts: [mockGitHubCloudAccount],
         });
       });
@@ -254,7 +212,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
     const openExternalLinkSpy = vi.spyOn(comms, 'openExternalLink').mockImplementation(vi.fn());
 
     await act(async () => {
-      renderWithProviders(<InboxSettings />, {
+      renderWithProviders(<NotificationSettings />, {
         accounts: [mockGitHubCloudAccount],
       });
     });
@@ -272,14 +230,11 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
   });
 
   it.each([
-    ['groupBy', 'Group by'],
     ['showAccountHeader', 'Show account header'],
-    ['wrapNotificationTitle', 'Show full notification title'],
-    ['showNumber', 'Show reference'],
     ['delayNotificationState', 'Delay notification removal'],
   ] as const)('renders the %s tooltip', async (_name, label) => {
     await act(async () => {
-      renderWithProviders(<InboxSettings />, {
+      renderWithProviders(<NotificationSettings />, {
         accounts: [mockGitHubCloudAccount],
       });
     });
@@ -289,7 +244,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
 
   it('shows the fetch interval details in a tooltip', async () => {
     await act(async () => {
-      renderWithProviders(<InboxSettings />);
+      renderWithProviders(<NotificationSettings />);
     });
 
     await userEvent.click(screen.getByRole('button', { name: 'Help: Fetch interval' }));

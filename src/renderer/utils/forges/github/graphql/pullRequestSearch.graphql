@@ -1,0 +1,7 @@
+#import './pullRequestSearchResult.graphql'
+
+query SearchPullRequests($query: String!, $first: Int!) {
+  search(query: $query, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}

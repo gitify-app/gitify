@@ -84,6 +84,50 @@ vi.mock('../hooks/useOnlineStatus', async () => {
   };
 });
 
+vi.mock('../hooks/pullRequests/usePullRequestViews', async () => {
+  const actual = await vi.importActual<typeof import('../hooks/pullRequests/usePullRequestViews')>(
+    '../hooks/pullRequests/usePullRequestViews',
+  );
+  const { getMockedPullRequestViewsState } = await import('./hook-mocks');
+  return {
+    ...actual,
+    usePullRequestViews: () => getMockedPullRequestViewsState(),
+  };
+});
+
+vi.mock('../hooks/pullRequests/usePullRequestViewAccount', async () => {
+  const actual = await vi.importActual<
+    typeof import('../hooks/pullRequests/usePullRequestViewAccount')
+  >('../hooks/pullRequests/usePullRequestViewAccount');
+  const { getMockedPullRequestViewAccountState } = await import('./hook-mocks');
+  return {
+    ...actual,
+    usePullRequestViewAccount: () => getMockedPullRequestViewAccountState(),
+  };
+});
+
+vi.mock('../hooks/issues/useIssueViews', async () => {
+  const actual = await vi.importActual<typeof import('../hooks/issues/useIssueViews')>(
+    '../hooks/issues/useIssueViews',
+  );
+  const { getMockedIssueViewsState } = await import('./hook-mocks');
+  return {
+    ...actual,
+    useIssueViews: () => getMockedIssueViewsState(),
+  };
+});
+
+vi.mock('../hooks/issues/useIssueViewAccount', async () => {
+  const actual = await vi.importActual<typeof import('../hooks/issues/useIssueViewAccount')>(
+    '../hooks/issues/useIssueViewAccount',
+  );
+  const { getMockedIssueViewAccountState } = await import('./hook-mocks');
+  return {
+    ...actual,
+    useIssueViewAccount: () => getMockedIssueViewAccountState(),
+  };
+});
+
 function getRequestTarget(input: RequestInfo | URL): string {
   if (typeof input === 'string') {
     return input;

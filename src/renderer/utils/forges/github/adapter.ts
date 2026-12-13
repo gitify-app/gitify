@@ -33,8 +33,10 @@ import {
 import { enrichGitHubNotifications } from './enrich';
 import { describeDeviceFlowStartError, pollGitHubDeviceFlow, startGitHubDeviceFlow } from './flows';
 import { createNotificationHandler } from './handlers';
+import { githubIssueViews } from './issueViews';
 import { clearOctokitClientCacheForAccount, createOctokitClient } from './octokit';
 import { getGitHubPlatform } from './platform';
+import { githubPullRequestViews } from './pullRequestViews';
 import { transformNotifications } from './transform';
 import { formatGitHubNotificationUser } from './users';
 
@@ -180,6 +182,8 @@ export const githubAdapter: ForgeAdapter = {
     getIssuesUrl: (account) => `https://${account.hostname}/issues` as Link,
     getPullRequestsUrl: (account) => `https://${account.hostname}/pulls` as Link,
     getNotificationsUrl: (account) => `https://${account.hostname}/notifications` as Link,
+    pullRequestViews: githubPullRequestViews,
+    issueViews: githubIssueViews,
     oauthScopes: {
       hasRequired: (account) => accountHasScopes(account, 'REQUIRED'),
       hasRecommended: (account) => accountHasScopes(account, 'RECOMMENDED'),

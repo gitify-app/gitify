@@ -15,11 +15,19 @@ import {
 import type { Account, SettingsState } from '../types';
 
 import {
+  type IssueViewAccountState,
+  type IssueViewsState,
   type LoginsState,
   type NotificationsState,
+  type PullRequestViewAccountState,
+  type PullRequestViewsState,
+  setIssueViewAccountOverrides,
+  setIssueViewsOverrides,
   setIsOnlineOverride,
   setLoginsOverrides,
   setNotificationsOverrides,
+  setPullRequestViewAccountOverrides,
+  setPullRequestViewsOverrides,
 } from './hook-mocks';
 
 export { navigateMock } from './vitest.setup';
@@ -38,6 +46,14 @@ interface RenderOptions extends Partial<NotificationsState>, Partial<LoginsState
   fetchNotifications?: NotificationsState['refetchNotifications'];
   /** Override the mocked online status. */
   isOnline?: boolean;
+  /** Override the mocked pull request views state. */
+  pullRequestViews?: Partial<PullRequestViewsState>;
+  /** Override the mocked pull request view account state. */
+  pullRequestViewAccount?: Partial<PullRequestViewAccountState>;
+  /** Override the mocked issue views state. */
+  issueViews?: Partial<IssueViewsState>;
+  /** Override the mocked issue view account state. */
+  issueViewAccount?: Partial<IssueViewAccountState>;
   /** Seed the shortcut registration error state. */
   shortcutRegistrationError?: string | null;
 }
@@ -71,6 +87,10 @@ export function renderWithProviders(
     filters,
     fetchNotifications,
     isOnline,
+    pullRequestViews,
+    pullRequestViewAccount,
+    issueViews,
+    issueViewAccount,
     shortcutRegistrationError,
     ...hookOverrides
   }: RenderOptions = {},
@@ -93,6 +113,22 @@ export function renderWithProviders(
 
   if (shortcutRegistrationError !== undefined) {
     useShortcutRegistrationStore.getState().setShortcutRegistrationError(shortcutRegistrationError);
+  }
+
+  if (pullRequestViews) {
+    setPullRequestViewsOverrides(pullRequestViews);
+  }
+
+  if (pullRequestViewAccount) {
+    setPullRequestViewAccountOverrides(pullRequestViewAccount);
+  }
+
+  if (issueViews) {
+    setIssueViewsOverrides(issueViews);
+  }
+
+  if (issueViewAccount) {
+    setIssueViewAccountOverrides(issueViewAccount);
   }
 
   const loginsOverrides: Partial<LoginsState> = {};
