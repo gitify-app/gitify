@@ -11,6 +11,7 @@
 ## 📦 Features
 
 - 🔔 Unified notifications from your Git platforms
+- 🔎 Pull request inbox, pull request saved views, and issue saved views (GitHub Cloud and GitHub Enterprise Cloud with Data Residency)
 - ⚒️ Multi-forge: GitHub Cloud, GitHub Enterprise, Gitea, Forgejo, Codeberg, Bitbucket Cloud, GitLab
 - 💻 Cross-platform: macOS, Windows, and Linux
 - 🎨 Customizable settings, filters and themes

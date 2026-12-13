@@ -1,24 +1,15 @@
 import type { MouseEvent } from 'react';
-import { Trans, useTranslation } from 'react-i18next';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import {
-  CheckIcon,
-  CommentIcon,
+  BellIcon,
+  ChecklistIcon,
   DashIcon,
   DownloadIcon,
-  GitCommitIcon,
-  GitPullRequestIcon,
-  InboxIcon,
-  IssueOpenedIcon,
-  ListUnorderedIcon,
   MarkGithubIcon,
-  MilestoneIcon,
   PlusIcon,
-  ReleaseIcon,
-  SmileyIcon,
   SyncIcon,
-  TagIcon,
 } from '@primer/octicons-react';
 import { Banner, Button, ButtonGroup, IconButton, Stack, Text } from '@primer/react';
 
@@ -33,19 +24,15 @@ import { useAccountsStore, useSettingsStore } from '../../stores';
 
 import { SectionHeading } from '../primitives/SectionHeading';
 
-import { GroupBy, Size } from '../../types';
-
 import { isMarkAsDoneFeatureSupported } from '../../utils/api/features';
 import { hasAlternateScopes, hasRecommendedScopes } from '../../utils/auth/scopes';
 import { openGitHubParticipatingDocs } from '../../utils/system/links';
-import { SettingsChoice } from './controls/SettingsChoice';
 import { SettingsList } from './controls/SettingsList';
-import { SettingsReveal } from './controls/SettingsReveal';
 import { SettingsRow } from './controls/SettingsRow';
 import { SettingsToggle } from './controls/SettingsToggle';
 import { SettingsGroupHeading } from './SettingsGroupHeading';
 
-export function InboxSettings() {
+export function NotificationSettings() {
   const { t } = useTranslation();
   const navigate = useNavigate();
 
@@ -65,19 +52,15 @@ export function InboxSettings() {
   const fetchReadNotifications = useSettingsStore((s) => s.fetchReadNotifications);
   const participating = useSettingsStore((s) => s.participating);
   const detailedNotifications = useSettingsStore((s) => s.detailedNotifications);
-  const showPills = useSettingsStore((s) => s.showPills);
-  const showNumber = useSettingsStore((s) => s.showNumber);
-  const groupBy = useSettingsStore((s) => s.groupBy);
   const showAccountHeader = useSettingsStore((s) => s.showAccountHeader);
-  const wrapNotificationTitle = useSettingsStore((s) => s.wrapNotificationTitle);
   const markAsDoneOnOpen = useSettingsStore((s) => s.markAsDoneOnOpen);
   const markAsDoneOnUnsubscribe = useSettingsStore((s) => s.markAsDoneOnUnsubscribe);
   const delayNotificationState = useSettingsStore((s) => s.delayNotificationState);
 
   return (
     <fieldset>
-      <SectionHeading as="legend" icon={InboxIcon}>
-        {t('settings.inbox.title', 'Inbox')}
+      <SectionHeading as="legend" icon={BellIcon}>
+        {t('settings.inbox.title', 'Notifications')}
       </SectionHeading>
 
       <div>
@@ -215,49 +198,11 @@ export function InboxSettings() {
           />
         </SettingsList>
 
-        <SettingsGroupHeading icon={ListUnorderedIcon}>
-          {t('settings.inbox.group_list', 'List')}
+        <SettingsGroupHeading icon={ChecklistIcon}>
+          {t('settings.inbox.group_behavior', 'Behavior')}
         </SettingsGroupHeading>
 
         <SettingsList>
-          <SettingsChoice
-            label={t('settings.inbox.group_by', 'Group by')}
-            name="groupBy"
-            onChange={(value) => updateSetting('groupBy', value as GroupBy)}
-            options={[
-              {
-                label: t('settings.inbox.group_by_repository', 'Repository'),
-                value: GroupBy.REPOSITORY,
-              },
-              { label: t('settings.inbox.group_by_date', 'Date'), value: GroupBy.DATE },
-            ]}
-            tooltip={
-              <Stack direction="vertical" gap="condensed">
-                <Text>
-                  {t(
-                    'settings.inbox.group_by_help',
-                    'Choose how notifications are displayed in the list.',
-                  )}
-                </Text>
-                <Text>
-                  <Trans
-                    i18nKey="settings.inbox.group_by_repository_help"
-                    components={[<Text as="strong" key={0} />]}
-                    defaults="<0>Repository</0> groups notifications by repository name."
-                  />
-                </Text>
-                <Text>
-                  <Trans
-                    i18nKey="settings.inbox.group_by_date_help"
-                    components={[<Text as="strong" key={0} />]}
-                    defaults="<0>Date</0> shows notifications in chronological order."
-                  />
-                </Text>
-              </Stack>
-            }
-            value={groupBy}
-          />
-
           <SettingsToggle
             checked={showAccountHeader}
             label={t('settings.inbox.show_account_header', 'Show account header')}
@@ -268,60 +213,6 @@ export function InboxSettings() {
               'Show your avatar, username, and quick links above the notifications list.',
             )}
             visible={!hasMultipleAccounts}
-          />
-
-          <SettingsToggle
-            checked={wrapNotificationTitle}
-            label={t('settings.inbox.wrap_notification_title', 'Show full notification title')}
-            name="wrapNotificationTitle"
-            onChange={() => toggleSetting('wrapNotificationTitle')}
-            tooltip={t(
-              'settings.inbox.wrap_notification_title_help',
-              'Wrap long notification titles onto multiple lines instead of truncating them.',
-            )}
-          />
-
-          <SettingsToggle
-            checked={showNumber}
-            label={t('settings.inbox.show_reference', 'Show reference')}
-            name="showNumber"
-            onChange={() => toggleSetting('showNumber')}
-            tooltip={
-              <Stack direction="vertical" gap="condensed">
-                <Text>
-                  {t('settings.inbox.show_reference_help', 'Show the reference where available:')}
-                </Text>
-                <div className="pl-2">
-                  <Stack direction="vertical" gap="none">
-                    <Stack align="center" direction="horizontal" gap="condensed">
-                      <CommentIcon size={Size.SMALL} />
-                      <Text>{t('settings.inbox.reference_discussion', 'Discussion')}</Text>
-                      <Text className="text-gitify-icon-muted">#123</Text>
-                    </Stack>
-                    <Stack align="center" direction="horizontal" gap="condensed">
-                      <IssueOpenedIcon size={Size.SMALL} />
-                      <Text>{t('settings.inbox.reference_issue', 'Issue')}</Text>
-                      <Text className="text-gitify-icon-muted">#123</Text>
-                    </Stack>
-                    <Stack align="center" direction="horizontal" gap="condensed">
-                      <GitPullRequestIcon size={Size.SMALL} />
-                      <Text>{t('settings.inbox.reference_pull_request', 'Pull request')}</Text>
-                      <Text className="text-gitify-icon-muted">#123</Text>
-                    </Stack>
-                    <Stack align="center" direction="horizontal" gap="condensed">
-                      <GitCommitIcon size={Size.SMALL} />
-                      <Text>{t('settings.inbox.reference_commit', 'Commit')}</Text>
-                      <Text className="text-gitify-icon-muted">a1b2c3d</Text>
-                    </Stack>
-                    <Stack align="center" direction="horizontal" gap="condensed">
-                      <ReleaseIcon size={Size.SMALL} />
-                      <Text>{t('settings.inbox.reference_release', 'Release')}</Text>
-                      <Text className="text-gitify-icon-muted">v1.2.3</Text>
-                    </Stack>
-                  </Stack>
-                </div>
-              </Stack>
-            }
           />
 
           <SettingsToggle
@@ -391,7 +282,7 @@ export function InboxSettings() {
                     <Text>
                       {t(
                         'settings.inbox.fetch_detailed_help',
-                        'Enrich notifications with detailed user and state information. You may also choose to display notification metrics.',
+                        'Enrich notifications with detailed user and state information. Metrics are controlled in Display.',
                       )}
                     </Text>
                     <Text className="text-gitify-caution">
@@ -430,52 +321,6 @@ export function InboxSettings() {
                     variant="warning"
                   />
                 )}
-
-              <SettingsReveal name="notificationMetrics" open={detailedNotifications}>
-                <div>
-                  <SettingsToggle
-                    checked={showPills}
-                    label={t('settings.inbox.show_metrics', 'Show notification metrics')}
-                    name="showPills"
-                    onChange={() => toggleSetting('showPills')}
-                    tooltip={
-                      <Stack direction="vertical" gap="condensed">
-                        <Text>
-                          {t('settings.inbox.show_metrics_help', 'Show notification metrics for:')}
-                        </Text>
-                        <div className="pl-2">
-                          <Stack direction="vertical" gap="none">
-                            <Stack direction="horizontal" gap="condensed">
-                              <IssueOpenedIcon size={Size.SMALL} />
-                              {t('settings.notifications.pill_linked_issues', 'linked issues')}
-                            </Stack>
-                            <Stack direction="horizontal" gap="condensed">
-                              <SmileyIcon size={Size.SMALL} />
-                              {t('settings.notifications.pill_reactions', 'reactions')}
-                            </Stack>
-                            <Stack direction="horizontal" gap="condensed">
-                              <CheckIcon size={Size.SMALL} />
-                              {t('settings.notifications.pill_pr_reviews', 'pull request reviews')}
-                            </Stack>
-                            <Stack direction="horizontal" gap="condensed">
-                              <CommentIcon size={Size.SMALL} />
-                              {t('settings.notifications.pill_comments', 'comments')}
-                            </Stack>
-                            <Stack direction="horizontal" gap="condensed">
-                              <TagIcon size={Size.SMALL} />
-                              {t('settings.notifications.pill_labels', 'labels')}
-                            </Stack>
-                            <Stack direction="horizontal" gap="condensed">
-                              <MilestoneIcon size={Size.SMALL} />
-                              {t('settings.notifications.pill_milestones', 'milestones')}
-                            </Stack>
-                          </Stack>
-                        </div>
-                      </Stack>
-                    }
-                  />
-                </div>
-              </SettingsReveal>
 
               <SettingsToggle
                 caption={

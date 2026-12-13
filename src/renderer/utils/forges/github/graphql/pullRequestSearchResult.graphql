@@ -1,0 +1,44 @@
+#import './common.graphql'
+
+fragment PullRequestSearchResult on SearchResultItemConnection {
+  issueCount
+  nodes {
+    __typename
+    ... on PullRequest {
+      id
+      number
+      title
+      url
+      state
+      isDraft
+      merged
+      updatedAt
+      author {
+        ...AuthorFields
+      }
+      repository {
+        name
+        nameWithOwner
+        url
+        owner {
+          login
+          avatarUrl
+          __typename
+        }
+      }
+      reviewDecision
+      statusCheckRollup {
+        state
+      }
+      labels(first: 5) {
+        totalCount
+        nodes {
+          ...LabelFields
+        }
+      }
+      comments {
+        totalCount
+      }
+    }
+  }
+}

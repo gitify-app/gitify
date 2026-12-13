@@ -1,7 +1,10 @@
 import userEvent from '@testing-library/user-event';
 
 import { navigateMock, renderWithProviders } from '../__helpers__/test-utils';
-import { mockGitHubCloudAccount } from '../__mocks__/account-mocks';
+import {
+  mockGitHubCloudAccount,
+  mockGitHubEnterpriseServerAccount,
+} from '../__mocks__/account-mocks';
 
 import { useSettingsStore } from '../stores';
 
@@ -21,10 +24,10 @@ describe('components/GlobalShortcuts.tsx', () => {
 
   describe('key bindings', () => {
     describe('ignores keys that are not valid', () => {
-      it('ignores B key', async () => {
+      it('ignores an unbound key', async () => {
         renderWithProviders(<GlobalShortcuts />);
 
-        await userEvent.keyboard('b');
+        await userEvent.keyboard('z');
 
         expect(navigateMock).not.toHaveBeenCalled();
       });
@@ -121,51 +124,61 @@ describe('components/GlobalShortcuts.tsx', () => {
       });
     });
 
-    describe('openHostIssues', () => {
-      const openHostIssuesSpy = vi.spyOn(links, 'openHostIssues').mockImplementation(vi.fn());
-
-      it('opens primary account GitHub issues webpage when pressing I while logged in', async () => {
+    describe('inbox and issues', () => {
+      it('opens Inbox on B and Issues on I while logged in', async () => {
         renderWithProviders(<GlobalShortcuts />, {
           accounts: [mockGitHubCloudAccount],
         });
 
-        await userEvent.keyboard('i');
+        await userEvent.keyboard('b');
+        expect(navigateMock).toHaveBeenCalledWith('/inbox');
 
-        expect(openHostIssuesSpy).toHaveBeenCalledTimes(1);
+        navigateMock.mockClear();
+        await userEvent.keyboard('i');
+        expect(navigateMock).toHaveBeenCalledWith('/issues');
       });
 
-      it('does not open primary account GitHub issues webpage when logged out', async () => {
+      it('does not open Inbox or Issues when logged out', async () => {
         renderWithProviders(<GlobalShortcuts />, {
           accounts: [],
         });
 
-        await userEvent.keyboard('n');
+        await userEvent.keyboard('b');
+        await userEvent.keyboard('i');
 
-        expect(openHostIssuesSpy).not.toHaveBeenCalled();
+        expect(navigateMock).not.toHaveBeenCalled();
       });
     });
 
-    describe('openHostPulls', () => {
-      const openHostPullsSpy = vi.spyOn(links, 'openHostPulls').mockImplementation(vi.fn());
-
-      it('opens primary account GitHub pull requests webpage when pressing N while logged in', async () => {
+    describe('pull requests', () => {
+      it('opens the in-app pull request views when pressing P while logged in', async () => {
         renderWithProviders(<GlobalShortcuts />, {
           accounts: [mockGitHubCloudAccount],
         });
 
         await userEvent.keyboard('p');
 
-        expect(openHostPullsSpy).toHaveBeenCalledTimes(1);
+        expect(navigateMock).toHaveBeenCalledWith('/pull-requests');
       });
 
-      it('does not open primary account GitHub pull requests webpage when logged out', async () => {
+      it('does not open the pull request views when logged out', async () => {
         renderWithProviders(<GlobalShortcuts />, {
           accounts: [],
         });
 
-        await userEvent.keyboard('n');
+        await userEvent.keyboard('p');
 
-        expect(openHostPullsSpy).not.toHaveBeenCalled();
+        expect(navigateMock).not.toHaveBeenCalled();
+      });
+
+      it('does not open the pull request views for an unsupported account', async () => {
+        renderWithProviders(<GlobalShortcuts />, {
+          accounts: [mockGitHubEnterpriseServerAccount],
+        });
+
+        await userEvent.keyboard('p');
+
+        expect(navigateMock).not.toHaveBeenCalled();
       });
     });
 
@@ -188,6 +201,22 @@ describe('components/GlobalShortcuts.tsx', () => {
 
         await userEvent.keyboard('r');
 
+        expect(fetchNotificationsMock).not.toHaveBeenCalled();
+      });
+
+      it('refreshes the active view instead of notifications on a view route', async () => {
+        fetchNotificationsMock.mockClear();
+
+        renderWithProviders(<GlobalShortcuts />, {
+          accounts: [mockGitHubCloudAccount],
+          fetchNotifications: fetchNotificationsMock,
+          initialEntries: ['/inbox'],
+          status: 'success',
+        });
+
+        await userEvent.keyboard('r');
+
+        expect(navigateMock).not.toHaveBeenCalled();
         expect(fetchNotificationsMock).not.toHaveBeenCalled();
       });
     });

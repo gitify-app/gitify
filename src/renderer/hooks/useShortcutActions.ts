@@ -1,20 +1,24 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { useAccountsStore, useSettingsStore } from '../stores';
 
 import { getNavItem } from '../nav';
+import { issueViewsKeys, pullRequestViewsKeys } from '../utils/api/queryKeys';
 import { quitApp } from '../utils/system/comms';
-import { openHostIssues, openHostNotifications, openHostPulls } from '../utils/system/links';
+import { openHostNotifications } from '../utils/system/links';
 import { useNotifications } from './useNotifications';
 
 type ShortcutName =
   | 'home'
   | 'myNotifications'
   | 'focusedMode'
+  | 'inbox'
+  | 'pullRequests'
+  | 'issues'
   | 'filters'
-  | 'myIssues'
-  | 'myPullRequests'
   | 'refresh'
   | 'settings'
   | 'quit'
@@ -38,10 +42,13 @@ type ShortcutConfigs = Record<ShortcutName, ShortcutConfig>;
 export function useShortcutActions(): { shortcuts: ShortcutConfigs } {
   const navigate = useNavigate();
   const location = useLocation();
+  const queryClient = useQueryClient();
 
   const { refetchNotifications: fetchNotifications, status } = useNotifications();
 
   const isLoggedIn = useAccountsStore((s) => s.isLoggedIn());
+  const hasPullRequestViews = useAccountsStore((s) => s.hasPullRequestViews());
+  const hasIssueViews = useAccountsStore((s) => s.hasIssueViews());
   const primaryAccount = useAccountsStore((s) => s.primaryAccount());
 
   const participating = useSettingsStore((s) => s.participating);
@@ -49,9 +56,16 @@ export function useShortcutActions(): { shortcuts: ShortcutConfigs } {
 
   const isOnFiltersRoute = location.pathname.startsWith('/filters');
   const isOnSettingsRoute = location.pathname.startsWith('/settings');
+  const isOnInboxRoute = location.pathname === '/inbox';
+  const isOnPullRequestsRoute = location.pathname === '/pull-requests';
+  const isOnIssuesRoute = location.pathname === '/issues';
+  const isOnViewRoute = isOnInboxRoute || isOnPullRequestsRoute || isOnIssuesRoute;
   const isLoading = status === 'loading';
 
   const home = getNavItem('home');
+  const inbox = getNavItem('inbox');
+  const pullRequests = getNavItem('pullRequests');
+  const issues = getNavItem('issues');
   const filters = getNavItem('filters');
   const settings = getNavItem('settings');
 
@@ -83,23 +97,39 @@ export function useShortcutActions(): { shortcuts: ShortcutConfigs } {
           }
         },
       },
-      myIssues: {
-        key: 'i',
-        isAllowed: isLoggedIn,
-        action: () => primaryAccount && openHostIssues(primaryAccount),
+      inbox: {
+        key: inbox.shortcutKey,
+        isAllowed: isLoggedIn && hasPullRequestViews,
+        action: () => navigate(inbox.path),
       },
-      myPullRequests: {
-        key: 'p',
-        isAllowed: isLoggedIn,
-        action: () => primaryAccount && openHostPulls(primaryAccount),
+      pullRequests: {
+        key: pullRequests.shortcutKey,
+        isAllowed: isLoggedIn && hasPullRequestViews,
+        action: () => navigate(pullRequests.path),
+      },
+      issues: {
+        key: issues.shortcutKey,
+        isAllowed: isLoggedIn && hasIssueViews,
+        action: () => navigate(issues.path),
       },
       refresh: {
         key: 'r',
-        isAllowed: !isLoading,
+        isAllowed: isOnViewRoute || !isLoading,
         action: () => {
+          if (isOnInboxRoute || isOnPullRequestsRoute) {
+            void queryClient.invalidateQueries({ queryKey: pullRequestViewsKeys.all });
+            return;
+          }
+
+          if (isOnIssuesRoute) {
+            void queryClient.invalidateQueries({ queryKey: issueViewsKeys.all });
+            return;
+          }
+
           if (isLoading) {
             return;
           }
+
           void navigate(home.path, { replace: true });
           void fetchNotifications();
         },
@@ -131,10 +161,17 @@ export function useShortcutActions(): { shortcuts: ShortcutConfigs } {
   }, [
     participating,
     isLoggedIn,
+    hasPullRequestViews,
+    hasIssueViews,
     isLoading,
     isOnFiltersRoute,
+    isOnInboxRoute,
+    isOnIssuesRoute,
+    isOnPullRequestsRoute,
     isOnSettingsRoute,
+    isOnViewRoute,
     fetchNotifications,
+    queryClient,
     updateSetting,
     primaryAccount,
   ]);

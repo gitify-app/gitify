@@ -32,6 +32,35 @@ export function openHostPulls(account: Account) {
   openExternalLink(getAccountAdapter(account).getPullRequestsUrl());
 }
 
+/**
+ * Open a pull request view in the account's host.
+ *
+ * Prefer the host's pre-defined route for the view when it has one; otherwise
+ * open the equivalent search. The adapter owns the host URL syntax.
+ */
+export function openHostPullRequestSearch(
+  account: Account,
+  definition: { query: string; webPath?: string },
+) {
+  const support = getAccountAdapter(account).pullRequestViews;
+  if (support) {
+    openExternalLink(support.getSearchUrl(definition.query, definition.webPath));
+  }
+}
+
+/**
+ * Open an issue view in the account's host.
+ */
+export function openHostIssueSearch(
+  account: Account,
+  definition: { query: string; webPath?: string },
+) {
+  const support = getAccountAdapter(account).issueViews;
+  if (support) {
+    openExternalLink(support.getSearchUrl(definition.query, definition.webPath));
+  }
+}
+
 export function openAccountProfile(account: Account) {
   const url = new URL(getAccountOrigin(account));
   url.pathname = account.user!.login;

@@ -278,6 +278,18 @@ const useAccountsStore = create<AccountsStore>()(
         return get().accounts[0];
       },
 
+      hasPullRequestViews: () => {
+        return get().accounts.some(
+          (account) => getAccountAdapter(account).pullRequestViews !== undefined,
+        );
+      },
+
+      hasIssueViews: () => {
+        return get().accounts.some(
+          (account) => getAccountAdapter(account).issueViews !== undefined,
+        );
+      },
+
       reset: () => {
         // Drop forge-specific HTTP client state (e.g. cached authenticated
         // Octokit clients) for every account being wiped.

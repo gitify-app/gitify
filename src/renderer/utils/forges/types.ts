@@ -10,7 +10,9 @@ import type {
   Forge,
   Hostname,
   IconColor,
+  GitifyIssueViewItem,
   GitifyNotificationUser,
+  GitifyPullRequestViewItem,
   Link,
   RawGitifyNotification,
   Token,
@@ -44,6 +46,110 @@ export interface RefreshAccountData {
   version?: string;
   /** OAuth scope names attached to the token, if the forge has scopes. */
   scopes?: string[];
+}
+
+/** The dashboard group a pre-defined pull request view belongs to. */
+export type PullRequestViewGroup = 'inbox' | 'saved';
+
+/** Stable identifier for a pre-defined pull request view. */
+export type PullRequestViewId =
+  | 'needs-review'
+  | 'team-review'
+  | 'drafts'
+  | 'waiting'
+  | 'needs-action'
+  | 'ready'
+  | 'authored'
+  | 'assigned'
+  | 'involves'
+  | 'review-requests'
+  | 'done';
+
+/**
+ * A pull request search owned by a forge adapter.
+ *
+ * `query` is intentionally opaque to shared UI: only the adapter knows the
+ * host's search syntax and how to turn the query into a host URL.
+ */
+export interface PullRequestViewDefinition {
+  id: PullRequestViewId;
+  group: PullRequestViewGroup;
+  query: string;
+  /** Additional searches whose results are merged into this view. */
+  additionalQueries?: readonly string[];
+  /** Pre-defined host route for this view, when the host has one. */
+  webPath?: string;
+  /** Render only an external-link row; do not fetch or list results inline. */
+  linkOnly?: boolean;
+}
+
+/** One page of results for a pre-defined pull request view. */
+export interface PullRequestViewPage {
+  items: GitifyPullRequestViewItem[];
+  /** Total matching pull requests reported by the forge, not just this page. */
+  totalCount: number;
+}
+
+/**
+ * Optional forge capability for the pull request views dashboard.
+ *
+ * Presence of the bundle is the capability signal. Forges without a compatible
+ * search implementation omit it entirely.
+ */
+export interface PullRequestViewsSupport {
+  /** Whether this account's host supports the pre-defined searches. */
+  supports(account: Account): boolean;
+  /** The views offered for this account, in display order. */
+  definitions(account: Account): readonly PullRequestViewDefinition[];
+  /** Fetch the first page of a view. */
+  search(account: Account, query: string, first: number): Promise<PullRequestViewPage>;
+  /** Fetch a view, merging additional searches when it defines them. */
+  searchView(
+    account: Account,
+    definition: PullRequestViewDefinition,
+    first: number,
+  ): Promise<PullRequestViewPage>;
+  /** Build the host URL for the view, preferring a pre-defined host route. */
+  getSearchUrl(account: Account, query: string, webPath?: string): Link;
+}
+
+/** Stable identifier for a pre-defined issue view. */
+export type IssueViewId = 'assigned' | 'created' | 'mentioned' | 'involves' | 'done';
+
+/**
+ * An issue search owned by a forge adapter. Like the pull request equivalent,
+ * `query` is opaque to shared UI.
+ */
+export interface IssueViewDefinition {
+  id: IssueViewId;
+  query: string;
+  /** Pre-defined host route for this view, when the host has one. */
+  webPath?: string;
+  /** Render only an external-link row; do not fetch or list results inline. */
+  linkOnly?: boolean;
+}
+
+/** One page of results for a pre-defined issue view. */
+export interface IssueViewPage {
+  items: GitifyIssueViewItem[];
+  /** Total matching issues reported by the forge, not just this page. */
+  totalCount: number;
+}
+
+/**
+ * Optional forge capability for the issue views dashboard.
+ *
+ * Presence of the bundle is the capability signal.
+ */
+export interface IssueViewsSupport {
+  /** Whether this account's host supports the pre-defined issue searches. */
+  supports(account: Account): boolean;
+  /** The issue views offered for this account, in display order. */
+  definitions(account: Account): readonly IssueViewDefinition[];
+  /** Fetch the first page of an issue view. */
+  search(account: Account, query: string, first: number): Promise<IssueViewPage>;
+  /** Build the host URL for the view, preferring a pre-defined host route. */
+  getSearchUrl(account: Account, query: string, webPath?: string): Link;
 }
 
 /**
@@ -250,6 +356,27 @@ export interface ForgeAccountAdapter {
   getNotificationsUrl(): Link;
 
   /**
+   * Pre-defined pull request views for this account, when the forge supports
+   * the required search. Bound from `ForgeAccountOperations.pullRequestViews`.
+   */
+  readonly pullRequestViews?: {
+    definitions(): readonly PullRequestViewDefinition[];
+    search(query: string, first: number): Promise<PullRequestViewPage>;
+    searchView(definition: PullRequestViewDefinition, first: number): Promise<PullRequestViewPage>;
+    getSearchUrl(query: string, webPath?: string): Link;
+  };
+
+  /**
+   * Pre-defined issue views for this account, when the forge supports the
+   * required search. Bound from `ForgeAccountOperations.issueViews`.
+   */
+  readonly issueViews?: {
+    definitions(): readonly IssueViewDefinition[];
+    search(query: string, first: number): Promise<IssueViewPage>;
+    getSearchUrl(query: string, webPath?: string): Link;
+  };
+
+  /**
    * OAuth scope checks. Forges with no scope concept (e.g. Gitea) omit this
    * bundle entirely; callers should treat `oauthScopes === undefined` as
    * "nothing to verify" and skip any scopes UI rather than render a
@@ -293,6 +420,8 @@ export interface ForgeAccountOperations {
   getIssuesUrl(account: Account): Link;
   getPullRequestsUrl(account: Account): Link;
   getNotificationsUrl(account: Account): Link;
+  readonly pullRequestViews?: PullRequestViewsSupport;
+  readonly issueViews?: IssueViewsSupport;
   readonly oauthScopes?: {
     hasRequired(account: Account): boolean;
     hasRecommended(account: Account): boolean;

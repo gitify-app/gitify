@@ -8,11 +8,14 @@ import {
   FilterIcon,
   GearIcon,
   GitPullRequestIcon,
+  InboxIcon,
   IssueOpenedIcon,
   SyncIcon,
   XCircleIcon,
 } from '@primer/octicons-react';
 import { IconButton, Stack } from '@primer/react';
+
+import { useIsFetching } from '@tanstack/react-query';
 
 import { APPLICATION } from '../../shared/constants';
 
@@ -22,6 +25,7 @@ import { useAccountsStore, useFiltersStore, useSettingsStore } from '../stores';
 
 import { LogoIcon } from '../icons/LogoIcon';
 import { getNavItem } from '../nav';
+import { issueViewsKeys, pullRequestViewsKeys } from '../utils/api/queryKeys';
 
 export function Sidebar() {
   const { t } = useTranslation();
@@ -31,6 +35,8 @@ export function Sidebar() {
   const { shortcuts } = useShortcutActions();
 
   const isLoggedIn = useAccountsStore((s) => s.isLoggedIn());
+  const hasPullRequestViews = useAccountsStore((s) => s.hasPullRequestViews());
+  const hasIssueViews = useAccountsStore((s) => s.hasIssueViews());
 
   const hasFilters = useFiltersStore((s) => s.hasActiveFilters());
 
@@ -39,7 +45,18 @@ export function Sidebar() {
 
   const isLoading = status === 'loading';
 
+  const isOnIssuesRoute = location.pathname === '/issues';
+  const isOnViewRoute =
+    location.pathname === '/inbox' || location.pathname === '/pull-requests' || isOnIssuesRoute;
+  const viewFetchingCount = useIsFetching({
+    queryKey: isOnIssuesRoute ? issueViewsKeys.all : pullRequestViewsKeys.all,
+  });
+  const isRefreshLoading = isOnViewRoute ? viewFetchingCount > 0 : isLoading || isFetching;
+
   const home = getNavItem('home');
+  const inbox = getNavItem('inbox');
+  const pullRequests = getNavItem('pullRequests');
+  const issues = getNavItem('issues');
   const filters = getNavItem('filters');
   const settings = getNavItem('settings');
 
@@ -69,7 +86,13 @@ export function Sidebar() {
       direction="vertical"
       justify="space-between"
     >
-      <Stack align="center" direction="vertical" gap="condensed" padding="normal">
+      <Stack
+        align="center"
+        className="w-full"
+        direction="vertical"
+        gap="condensed"
+        padding="condensed"
+      >
         <IconButton
           aria-current={isActive(home.path, home.exact) ? 'page' : undefined}
           aria-label={APPLICATION.NAME}
@@ -130,37 +153,75 @@ export function Sidebar() {
               variant={hasFilters ? 'primary' : 'invisible'}
             />
 
-            <IconButton
-              aria-label={t('sidebar.my_issues', 'My issues ↗')}
-              icon={IssueOpenedIcon}
-              keybindingHint={shortcuts.myIssues.key}
-              onClick={() => shortcuts.myIssues.action()}
-              size="small"
-              tooltipDirection="e"
-              variant="invisible"
+            <div
+              aria-hidden="true"
+              className="my-1 h-px w-5 bg-white/25"
+              data-testid="sidebar-views-divider"
             />
 
-            <IconButton
-              aria-label={t('sidebar.my_pull_requests', 'My pull requests ↗')}
-              icon={GitPullRequestIcon}
-              keybindingHint={shortcuts.myPullRequests.key}
-              onClick={() => shortcuts.myPullRequests.action()}
-              size="small"
-              tooltipDirection="e"
-              variant="invisible"
-            />
+            {hasPullRequestViews && (
+              <IconButton
+                aria-current={isActive(inbox.path) ? 'page' : undefined}
+                aria-label={t('sidebar.inbox', 'Inbox')}
+                description={t('sidebar.inbox', 'Inbox')}
+                icon={InboxIcon}
+                keybindingHint={shortcuts.inbox.key}
+                onClick={() => shortcuts.inbox.action()}
+                size="small"
+                tooltipDirection="e"
+                variant="invisible"
+              />
+            )}
+
+            {hasIssueViews && (
+              <IconButton
+                aria-current={isActive(issues.path) ? 'page' : undefined}
+                aria-label={t('sidebar.issues', 'Issues')}
+                description={t('sidebar.issues', 'Issues')}
+                icon={IssueOpenedIcon}
+                keybindingHint={shortcuts.issues.key}
+                onClick={() => shortcuts.issues.action()}
+                size="small"
+                tooltipDirection="e"
+                variant="invisible"
+              />
+            )}
+
+            {hasPullRequestViews && (
+              <IconButton
+                aria-current={isActive(pullRequests.path) ? 'page' : undefined}
+                aria-label={t('sidebar.pull_requests', 'Pull requests')}
+                description={t('sidebar.pull_requests', 'Pull requests')}
+                icon={GitPullRequestIcon}
+                keybindingHint={shortcuts.pullRequests.key}
+                onClick={() => shortcuts.pullRequests.action()}
+                size="small"
+                tooltipDirection="e"
+                variant="invisible"
+              />
+            )}
           </>
         )}
       </Stack>
 
-      <Stack align="center" direction="vertical" gap="condensed" padding="normal">
+      <Stack
+        align="center"
+        className="w-full"
+        direction="vertical"
+        gap="condensed"
+        padding="condensed"
+      >
         {isLoggedIn && (
           <>
             <IconButton
               aria-label={t('sidebar.refresh', 'Refresh')}
-              description={t('sidebar.refresh_notifications', 'Refresh notifications')}
-              loading={isLoading || isFetching}
-              disabled={isLoading || isFetching}
+              description={
+                isOnViewRoute
+                  ? t('sidebar.refresh_view', 'Refresh current view')
+                  : t('sidebar.refresh_notifications', 'Refresh notifications')
+              }
+              loading={isRefreshLoading}
+              disabled={isRefreshLoading}
               icon={SyncIcon}
               keybindingHint={shortcuts.refresh.key}
               onClick={() => shortcuts.refresh.action()}

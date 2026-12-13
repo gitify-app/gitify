@@ -55,7 +55,7 @@ describe('renderer/components/notifications/NotificationRow.tsx', () => {
 
     expect(screen.getByText('I am a robot and this is a test!')).toBeInTheDocument();
     expect(screen.getByText('gitify-app/notifications-test')).toBeInTheDocument();
-    expect(screen.getByTestId('notification-reference')).toHaveAttribute('data-hidden', 'true');
+    expect(screen.getByTestId('notification-reference')).not.toHaveAttribute('data-hidden');
     expect(screen.getByRole('button', { name: 'Mark as read' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as done' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unsubscribe from thread' })).toBeInTheDocument();

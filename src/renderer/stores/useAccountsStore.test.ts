@@ -622,6 +622,58 @@ describe('renderer/stores/useAccountsStore.ts', () => {
     });
   });
 
+  describe('hasPullRequestViews', () => {
+    test('returns false when no account supports the views', () => {
+      const { result } = renderHook(() => useAccountsStore());
+
+      expect(result.current.hasPullRequestViews()).toBe(false);
+
+      act(() => {
+        useAccountsStore.setState({
+          accounts: [mockGitHubEnterpriseServerAccount, mockGiteaAccount],
+        });
+      });
+
+      expect(result.current.hasPullRequestViews()).toBe(false);
+    });
+
+    test('returns true when any account supports the views', () => {
+      useAccountsStore.setState({
+        accounts: [mockGitHubEnterpriseServerAccount, mockGitHubCloudAccount],
+      });
+
+      const { result } = renderHook(() => useAccountsStore());
+
+      expect(result.current.hasPullRequestViews()).toBe(true);
+    });
+  });
+
+  describe('hasIssueViews', () => {
+    test('returns false when no account supports the views', () => {
+      const { result } = renderHook(() => useAccountsStore());
+
+      expect(result.current.hasIssueViews()).toBe(false);
+
+      act(() => {
+        useAccountsStore.setState({
+          accounts: [mockGitHubEnterpriseServerAccount, mockGiteaAccount],
+        });
+      });
+
+      expect(result.current.hasIssueViews()).toBe(false);
+    });
+
+    test('returns true when any account supports the views', () => {
+      useAccountsStore.setState({
+        accounts: [mockGitHubEnterpriseServerAccount, mockGitHubCloudAccount],
+      });
+
+      const { result } = renderHook(() => useAccountsStore());
+
+      expect(result.current.hasIssueViews()).toBe(true);
+    });
+  });
+
   describe('primaryAccount', () => {
     test('returns the first (primary) account when multiple', () => {
       useAccountsStore.setState({

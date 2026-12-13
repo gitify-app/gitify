@@ -82,6 +82,11 @@ export const Constants = {
 
   REFRESH_ACCOUNTS_INTERVAL_MS: 60 * 60 * 1000, // 1 hour
 
+  // Pull request views: first page size and freshness window. Views are
+  // fetched on open and explicit refresh; they never poll.
+  PULL_REQUEST_VIEW_PAGE_SIZE: 25,
+  PULL_REQUEST_VIEWS_STALE_TIME_MS: 60 * 1000, // 1 minute
+
   // Cooldown before retrying a failed query, used by TanStack Query client
   QUERY_RETRY_DELAY_MS: 30 * 1000, // 30 seconds
 

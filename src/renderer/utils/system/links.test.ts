@@ -17,9 +17,11 @@ import * as comms from './comms';
 import {
   openAccountProfile,
   openAccountSettings,
+  openHostIssueSearch,
   openHostIssues,
   openHostNotifications,
   openGitHubParticipatingDocs,
+  openHostPullRequestSearch,
   openHostPulls,
   openGitifyReleaseNotes,
   openHost,
@@ -55,6 +57,61 @@ describe('renderer/utils/links.ts', () => {
     openHostPulls(mockGitHubCloudAccount);
 
     expect(openExternalLinkSpy).toHaveBeenCalledWith('https://github.com/pulls');
+  });
+
+  it('openHostPullRequestSearch opens the encoded host search', () => {
+    const query = 'is:pr author:@me state:open archived:false sort:updated-desc';
+    openHostPullRequestSearch(mockGitHubCloudAccount, { query });
+
+    const opened = openExternalLinkSpy.mock.calls.at(-1)?.[0] as unknown as string;
+    const url = new URL(opened);
+
+    expect(url.origin).toBe('https://github.com');
+    expect(url.pathname).toBe('/pulls');
+    expect(url.searchParams.get('q')).toBe(query);
+  });
+
+  it('openHostPullRequestSearch prefers a pre-defined host route', () => {
+    openHostPullRequestSearch(mockGitHubCloudAccount, {
+      query: 'is:pr author:@me state:open archived:false sort:updated-desc',
+      webPath: '/pulls/authored',
+    });
+
+    expect(openExternalLinkSpy).toHaveBeenLastCalledWith('https://github.com/pulls/authored');
+  });
+
+  it('openHostIssueSearch opens the encoded host search', () => {
+    openHostIssueSearch(mockGitHubCloudAccount, {
+      query: 'is:issue state:open archived:false author:@me',
+    });
+
+    const opened = openExternalLinkSpy.mock.calls.at(-1)?.[0] as unknown as string;
+    const url = new URL(opened);
+
+    expect(url.origin).toBe('https://github.com');
+    expect(url.pathname).toBe('/issues');
+    expect(url.searchParams.get('q')).toBe('is:issue state:open archived:false author:@me');
+  });
+
+  it('openHostIssueSearch prefers a pre-defined host route', () => {
+    openHostIssueSearch(mockGitHubCloudAccount, {
+      query: 'is:issue state:open archived:false author:@me',
+      webPath: '/issues/created',
+    });
+
+    expect(openExternalLinkSpy).toHaveBeenLastCalledWith('https://github.com/issues/created');
+  });
+
+  it('openHostIssueSearch is inert for a forge without the capability', () => {
+    openExternalLinkSpy.mockClear();
+    openHostIssueSearch(mockGiteaAccount, { query: 'is:issue author:@me' });
+    expect(openExternalLinkSpy).not.toHaveBeenCalled();
+  });
+
+  it('openHostPullRequestSearch is inert for a forge without the capability', () => {
+    openExternalLinkSpy.mockClear();
+    openHostPullRequestSearch(mockGiteaAccount, { query: 'is:pr author:@me' });
+    expect(openExternalLinkSpy).not.toHaveBeenCalled();
   });
 
   it('openHostIssues/openHostPulls/openHostNotifications use GitLab paths', () => {

@@ -14,7 +14,17 @@ import { AppLayout } from '../components/layout/AppLayout';
 
 import type { Account, AccountNotifications, DesignLanguage, SettingsState, Theme } from '../types';
 
-import { setNotificationsOverrides } from './hook-mocks';
+import {
+  type IssueViewAccountState,
+  type IssueViewsState,
+  setIssueViewAccountOverrides,
+  setIssueViewsOverrides,
+  setNotificationsOverrides,
+  setPullRequestViewAccountOverrides,
+  setPullRequestViewsOverrides,
+  type PullRequestViewAccountState,
+  type PullRequestViewsState,
+} from './hook-mocks';
 import '../App.css';
 import { stubImage } from './visual.setup';
 
@@ -30,6 +40,14 @@ export interface VisualRenderOptions {
   settings?: Partial<SettingsState>;
   filters?: Partial<FiltersStore>;
   notifications?: AccountNotifications[];
+  /** Override the mocked pull request views state. */
+  pullRequestViews?: Partial<PullRequestViewsState>;
+  /** Override the mocked pull request view account state. */
+  pullRequestViewAccount?: Partial<PullRequestViewAccountState>;
+  /** Override the mocked issue views state. */
+  issueViews?: Partial<IssueViewsState>;
+  /** Override the mocked issue view account state. */
+  issueViewAccount?: Partial<IssueViewAccountState>;
   /** Set false for full-window states that replace the app shell (e.g. app error fallback). */
   withChrome?: boolean;
 }
@@ -90,6 +108,10 @@ export function renderRoute(
     settings,
     filters,
     notifications,
+    pullRequestViews,
+    pullRequestViewAccount,
+    issueViews,
+    issueViewAccount,
     withChrome = true,
   }: VisualRenderOptions,
 ) {
@@ -110,6 +132,22 @@ export function renderRoute(
       notificationCount: stubbed.reduce((sum, n) => sum + n.notifications.length, 0),
       hasNotifications: stubbed.some((n) => n.notifications.length > 0),
     });
+  }
+
+  if (pullRequestViews) {
+    setPullRequestViewsOverrides(pullRequestViews);
+  }
+
+  if (pullRequestViewAccount) {
+    setPullRequestViewAccountOverrides(pullRequestViewAccount);
+  }
+
+  if (issueViews) {
+    setIssueViewsOverrides(issueViews);
+  }
+
+  if (issueViewAccount) {
+    setIssueViewAccountOverrides(issueViewAccount);
   }
 
   const queryClient = new QueryClient({

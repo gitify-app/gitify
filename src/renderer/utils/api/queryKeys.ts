@@ -1,4 +1,5 @@
 import type { AccountUUID } from '../../types';
+import type { IssueViewId, PullRequestViewId } from '../forges/types';
 
 /**
  * Centralized query key factory for TanStack Query.
@@ -32,6 +33,29 @@ export const notificationsKeys = {
    */
   list: (accountUUIDs: AccountUUID[], fetchReadNotifications: boolean, participating: boolean) =>
     [...notificationsKeys.all, accountUUIDs, fetchReadNotifications, participating] as const,
+};
+
+/**
+ * Query keys for the pre-defined pull request views.
+ *
+ * Each view is independent, so the view id is part of the key. The account UUID
+ * keeps caches isolated when the dashboard switches accounts.
+ */
+export const pullRequestViewsKeys = {
+  all: ['pull-request-views'] as const,
+
+  list: (accountUUID: AccountUUID, viewId: PullRequestViewId) =>
+    [...pullRequestViewsKeys.all, accountUUID, viewId] as const,
+};
+
+/**
+ * Query keys for the pre-defined issue views.
+ */
+export const issueViewsKeys = {
+  all: ['issue-views'] as const,
+
+  list: (accountUUID: AccountUUID, viewId: IssueViewId) =>
+    [...issueViewsKeys.all, accountUUID, viewId] as const,
 };
 
 /**

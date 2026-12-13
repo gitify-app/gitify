@@ -21,7 +21,6 @@ import {
   isMarkAsDoneFeatureSupported,
   isUnsubscribeThreadSupported,
 } from '../../utils/api/features';
-import { isGroupByDate } from '../../utils/notifications/group';
 import { shouldRemoveNotificationsFromState } from '../../utils/notifications/remove';
 import { openNotification } from '../../utils/system/links';
 import { ExitCollapse } from './ExitCollapse';
@@ -151,9 +150,9 @@ export function NotificationRow({
                 className={cn(
                   'text-xxs ml-auto mr-2 group-hover:invisible group-focus-within:invisible',
                   Opacity.READ,
-                  (isGroupByDate() || !showNumber) && 'hidden',
+                  !showNumber && 'hidden',
                 )}
-                data-hidden={isGroupByDate() || !showNumber || undefined}
+                data-hidden={!showNumber || undefined}
                 data-testid="notification-reference"
               >
                 {notification.display.identifier}

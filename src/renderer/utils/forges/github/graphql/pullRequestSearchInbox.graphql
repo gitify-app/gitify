@@ -1,0 +1,30 @@
+#import './pullRequestSearchResult.graphql'
+
+query SearchPullRequestInbox(
+  $needsReview: String!
+  $teamReview: String!
+  $drafts: String!
+  $waiting: String!
+  $needsAction: String!
+  $ready: String!
+  $first: Int!
+) {
+  needsReview: search(query: $needsReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  teamReview: search(query: $teamReview, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  drafts: search(query: $drafts, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  waiting: search(query: $waiting, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  needsAction: search(query: $needsAction, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+  ready: search(query: $ready, type: ISSUE, first: $first) {
+    ...PullRequestSearchResult
+  }
+}

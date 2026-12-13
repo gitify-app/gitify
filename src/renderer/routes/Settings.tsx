@@ -8,7 +8,8 @@ import { Page } from '../components/layout/Page';
 import { Header } from '../components/primitives/Header';
 import { AlertSettings } from '../components/settings/AlertSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
-import { InboxSettings } from '../components/settings/InboxSettings';
+import { DisplaySettings } from '../components/settings/DisplaySettings';
+import { NotificationSettings } from '../components/settings/NotificationSettings';
 import { SettingsFooter } from '../components/settings/SettingsFooter';
 import { SettingsReset } from '../components/settings/SettingsReset';
 import { SystemSettings } from '../components/settings/SystemSettings';
@@ -26,7 +27,8 @@ export function SettingsRoute() {
       <Contents paddingBottom scrollFade>
         <Stack direction="vertical" gap="spacious">
           <AppearanceSettings />
-          <InboxSettings />
+          <NotificationSettings />
+          <DisplaySettings />
           <AlertSettings />
           <TraySettings />
           <SystemSettings />

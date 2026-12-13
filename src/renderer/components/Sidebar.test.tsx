@@ -2,7 +2,10 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { navigateMock, renderWithProviders } from '../__helpers__/test-utils';
-import { mockGitHubCloudAccount } from '../__mocks__/account-mocks';
+import {
+  mockGitHubCloudAccount,
+  mockGitHubEnterpriseServerAccount,
+} from '../__mocks__/account-mocks';
 import { mockSettings } from '../__mocks__/state-mocks';
 
 import { APPLICATION } from '../../shared/constants';
@@ -31,8 +34,9 @@ describe('renderer/components/Sidebar.tsx', () => {
     for (const name of [
       /^Notifications/,
       /^Toggle focused mode/,
-      /^My issues/,
-      /^My pull requests/,
+      /^Inbox/,
+      /^Pull requests/,
+      /^Issues/,
       /^Refresh/,
     ]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
@@ -41,6 +45,17 @@ describe('renderer/components/Sidebar.tsx', () => {
     for (const name of [new RegExp(`^${APPLICATION.NAME}`), /^Filters/, /^Settings/]) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
+
+    expect(screen.getByTestId('sidebar-views-divider')).toBeInTheDocument();
+
+    const labels = screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'));
+    const inboxIndex = labels.findIndex((label) => label?.startsWith('Inbox'));
+    const issuesIndex = labels.findIndex((label) => label?.startsWith('Issues'));
+    const pullRequestsIndex = labels.findIndex((label) => label?.startsWith('Pull requests'));
+
+    expect(inboxIndex).toBeGreaterThan(-1);
+    expect(issuesIndex).toBeGreaterThan(inboxIndex);
+    expect(pullRequestsIndex).toBeGreaterThan(issuesIndex);
 
     expect(
       screen.queryByRole('button', { name: new RegExp(`^Quit ${APPLICATION.NAME}`) }),
@@ -78,8 +93,10 @@ describe('renderer/components/Sidebar.tsx', () => {
     });
 
     expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^My issues/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^My pull requests/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('sidebar-views-divider')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Inbox/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Pull requests/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Issues/ })).not.toBeInTheDocument();
   });
 
   it('navigates home when clicking logo', async () => {
@@ -89,6 +106,37 @@ describe('renderer/components/Sidebar.tsx', () => {
 
     expect(navigateMock).toHaveBeenCalledTimes(1);
     expect(navigateMock).toHaveBeenCalledWith('/', { replace: true });
+  });
+
+  it('hides the pull requests control when no account supports the views', () => {
+    renderWithProviders(<Sidebar />, {
+      accounts: [mockGitHubEnterpriseServerAccount],
+    });
+
+    expect(screen.queryByRole('button', { name: /^Pull requests/ })).not.toBeInTheDocument();
+  });
+
+  it('navigates to pull requests when clicking the pull requests control', async () => {
+    renderWithProviders(<Sidebar />, {
+      initialEntries: ['/'],
+      accounts: [mockGitHubCloudAccount],
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Pull requests/ }));
+
+    expect(navigateMock).toHaveBeenCalledWith('/pull-requests');
+  });
+
+  it('exposes the pull requests control as the current page', () => {
+    renderWithProviders(<Sidebar />, {
+      initialEntries: ['/pull-requests'],
+      accounts: [mockGitHubCloudAccount],
+    });
+
+    expect(screen.getByRole('button', { name: /^Pull requests/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
   });
 
   describe('notifications icon', () => {
@@ -205,28 +253,17 @@ describe('renderer/components/Sidebar.tsx', () => {
     });
   });
 
-  describe('quick links', () => {
-    it('opens my github issues page', async () => {
-      renderWithProviders(<Sidebar />, {
-        accounts: [mockGitHubCloudAccount],
-      });
-
-      await userEvent.click(screen.getByRole('button', { name: /^My issues/ }));
-
-      expect(openExternalLinkSpy).toHaveBeenCalledTimes(1);
-      expect(openExternalLinkSpy).toHaveBeenCalledWith('https://github.com/issues');
+  it('navigates to Inbox and Issues from the sidebar', async () => {
+    renderWithProviders(<Sidebar />, {
+      accounts: [mockGitHubCloudAccount],
     });
 
-    it('opens my github pull requests page', async () => {
-      renderWithProviders(<Sidebar />, {
-        accounts: [mockGitHubCloudAccount],
-      });
+    await userEvent.click(screen.getByRole('button', { name: /^Inbox/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/inbox');
 
-      await userEvent.click(screen.getByRole('button', { name: /^My pull requests/ }));
-
-      expect(openExternalLinkSpy).toHaveBeenCalledTimes(1);
-      expect(openExternalLinkSpy).toHaveBeenCalledWith('https://github.com/pulls');
-    });
+    navigateMock.mockClear();
+    await userEvent.click(screen.getByRole('button', { name: /^Issues/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/issues');
   });
 
   describe('Refresh Notifications', () => {
@@ -240,6 +277,23 @@ describe('renderer/components/Sidebar.tsx', () => {
       await userEvent.click(screen.getByRole('button', { name: /^Refresh/ }));
 
       expect(fetchNotificationsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes the active view instead of notifications on a view route', async () => {
+      navigateMock.mockClear();
+      fetchNotificationsMock.mockClear();
+
+      renderWithProviders(<Sidebar />, {
+        accounts: [mockGitHubCloudAccount],
+        fetchNotifications: fetchNotificationsMock,
+        initialEntries: ['/inbox'],
+        status: 'success',
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: /^Refresh/ }));
+
+      expect(fetchNotificationsMock).not.toHaveBeenCalled();
+      expect(navigateMock).not.toHaveBeenCalled();
     });
 
     it('does not refresh the notifications when status is loading', async () => {

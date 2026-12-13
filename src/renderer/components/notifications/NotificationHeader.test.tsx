@@ -24,7 +24,7 @@ describe('renderer/components/notifications/NotificationHeader.tsx', () => {
   });
 
   describe('group by date', () => {
-    it('with notification number', async () => {
+    it('shows the repository context', async () => {
       const props: NotificationHeaderProps = {
         notification: mockGitifyNotification,
       };
@@ -33,37 +33,7 @@ describe('renderer/components/notifications/NotificationHeader.tsx', () => {
         settings: { ...mockSettings, groupBy: GroupBy.DATE },
       });
 
-      expect(tree.container).toMatchSnapshot();
-    });
-
-    it('with showNumber setting disabled', async () => {
-      const props: NotificationHeaderProps = {
-        notification: mockGitifyNotification,
-      };
-
-      const tree = renderWithProviders(<NotificationHeader {...props} />, {
-        settings: {
-          ...mockSettings,
-          showNumber: false,
-          groupBy: GroupBy.DATE,
-        },
-      });
-
-      expect(tree.container).toMatchSnapshot();
-    });
-
-    it('without notification number', async () => {
-      const props: NotificationHeaderProps = {
-        notification: {
-          ...mockGitifyNotification,
-          subject: { ...mockGitifyNotification.subject, number: undefined },
-        },
-      };
-
-      const tree = renderWithProviders(<NotificationHeader {...props} />, {
-        settings: { ...mockSettings, groupBy: GroupBy.DATE },
-      });
-
+      expect(screen.getByText('gitify-app/notifications-test')).toBeInTheDocument();
       expect(tree.container).toMatchSnapshot();
     });
   });

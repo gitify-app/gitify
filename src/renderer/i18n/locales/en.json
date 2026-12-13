@@ -4,7 +4,7 @@
     "detailed_notifications": "Detailed Notifications",
     "detailed_notifications_scopes": "Detailed notifications scopes",
     "developer_settings": "Developer settings",
-    "not_loaded": "Scopes not loaded — try refreshing the account.",
+    "not_loaded": "Scopes not loaded \u2014 try refreshing the account.",
     "required": "Required",
     "required_scopes": "Required scopes",
     "title": "Scopes"
@@ -16,11 +16,11 @@
     "click_to_set": "click to set",
     "current_primary": "current primary",
     "logout": "Logout {{login}}",
-    "my_issues": "My issues ↗",
-    "my_pull_requests": "My pull requests ↗",
-    "open_developer_settings": "Open developer settings ↗",
-    "open_host": "Open host ↗",
-    "open_profile": "Open account profile ↗",
+    "my_issues": "My issues \u2197",
+    "my_pull_requests": "My pull requests \u2197",
+    "open_developer_settings": "Open developer settings \u2197",
+    "open_host": "Open host \u2197",
+    "open_profile": "Open account profile \u2197",
     "reauthenticate": "Re-authenticate {{login}}",
     "refresh": "Refresh {{login}}",
     "set_primary": "Set as primary account ({{status}})",
@@ -98,7 +98,7 @@
       "other_description": "Notifications with a reason that is not listed above.",
       "title": "Reason"
     },
-    "requires_detailed_notifications": "⚠️ This filter requires the <0>Detailed Notifications</0> setting to be enabled.",
+    "requires_detailed_notifications": "\u26a0\ufe0f This filter requires the <0>Detailed Notifications</0> setting to be enabled.",
     "review_request_type": {
       "direct": "Direct",
       "direct_description": "You were asked to review directly.",
@@ -188,6 +188,17 @@
   "help": {
     "button_label": "Help: {{label}}"
   },
+  "issues": {
+    "empty_view": "No issues in {{view}}.",
+    "loading_view": "Loading {{view}}\u2026",
+    "open_issue": "Open issue on GitHub",
+    "states": {
+      "closed": "Closed",
+      "open": "Open"
+    },
+    "unknown_author": "Unknown author",
+    "unsupported": "No issue views are available for this account."
+  },
   "layout": {
     "initial_focus": "initial focus"
   },
@@ -200,7 +211,7 @@
       "account_placeholder": "Select an account",
       "account_required": "Choose an account",
       "accounts_failed": "Could not load GitHub CLI accounts for {{hostname}}.",
-      "accounts_loading": "Loading GitHub CLI accounts…",
+      "accounts_loading": "Loading GitHub CLI accounts\u2026",
       "accounts_unsupported": "Using the active account. Update GitHub CLI to choose another.",
       "all_accounts_enrolled": "All accounts already in Gitify",
       "environment_token": "Environment token",
@@ -208,8 +219,8 @@
       "hostname": "Hostname",
       "hostname_caption": "Change only for GitHub Enterprise Server.",
       "hostname_invalid": "Hostname format is invalid",
-      "intro": "Gitify uses your existing GitHub CLI login. There’s no token to paste, and Gitify picks up token refreshes automatically.",
-      "intro_scopes": "Before adding the account, Gitify checks for notification access. Either “repo” or “notifications” is enough.",
+      "intro": "Gitify uses your existing GitHub CLI login. There\u2019s no token to paste, and Gitify picks up token refreshes automatically.",
+      "intro_scopes": "Before adding the account, Gitify checks for notification access. Either \u201crepo\u201d or \u201cnotifications\u201d is enough.",
       "login_failed": "Failed to login with GitHub CLI against {{hostname}}",
       "missing_notification_scope": "This account needs notification access. Run `{{command}}` for this account, then retry.",
       "no_accounts": "No usable accounts for {{hostname}}. Run `gh auth login --hostname {{hostname}}`.",
@@ -232,7 +243,7 @@
       "code_expired": "Device code expired. Please start again.",
       "copy_code": "Copy device code",
       "copy_link": "Copy link",
-      "developer_settings_link": "{{forge}} → Developer Settings",
+      "developer_settings_link": "{{forge}} \u2192 Developer Settings",
       "error_disabled": "Device flow is not enabled for this OAuth app. Enable it in the app's settings on {{hostname}}, then try again.",
       "error_disabled_custom": "Device flow is not enabled for this OAuth app. Enable it in that app's settings under {{url}}, then try again.",
       "error_invalid_client_id": "The client ID is not valid for {{hostname}}. Check it and try again.",
@@ -318,6 +329,53 @@
     "mark_as_read": "Mark as read",
     "unsubscribe": "Unsubscribe from thread"
   },
+  "pull_requests": {
+    "checks": {
+      "failure": "Checks failing",
+      "pending": "Checks pending",
+      "success": "Checks passing"
+    },
+    "empty_view": "No pull requests in {{view}}.",
+    "groups": {
+      "inbox": "Inbox",
+      "saved": "Saved views"
+    },
+    "hide_section": "Hide {{view}}",
+    "loading_view": "Loading {{view}}\u2026",
+    "open_on_github": "Open on GitHub",
+    "open_pull_request": "Open pull request on GitHub",
+    "refresh_view": "Refresh {{view}}",
+    "retry": "Retry",
+    "review": {
+      "approved": "Approved",
+      "changes_requested": "Changes requested",
+      "required": "Review required"
+    },
+    "select_account": "Select account",
+    "show_section": "Show {{view}}",
+    "showing_first": "Showing first {{visible}} of {{total}}",
+    "states": {
+      "closed": "Closed",
+      "draft": "Draft",
+      "merged": "Merged",
+      "open": "Open"
+    },
+    "unknown_author": "Unknown author",
+    "unsupported": "No pull request views are available for this account.",
+    "views": {
+      "assigned": "Assigned to me",
+      "authored": "Authored by me",
+      "done": "Done",
+      "drafts": "Your drafts",
+      "involves": "Involves me",
+      "needs_action": "Needs action",
+      "needs_review": "Needs your review",
+      "ready": "Ready to merge",
+      "review_requests": "Review requests",
+      "team_review": "Needs your team's review",
+      "waiting": "Waiting for review or checks"
+    }
+  },
   "reasons": {
     "agent_session_finished": "Agent Session Finished",
     "agent_session_finished_description": "A GitHub Copilot cloud agent session finished running.",
@@ -355,9 +413,11 @@
     "unknown_description": "The reason for this notification is not supported by the app."
   },
   "repository": {
+    "hide_items": "Hide repository items",
     "mark_as_done": "Mark repository as done",
     "mark_as_read": "Mark repository as read",
-    "open": "Open repository ↗"
+    "open": "Open repository \u2197",
+    "show_items": "Show repository items"
   },
   "review": {
     "approved": "{{users}} approved these changes",
@@ -424,6 +484,26 @@
       "zoom_percentage": "Zoom percentage",
       "zoom_reset": "Reset zoom"
     },
+    "display": {
+      "group_by": "Group by",
+      "group_by_date": "Date",
+      "group_by_date_help": "<0>Date</0> shows notifications and the Inbox, Issues, and Pull requests views in chronological order.",
+      "group_by_help": "Choose how notifications and the Inbox, Issues, and Pull requests views are displayed.",
+      "group_by_repository": "Repository",
+      "group_by_repository_help": "<0>Repository</0> groups notifications and the Inbox, Issues, and Pull requests views by repository name.",
+      "reference_commit": "Commit",
+      "reference_discussion": "Discussion",
+      "reference_issue": "Issue",
+      "reference_pull_request": "Pull request",
+      "reference_release": "Release",
+      "show_full_titles": "Show full titles",
+      "show_full_titles_help": "Wrap long titles in notifications and the Inbox, Issues, and Pull requests views onto multiple lines instead of truncating them.",
+      "show_metrics": "Show metrics",
+      "show_metrics_help": "Show metrics for notifications and the Inbox, Issues, and Pull requests views:",
+      "show_reference": "Show reference",
+      "show_reference_help": "Show the reference where available in notifications and the Inbox, Issues, and Pull requests views:",
+      "title": "Display"
+    },
     "footer": {
       "accounts": "Accounts",
       "quit": "Quit {{appName}}",
@@ -437,7 +517,7 @@
       "fetch_all_help_unchecked": "When unchecked, fetch only the first page of notifications.",
       "fetch_detailed": "Fetch detailed notifications",
       "fetch_detailed_caution": "Users with a large number of unread notifications may experience rate limiting.",
-      "fetch_detailed_help": "Enrich notifications with detailed user and state information. You may also choose to display notification metrics.",
+      "fetch_detailed_help": "Enrich notifications with detailed user and state information. Metrics are controlled in Display.",
       "fetch_interval": "Fetch interval",
       "fetch_interval_help": "Check for new notifications at this interval. Shorter intervals keep the list fresher but spend more API requests.",
       "fetch_read": "Fetch read and done notifications",
@@ -445,15 +525,9 @@
       "fetch_read_help": "Fetch all notifications including read and done.",
       "fetch_read_rate_caution": "This increases API usage and may cause rate limiting for users with many notifications.",
       "github_requires_account": "GitHub-specific options require a GitHub account.",
-      "group_by": "Group by",
-      "group_by_date": "Date",
-      "group_by_date_help": "<0>Date</0> shows notifications in chronological order.",
-      "group_by_help": "Choose how notifications are displayed in the list.",
-      "group_by_repository": "Repository",
-      "group_by_repository_help": "<0>Repository</0> groups notifications by repository name.",
+      "group_behavior": "Behavior",
       "group_fetch": "Fetch",
       "group_github": "GitHub",
-      "group_list": "List",
       "learn_more": "Learn more",
       "mark_done_caption": "Requires GitHub Cloud or GitHub Enterprise Server 3.13 or later.",
       "mark_done_help": "Mark as done is supported by GitHub Cloud and GitHub Enterprise Server 3.13 or later.",
@@ -462,23 +536,12 @@
       "participating": "Fetch only participating",
       "participating_help": "When checked, fetch only participating notifications.",
       "participating_help_unchecked": "When unchecked, fetch participating and watching notifications.",
-      "reference_commit": "Commit",
-      "reference_discussion": "Discussion",
-      "reference_issue": "Issue",
-      "reference_pull_request": "Pull request",
-      "reference_release": "Release",
       "review_account_scopes": "Review account scopes",
       "scope_warning": "One or more accounts are missing scopes required for notification enrichment. Notification details may be incomplete.",
       "scope_warning_title": "Missing notification scopes",
       "show_account_header": "Show account header",
       "show_account_header_help": "Show your avatar, username, and quick links above the notifications list.",
-      "show_metrics": "Show notification metrics",
-      "show_metrics_help": "Show notification metrics for:",
-      "show_reference": "Show reference",
-      "show_reference_help": "Show the reference where available:",
-      "title": "Inbox",
-      "wrap_notification_title": "Show full notification title",
-      "wrap_notification_title_help": "Wrap long notification titles onto multiple lines instead of truncating them."
+      "title": "Notifications"
     },
     "notifications": {
       "fetch_interval_decrease": "Decrease fetch interval",
@@ -505,7 +568,7 @@
       "automatic_updates_default_managed": "Off by default. Update {{appName}} with {{manager}}.",
       "automatic_updates_default_option": "Default",
       "automatic_updates_default_packager": "Off by default. Update {{appName}} with your package manager.",
-      "automatic_updates_detecting": "Detecting how {{appName}} was installed…",
+      "automatic_updates_detecting": "Detecting how {{appName}} was installed\u2026",
       "automatic_updates_detection_failed": "Unable to detect how {{appName}} was installed. Choose On or Off.",
       "automatic_updates_off": "Automatic updates are off. View releases from the tray menu.",
       "automatic_updates_off_option": "Off",
@@ -534,7 +597,7 @@
       "open_links_foreground_help": "<0>Foreground</0> brings the opened window or browser to the front.",
       "open_links_help": "Controls whether opening an external link brings the destination app to the front.",
       "open_links_help_scope": "This applies to every link {{appName}} opens, including notification links opened in the browser.",
-      "press_keys": "Press keys…",
+      "press_keys": "Press keys\u2026",
       "reset_shortcut": "Reset global shortcut to default",
       "shortcut_error_dismiss": "Dismiss",
       "shortcut_error_title": "Shortcut error",
@@ -565,14 +628,16 @@
     "focused": "Focused (participating only)",
     "focused_mode": "Toggle focused mode",
     "home": "Home",
-    "my_issues": "My issues ↗",
-    "my_pull_requests": "My pull requests ↗",
+    "inbox": "Inbox",
+    "issues": "Issues",
     "notifications": "Notifications",
-    "notifications_count": "{{count}} notifications ↗",
+    "notifications_count": "{{count}} notifications \u2197",
     "participating_watching": "Participating and watching",
+    "pull_requests": "Pull requests",
     "refresh": "Refresh",
     "refresh_notifications": "Refresh notifications",
+    "refresh_view": "Refresh current view",
     "settings": "Settings",
-    "unread_notifications_count": "{{count}} unread notifications ↗"
+    "unread_notifications_count": "{{count}} unread notifications \u2197"
   }
 }
