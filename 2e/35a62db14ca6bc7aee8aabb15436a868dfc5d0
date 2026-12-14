@@ -1,0 +1,53 @@
+src/renderer/hooks/useDeviceFlow.test.tsx
+  s_3e7ebb9756ddf2::t_d9c322c08b0a01 1-414
+src/renderer/hooks/useDeviceFlow.ts
+  s_3e7ebb9756ddf2::t_3618bfbf41b55b 1-261
+src/renderer/hooks/useLogins.test.tsx
+  s_3e7ebb9756ddf2::t_fc59638567ba1e 17-18,20,114-141,162,185,197-252
+src/renderer/hooks/useLogins.ts
+  s_3e7ebb9756ddf2::t_dd983d2c36b0a1 7,10-11,17-18,29,31-35,41,81-87,92,100-109,115-122,132-146,148
+src/renderer/i18n/locales/en.json
+  s_3e7ebb9756ddf2::t_d9831b08f26234 232,234,243,245
+src/renderer/routes/LoginStates.visual.test.tsx
+  s_3e7ebb9756ddf2::t_43b792f0b5ff5c 11,81,85-86,97-100,116,118-122,176
+src/renderer/routes/github/DeviceFlowAuthorize.test.tsx
+  s_3e7ebb9756ddf2::t_65af30c860a549 1,27-32,39,43-89,95-97,99-101,103,107-108,115,117-125,129,131-132,134-135,137-138,141-151,155-192,194-196,199,201,203-205,208,211-214,220,222,224,227-236,239-263,265-266,268,281-285,287-288
+src/renderer/routes/github/DeviceFlowAuthorize.tsx
+  s_3e7ebb9756ddf2::t_e24cf008487af4 1,17,59-71,77,83,89,165,184,323,330-335
+src/renderer/stores/useAccountsStore.cancellation.test.ts
+  s_3e7ebb9756ddf2::t_5de7aa7de21f34 1-170
+src/renderer/stores/useAccountsStore.ts
+  s_3e7ebb9756ddf2::t_5937dcc859f4b4 7,10,82,84,86,99-100,124,126-127,131,152
+src/renderer/utils/auth/lifecycle.ts
+  s_3e7ebb9756ddf2::t_f2db984697b948 1-146
+src/renderer/utils/auth/utils.ts
+  s_3e7ebb9756ddf2::t_0fc7ca39133d6f 2,6,18,22-26,28-29,47
+src/renderer/utils/forges/github/adapter.ts
+  s_3e7ebb9756ddf2::t_9d2b6387c75efe 6,36-39,46-48
+src/renderer/utils/forges/github/client.ts
+  s_3e7ebb9756ddf2::t_991c90155aa7ca 6,17,50-58,60,64,66-67
+src/renderer/utils/forges/github/flows.ts
+  s_3e7ebb9756ddf2::t_96a6658059e028 8,11,20,33,40,42,49,51-53,55-66,74-75,135,138-142,150,154,157-158,160-161,168-174,177-179
+src/renderer/utils/forges/github/octokit.ts
+  s_3e7ebb9756ddf2::t_21664167262758 10,14,77,83,85,89,94-95,97
+src/renderer/utils/forges/registry.ts
+  s_3e7ebb9756ddf2::t_3d2bc7421d88d0 62-65
+src/renderer/utils/forges/types.ts
+  s_3e7ebb9756ddf2::t_fb606f8c834dd5 17-22,217,288-291,339-344,346
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2e35a62db14ca6bc7aee8aabb15436a868dfc5d0",
+  "prompts": {},
+  "sessions": {
+    "s_3e7ebb9756ddf2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8b270197fferl53MKXPNOrA7t",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
