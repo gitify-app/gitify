@@ -1,0 +1,14 @@
+src/renderer/routes/github/DeviceFlowAuthorize.tsx
+  h_ac004aadb63da9 372-379
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "51d134eec6e2aa159265938c748f9da2e860addc",
+  "prompts": {},
+  "humans": {
+    "h_ac004aadb63da9": {
+      "author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
