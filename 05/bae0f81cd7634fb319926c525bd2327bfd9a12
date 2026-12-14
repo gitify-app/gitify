@@ -1,0 +1,21 @@
+src/renderer/i18n/locales/en.json
+  s_3e7ebb9756ddf2::t_85a24aa70bf598 221,240
+src/renderer/routes/LoginStates.visual.test.tsx
+  s_3e7ebb9756ddf2::t_b80fe133a69a89 8-9,71,79-121,146-153,167-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "05bae0f81cd7634fb319926c525bd2327bfd9a12",
+  "prompts": {},
+  "sessions": {
+    "s_3e7ebb9756ddf2": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d8b270197fferl53MKXPNOrA7t",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
