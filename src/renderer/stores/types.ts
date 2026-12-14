@@ -15,7 +15,7 @@ import type {
   Token,
   UserTypeFilterValue,
 } from '../types';
-import type { AuthMethod } from '../utils/auth/types';
+import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 
 // ============================================================================
 // Accounts Store Types
@@ -34,6 +34,8 @@ export interface AccountsState {
 export interface AccountsActions {
   /**
    * Creates a new account, or updates it if it already exists (re-authentication).
+   * Optional cancellation/deadline guards preparation and the synchronous commit.
+   * `onCommit` runs after persistence; cancellation afterward does not roll back.
    */
   createAccount: (
     method: AuthMethod,
@@ -42,6 +44,7 @@ export interface AccountsActions {
     forge?: Forge,
     username?: string,
     clientId?: ClientID,
+    options?: AccountCreationOptions,
   ) => Promise<void>;
 
   /**

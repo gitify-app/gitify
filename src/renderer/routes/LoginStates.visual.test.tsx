@@ -8,6 +8,7 @@ import { renderRoute } from '../__helpers__/visual-utils';
 import { type ClientID, DesignLanguage, type Hostname, Theme } from '../types';
 import type { DeviceFlowSession } from '../utils/auth/types';
 
+import { AuthTimeoutError } from '../utils/auth/lifecycle';
 import { GitHubLoginWithDeviceFlowRoute } from './github/LoginWithDeviceFlow';
 import { GitHubLoginWithCLIRoute } from './github/LoginWithGitHubCLI';
 import { GitHubLoginWithPersonalAccessTokenRoute } from './github/LoginWithPersonalAccessToken';
@@ -77,10 +78,12 @@ async function captureDeviceFlowError(theme: Theme, designLanguage: DesignLangua
 }
 
 async function captureDeviceFlowState(
-  state: 'waiting' | 'completing' | 'expired',
+  state: 'waiting' | 'completing' | 'expired' | 'timeout',
   theme: Theme,
   designLanguage: DesignLanguage,
 ) {
+  // This route has no relative dates; its deadline-aware waits need a live clock.
+  vi.useRealTimers();
   const session: DeviceFlowSession = {
     hostname: 'github.com' as Hostname,
     clientId: 'visual-test-client-id' as ClientID,
@@ -91,7 +94,10 @@ async function captureDeviceFlowState(
     expiresAt: Date.now() + (state === 'expired' ? -1000 : 900000),
   };
   setLoginsOverrides({
-    loginWithDeviceFlowStart: vi.fn().mockResolvedValue(session),
+    loginWithDeviceFlowStart:
+      state === 'timeout'
+        ? vi.fn().mockRejectedValue(new AuthTimeoutError())
+        : vi.fn().mockResolvedValue(session),
     loginWithDeviceFlowPoll: vi.fn().mockResolvedValue(state === 'completing' ? 'token' : null),
     loginWithDeviceFlowComplete: vi.fn().mockReturnValue(new Promise<void>(() => {})),
   });
@@ -107,10 +113,13 @@ async function captureDeviceFlowState(
     waiting: 'Waiting for authorization...',
     completing: 'Setting up your account...',
     expired: 'Device code expired. Please start again.',
+    timeout: 'Starting authentication timed out. Please try again.',
   }[state];
-  const selector = state === 'expired' ? '[data-testid="login-errors"]' : '[role="status"]';
-  await waitFor(() =>
-    expect(document.querySelector(selector)?.textContent).toContain(expectedText),
+  const selector =
+    state === 'expired' || state === 'timeout' ? '[data-testid="login-errors"]' : '[role="status"]';
+  await waitFor(
+    () => expect(document.querySelector(selector)?.textContent).toContain(expectedText),
+    { timeout: 7000 },
   );
   await movePointerAway();
 
@@ -164,7 +173,7 @@ describe('renderer/routes/Login error states visual regression', () => {
       expect(document.querySelector('[data-testid="login-errors"]')).not.toBeNull();
     });
 
-    it.each(['waiting', 'completing', 'expired'] as const)(
+    it.each(['waiting', 'completing', 'expired', 'timeout'] as const)(
       'captures the device-flow %s state',
       async (state) => {
         await captureDeviceFlowState(state, theme, designLanguage);

@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
 
@@ -14,7 +14,7 @@ import { Banner, Button, Heading, IconButton, Stack, Text } from '@primer/react'
 
 import { Constants } from '../../constants';
 
-import { useLogins } from '../../hooks/useLogins';
+import { useDeviceFlow } from '../../hooks/useDeviceFlow';
 
 import { Contents } from '../../components/layout/Contents';
 import { Page } from '../../components/layout/Page';
@@ -22,11 +22,8 @@ import { Footer } from '../../components/primitives/Footer';
 import { Header } from '../../components/primitives/Header';
 
 import type { Account, ClientID, Forge, Hostname, Link } from '../../types';
-import type { DeviceFlowSession } from '../../utils/auth/types';
 
-import i18n from '../../i18n';
 import { getAlternateScopeNames, getRecommendedScopeNames } from '../../utils/auth/scopeNames';
-import { rendererLogError, toError } from '../../utils/core/logger';
 import { getAdapter } from '../../utils/forges/registry';
 import { copyToClipboard, openExternalLink } from '../../utils/system/comms';
 
@@ -42,13 +39,6 @@ interface GitHubDeviceFlowAuthorizeProps {
   /** Page heading; defaults to authorizing Gitify's preconfigured app. */
   title?: string;
 }
-
-type ScopeChoice = 'public' | 'full';
-
-type DeviceFlowState =
-  | { phase: 'choosing' | 'starting' | 'waiting' | 'completing' | 'success' }
-  | { phase: 'failed'; message: string }
-  | { phase: 'expired'; message: string };
 
 export function GitHubDeviceFlowAuthorize({
   clientId,
@@ -66,149 +56,37 @@ export function GitHubDeviceFlowAuthorize({
     reAuthAccount?.hostname ??
     Constants.GITHUB_HOSTNAME) as Hostname;
 
-  const { loginWithDeviceFlowStart, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete } =
-    useLogins();
-
-  const [session, setSession] = useState<DeviceFlowSession | null>(null);
-  const [state, setState] = useState<DeviceFlowState>({ phase: 'choosing' });
-  const [scopeChoice, setScopeChoice] = useState<ScopeChoice | null>(null);
-
-  // Initialize device flow session, copy code, and open browser
-  useEffect(() => {
-    const initializeDeviceFlow = async () => {
-      setState({ phase: 'starting' });
-      try {
-        const scopes =
-          scopeChoice === 'public' ? getAlternateScopeNames() : getRecommendedScopeNames();
-
-        const newSession = await loginWithDeviceFlowStart(
-          forge,
-          resolvedHostname,
-          scopes,
-          clientId,
-        );
-        // Auto-copy the user code to clipboard
-        await copyToClipboard(newSession.userCode);
-
-        // Auto-open the verification URL in the browser
-        openExternalLink(newSession.verificationUri as Link);
-
-        // Only start polling once initialization has finished successfully.
-        setSession(newSession);
-        setState({ phase: 'waiting' });
-      } catch (err) {
-        rendererLogError('LoginWithDeviceFlow', 'Failed to start device flow', toError(err));
-        setState({
-          phase: 'failed',
-          message:
-            getAdapter(forge).deviceFlow?.describeStartError?.(err, resolvedHostname, clientId) ??
-            i18n.t(
-              'login.device.start_failed',
-              'Failed to start authentication. Please try again.',
-            ),
-        });
-      }
-    };
-
-    if (scopeChoice) {
-      void initializeDeviceFlow();
-    }
-  }, [loginWithDeviceFlowStart, resolvedHostname, clientId, scopeChoice, forge]);
-
-  // Poll for device flow completion
-  useEffect(() => {
-    if (!session) {
-      return;
-    }
-
-    let isActive = true;
-    let timeoutId: NodeJS.Timeout | null = null;
-
-    const startPolling = async () => {
-      let isCompleting = false;
-
-      const poll = async (): Promise<void> => {
-        if (!isActive || Date.now() >= session.expiresAt) {
-          if (isActive) {
-            setState({
-              phase: 'expired',
-              message: i18n.t(
-                'login.device.code_expired',
-                'Device code expired. Please start again.',
-              ),
-            });
-          }
-          return;
-        }
-
-        const token = await loginWithDeviceFlowPoll(forge, session);
-
-        if (token && isActive) {
-          isCompleting = true;
-          setState({ phase: 'completing' });
-          await loginWithDeviceFlowComplete(forge, token, session.hostname, clientId);
-          setState({ phase: 'success' });
-          void navigate('/');
-          return;
-        }
-
-        const intervalMs = Math.max(5000, session.intervalSeconds * 1000);
-        await new Promise((resolve) => {
-          timeoutId = setTimeout(resolve, intervalMs);
-        });
-        await poll();
-      };
-
-      try {
-        await poll();
-      } catch (err) {
-        if (isActive) {
-          rendererLogError(
-            'LoginWithDeviceFlow',
-            isCompleting ? 'Failed to set up account' : 'Failed to poll device flow',
-            toError(err),
-          );
-          setState({
-            phase: 'failed',
-            message: isCompleting
-              ? i18n.t(
-                  'login.device.setup_failed',
-                  'Failed to set up your account. Please start again.',
-                )
-              : i18n.t('login.device.auth_failed', 'Authentication failed. Please try again.'),
-          });
-        }
-      }
-    };
-
-    void startPolling();
-
-    return () => {
-      isActive = false;
-      if (timeoutId) {
-        clearTimeout(timeoutId);
-      }
-    };
-    // oxlint-disable-next-line react/exhaustive-deps -- navigate is stable
-  }, [session, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete, clientId, forge]);
+  const { state, start, retry, cancel } = useDeviceFlow({
+    forge,
+    hostname: resolvedHostname,
+    clientId,
+    onSuccess: () => {
+      void navigate('/');
+    },
+  });
+  const session = state.phase === 'waiting' ? state.session : null;
+  const handleCancel = () => {
+    cancel();
+    void navigate(-1);
+  };
 
   const handleCopyUserCode = useCallback(async () => {
     if (session?.userCode) {
       await copyToClipboard(session.userCode);
     }
-  }, [session?.userCode]);
+  }, [session]);
 
   const handleOpenBrowser = useCallback(() => {
     if (session?.verificationUri) {
       openExternalLink(session.verificationUri as Link);
     }
-  }, [session?.verificationUri]);
+  }, [session]);
 
   const handleCopyVerificationLink = useCallback(async () => {
     if (session?.verificationUri) {
       await copyToClipboard(session.verificationUri);
     }
-  }, [session?.verificationUri]);
+  }, [session]);
 
   // Render UI states as separate functions for clarity
   const renderSessionUI = () => {
@@ -284,7 +162,7 @@ export function GitHubDeviceFlowAuthorize({
           block
           data-testid="device-scope-full"
           labelWrap
-          onClick={() => setScopeChoice('full')}
+          onClick={() => start('full')}
           variant="primary"
         >
           <Stack gap="none">
@@ -303,7 +181,7 @@ export function GitHubDeviceFlowAuthorize({
           </Stack>
         </Button>
 
-        <Button block labelWrap onClick={() => setScopeChoice('public')}>
+        <Button block labelWrap onClick={() => start('public')}>
           <Stack gap="none">
             <Text>{t('login.device.scope_public_title', 'Public')}</Text>
             <Text size="small">
@@ -442,14 +320,19 @@ export function GitHubDeviceFlowAuthorize({
             <Button leadingVisual={LinkIcon} onClick={handleCopyVerificationLink} variant="default">
               {t('login.device.copy_link', 'Copy link')}
             </Button>
-            <Button data-testid="cancel-button" onClick={() => navigate(-1)} variant="default">
+            <Button data-testid="cancel-button" onClick={handleCancel} variant="default">
               {t('common.cancel', 'Cancel')}
             </Button>
           </Stack>
         </Footer>
       ) : (
         <Footer justify="end">
-          <Button data-testid="cancel-button" onClick={() => navigate(-1)} variant="default">
+          {(state.phase === 'failed' || state.phase === 'expired') && (
+            <Button onClick={retry} variant="primary">
+              {t('login.device.retry', 'Retry')}
+            </Button>
+          )}
+          <Button data-testid="cancel-button" onClick={handleCancel} variant="default">
             {t('common.cancel', 'Cancel')}
           </Button>
         </Footer>

@@ -4,14 +4,18 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { useAccountsStore } from '../stores';
 
-import type { Account, ClientID, Forge, Hostname, Token } from '../types';
+import type { Account, AccountNotifications, ClientID, Forge, Hostname, Token } from '../types';
 import type {
   AuthMethod,
+  AccountCreationOptions,
+  AuthOperationOptions,
   DeviceFlowSession,
   LoginPersonalAccessTokenOptions,
 } from '../utils/auth/types';
 
 import { notificationsKeys } from '../utils/api/queryKeys';
+import { getAccountUUID } from '../utils/auth/identity';
+import { assertAuthActive } from '../utils/auth/lifecycle';
 import { getAccountAdapter, getAdapter } from '../utils/forges/registry';
 import { encryptValue } from '../utils/system/comms';
 import { useNotificationActions } from './notifications/useNotificationActions';
@@ -22,13 +26,19 @@ interface LoginsState {
     hostname?: Hostname,
     scopes?: string[],
     clientId?: ClientID,
+    options?: AuthOperationOptions,
   ) => Promise<DeviceFlowSession>;
-  loginWithDeviceFlowPoll: (forge: Forge, session: DeviceFlowSession) => Promise<Token | null>;
+  loginWithDeviceFlowPoll: (
+    forge: Forge,
+    session: DeviceFlowSession,
+    options?: AuthOperationOptions,
+  ) => Promise<Token | null>;
   loginWithDeviceFlowComplete: (
     forge: Forge,
     token: Token,
     hostname: Hostname,
     clientId?: ClientID,
+    options?: AccountCreationOptions,
   ) => Promise<void>;
   loginWithCli: (forge: Forge, hostname: Hostname) => Promise<void>;
   loginWithPersonalAccessToken: (data: LoginPersonalAccessTokenOptions) => Promise<void>;
@@ -68,12 +78,18 @@ export const useLogins = (): LoginsState => {
    * Initiate an OAuth device-flow session for the given forge.
    */
   const loginWithDeviceFlowStart = useCallback(
-    async (forge: Forge, hostname?: Hostname, scopes?: string[], clientId?: ClientID) => {
+    async (
+      forge: Forge,
+      hostname?: Hostname,
+      scopes?: string[],
+      clientId?: ClientID,
+      options?: AuthOperationOptions,
+    ) => {
       const { deviceFlow } = getAdapter(forge);
       if (!deviceFlow) {
         throw new Error(`Device flow is not supported for forge "${forge}".`);
       }
-      return await deviceFlow.start(hostname, scopes, clientId);
+      return await deviceFlow.start(hostname, scopes, clientId, options);
     },
     [],
   );
@@ -81,19 +97,29 @@ export const useLogins = (): LoginsState => {
   /**
    * Poll for completion of an OAuth device-flow session.
    */
-  const loginWithDeviceFlowPoll = useCallback(async (forge: Forge, session: DeviceFlowSession) => {
-    const { deviceFlow } = getAdapter(forge);
-    if (!deviceFlow) {
-      throw new Error(`Device flow is not supported for forge "${forge}".`);
-    }
-    return await deviceFlow.poll(session);
-  }, []);
+  const loginWithDeviceFlowPoll = useCallback(
+    async (forge: Forge, session: DeviceFlowSession, options?: AuthOperationOptions) => {
+      const { deviceFlow } = getAdapter(forge);
+      if (!deviceFlow) {
+        throw new Error(`Device flow is not supported for forge "${forge}".`);
+      }
+      return await deviceFlow.poll(session, options);
+    },
+    [],
+  );
 
   /**
    * Finalise an OAuth device-flow session by recording the account.
    */
   const loginWithDeviceFlowComplete = useCallback(
-    async (forge: Forge, token: Token, hostname: Hostname, clientId?: ClientID) => {
+    async (
+      forge: Forge,
+      token: Token,
+      hostname: Hostname,
+      clientId?: ClientID,
+      options?: AccountCreationOptions,
+    ) => {
+      assertAuthActive(options);
       const { deviceFlow, customOAuthApp } = getAdapter(forge);
       if (!deviceFlow) {
         throw new Error(`Forge "${forge}" does not support device flow.`);
@@ -103,14 +129,23 @@ export const useLogins = (): LoginsState => {
       const method: AuthMethod =
         clientId && customOAuthApp ? customOAuthApp.authMethod : deviceFlow.authMethod;
 
-      const existingAccount = accounts.find((a) => a.hostname === hostname && a.method === method);
-      if (existingAccount) {
-        removeAccountNotifications(existingAccount);
-      }
-
-      await createAccount(method, token, hostname, forge, undefined, clientId);
+      await createAccountInStore(method, token, hostname, forge, undefined, clientId, {
+        ...options,
+        onCommit: (replacedAccounts) => {
+          // Finish the auth budget at commit, before any background refresh.
+          options?.onCommit?.(replacedAccounts);
+          const replacedIds = new Set(replacedAccounts.map(getAccountUUID));
+          queryClient.setQueriesData<AccountNotifications[]>(
+            { queryKey: notificationsKeys.all },
+            (existing) =>
+              existing?.filter((item) => !replacedIds.has(getAccountUUID(item.account))),
+          );
+        },
+      });
+      // Notification availability is independent of successful authentication.
+      void queryClient.invalidateQueries({ queryKey: notificationsKeys.all });
     },
-    [accounts, createAccount, removeAccountNotifications],
+    [createAccountInStore, queryClient],
   );
 
   /**

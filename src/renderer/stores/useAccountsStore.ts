@@ -4,9 +4,10 @@ import { persist } from 'zustand/middleware';
 import { Constants } from '../constants';
 
 import type { Account, ClientID, Forge, Hostname, Token } from '../types';
-import type { AuthMethod } from '../utils/auth/types';
+import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 import type { AccountsState, AccountsStore } from './types';
 
+import { assertAuthActive } from '../utils/auth/lifecycle';
 import { getAccountUUID, refreshAccount } from '../utils/auth/utils';
 import { rendererLogInfo, rendererLogWarn } from '../utils/core/logger';
 import { getAccountAdapter, getAdapter, isKnownForge } from '../utils/forges/registry';
@@ -78,8 +79,11 @@ const useAccountsStore = create<AccountsStore>()(
         forge: Forge = 'github',
         username?: string,
         clientId?: ClientID,
+        options?: AccountCreationOptions,
       ) => {
+        assertAuthActive(options);
         const encryptedToken = (await encryptValue(token)) as Token;
+        assertAuthActive(options);
 
         let newAccount: Account = {
           forge,
@@ -92,7 +96,8 @@ const useAccountsStore = create<AccountsStore>()(
           user: null, // Will be updated during the refresh call below
         };
 
-        newAccount = await refreshAccount(newAccount);
+        newAccount = await refreshAccount(newAccount, options);
+        assertAuthActive(options);
         const newAccountUUID = getAccountUUID(newAccount);
 
         const accounts = get().accounts;
@@ -116,11 +121,14 @@ const useAccountsStore = create<AccountsStore>()(
         };
         const existingAccountIndex = accounts.findIndex(replacesAccount);
         const existingAccount = accounts[existingAccountIndex];
+        const replacedAccounts = accounts.filter(replacesAccount);
 
+        // No await between this check and mutation: this is the commit boundary.
+        assertAuthActive(options);
         if (existingAccount) {
           newAccount.hostname = existingAccount.hostname;
           // Drop any forge-specific HTTP client cache so the new token is used.
-          for (const account of accounts.filter(replacesAccount)) {
+          for (const account of replacedAccounts) {
             getAccountAdapter(account).onAccountTokenChange?.();
           }
 
@@ -141,6 +149,7 @@ const useAccountsStore = create<AccountsStore>()(
         } else {
           set({ accounts: [...accounts, newAccount] });
         }
+        options?.onCommit?.(replacedAccounts);
       },
 
       refreshAccount: async (account: Account): Promise<Account> => {

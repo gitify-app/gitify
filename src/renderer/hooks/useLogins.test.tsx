@@ -14,9 +14,10 @@ import { Constants } from '../constants';
 
 import { useAccountsStore } from '../stores';
 
-import type { ClientID, Token } from '../types';
-import type { DeviceFlowSession } from '../utils/auth/types';
+import type { AccountNotifications, ClientID, Token } from '../types';
+import type { AccountCreationOptions, DeviceFlowSession } from '../utils/auth/types';
 
+import { notificationsKeys } from '../utils/api/queryKeys';
 import { getAdapter } from '../utils/forges/registry';
 import { useLogins } from './useLogins';
 
@@ -110,7 +111,34 @@ describe('renderer/hooks/useLogins.ts', () => {
       );
     });
 
-    expect(pollSpy).toHaveBeenCalledWith('session');
+    expect(pollSpy).toHaveBeenCalledWith('session', undefined);
+  });
+
+  it('forwards cancellation and custom inputs through the device-flow adapter', async () => {
+    const adapter = getAdapter('github').deviceFlow!;
+    const session = { hostname: Constants.GITHUB_HOSTNAME } as DeviceFlowSession;
+    const start = vi.spyOn(adapter, 'start').mockResolvedValue(session);
+    const poll = vi.spyOn(adapter, 'poll').mockResolvedValue(null);
+    const options = { signal: new AbortController().signal };
+    const clientId = 'custom-client' as ClientID;
+    const { result } = renderLoginsHook();
+
+    await result.current.loginWithDeviceFlowStart(
+      'github',
+      Constants.GITHUB_HOSTNAME,
+      ['notifications'],
+      clientId,
+      options,
+    );
+    await result.current.loginWithDeviceFlowPoll('github', session, options);
+
+    expect(start).toHaveBeenCalledWith(
+      Constants.GITHUB_HOSTNAME,
+      ['notifications'],
+      clientId,
+      options,
+    );
+    expect(poll).toHaveBeenCalledWith(session, options);
   });
 
   it('loginWithDeviceFlowComplete records the built-in Gitify OAuth App account', async () => {
@@ -131,6 +159,7 @@ describe('renderer/hooks/useLogins.ts', () => {
       'github',
       undefined,
       undefined,
+      expect.objectContaining({ onCommit: expect.any(Function) }),
     );
   });
 
@@ -153,6 +182,7 @@ describe('renderer/hooks/useLogins.ts', () => {
       'github',
       undefined,
       'CUSTOM_CLIENT_ID_123',
+      expect.objectContaining({ onCommit: expect.any(Function) }),
     );
   });
 
@@ -162,6 +192,62 @@ describe('renderer/hooks/useLogins.ts', () => {
     await expect(result.current.loginWithDeviceFlowStart('gitea')).rejects.toThrow(
       /Device flow is not supported for forge "gitea"/,
     );
+  });
+
+  it('only clears notifications at commit and does not await background refetch', async () => {
+    const queryClient = new QueryClient();
+    const key = [...notificationsKeys.all, 'auth-test'];
+    const previous: AccountNotifications = {
+      account: mockGitHubCloudAccount,
+      notifications: [],
+      error: null,
+    };
+    queryClient.setQueryData(key, [previous]);
+    const prepare = Promise.withResolvers<void>();
+    const refresh = Promise.withResolvers<void>();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(refresh.promise);
+    const onCommit = vi.fn();
+    createAccountSpy.mockImplementation(async (...args: unknown[]) => {
+      await prepare.promise;
+      (args[6] as AccountCreationOptions).onCommit?.([mockGitHubCloudAccount]);
+    });
+    const { result } = renderHook(() => useLogins(), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+      ),
+    });
+    const login = result.current.loginWithDeviceFlowComplete(
+      'github',
+      'token' as Token,
+      Constants.GITHUB_HOSTNAME,
+      undefined,
+      { onCommit },
+    );
+    expect(queryClient.getQueryData(key)).toEqual([previous]);
+    prepare.resolve();
+    await login;
+    expect(onCommit).toHaveBeenCalledExactlyOnceWith([mockGitHubCloudAccount]);
+    expect(queryClient.getQueryData(key)).toEqual([]);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    refresh.resolve();
+    queryClient.clear();
+  });
+
+  it('preserves notifications when device-flow preparation is cancelled', async () => {
+    createAccountSpy.mockRejectedValueOnce(new DOMException('Cancelled', 'AbortError'));
+    const { result } = renderLoginsHook();
+    const onCommit = vi.fn();
+    await expect(
+      result.current.loginWithDeviceFlowComplete(
+        'github',
+        'token' as Token,
+        Constants.GITHUB_HOSTNAME,
+        undefined,
+        { onCommit },
+      ),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(removeAccountNotificationsMock).not.toHaveBeenCalled();
   });
 
   it('loginWithDeviceFlowPoll throws when the forge does not support device flow', async () => {
