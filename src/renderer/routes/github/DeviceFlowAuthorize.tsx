@@ -45,6 +45,11 @@ interface GitHubDeviceFlowAuthorizeProps {
 
 type ScopeChoice = 'public' | 'full';
 
+type DeviceFlowState =
+  | { phase: 'choosing' | 'starting' | 'waiting' | 'completing' | 'success' }
+  | { phase: 'failed'; message: string }
+  | { phase: 'expired'; message: string };
+
 export function GitHubDeviceFlowAuthorize({
   clientId,
   hostname,
@@ -65,13 +70,13 @@ export function GitHubDeviceFlowAuthorize({
     useLogins();
 
   const [session, setSession] = useState<DeviceFlowSession | null>(null);
-  const [isPolling, setIsPolling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<DeviceFlowState>({ phase: 'choosing' });
   const [scopeChoice, setScopeChoice] = useState<ScopeChoice | null>(null);
 
   // Initialize device flow session, copy code, and open browser
   useEffect(() => {
     const initializeDeviceFlow = async () => {
+      setState({ phase: 'starting' });
       try {
         const scopes =
           scopeChoice === 'public' ? getAlternateScopeNames() : getRecommendedScopeNames();
@@ -82,22 +87,26 @@ export function GitHubDeviceFlowAuthorize({
           scopes,
           clientId,
         );
-        setSession(newSession);
-
         // Auto-copy the user code to clipboard
         await copyToClipboard(newSession.userCode);
 
         // Auto-open the verification URL in the browser
         openExternalLink(newSession.verificationUri as Link);
+
+        // Only start polling once initialization has finished successfully.
+        setSession(newSession);
+        setState({ phase: 'waiting' });
       } catch (err) {
         rendererLogError('LoginWithDeviceFlow', 'Failed to start device flow', toError(err));
-        setError(
-          getAdapter(forge).deviceFlow?.describeStartError?.(err, resolvedHostname, clientId) ??
+        setState({
+          phase: 'failed',
+          message:
+            getAdapter(forge).deviceFlow?.describeStartError?.(err, resolvedHostname, clientId) ??
             i18n.t(
               'login.device.start_failed',
               'Failed to start authentication. Please try again.',
             ),
-        );
+        });
       }
     };
 
@@ -116,14 +125,18 @@ export function GitHubDeviceFlowAuthorize({
     let timeoutId: NodeJS.Timeout | null = null;
 
     const startPolling = async () => {
-      setIsPolling(true);
+      let isCompleting = false;
 
       const poll = async (): Promise<void> => {
         if (!isActive || Date.now() >= session.expiresAt) {
           if (isActive) {
-            setError(
-              i18n.t('login.device.code_expired', 'Device code expired. Please start again.'),
-            );
+            setState({
+              phase: 'expired',
+              message: i18n.t(
+                'login.device.code_expired',
+                'Device code expired. Please start again.',
+              ),
+            });
           }
           return;
         }
@@ -131,7 +144,10 @@ export function GitHubDeviceFlowAuthorize({
         const token = await loginWithDeviceFlowPoll(forge, session);
 
         if (token && isActive) {
+          isCompleting = true;
+          setState({ phase: 'completing' });
           await loginWithDeviceFlowComplete(forge, token, session.hostname, clientId);
+          setState({ phase: 'success' });
           void navigate('/');
           return;
         }
@@ -147,12 +163,20 @@ export function GitHubDeviceFlowAuthorize({
         await poll();
       } catch (err) {
         if (isActive) {
-          rendererLogError('LoginWithDeviceFlow', 'Failed to poll device flow', toError(err));
-          setError(i18n.t('login.device.auth_failed', 'Authentication failed. Please try again.'));
-        }
-      } finally {
-        if (isActive) {
-          setIsPolling(false);
+          rendererLogError(
+            'LoginWithDeviceFlow',
+            isCompleting ? 'Failed to set up account' : 'Failed to poll device flow',
+            toError(err),
+          );
+          setState({
+            phase: 'failed',
+            message: isCompleting
+              ? i18n.t(
+                  'login.device.setup_failed',
+                  'Failed to set up your account. Please start again.',
+                )
+              : i18n.t('login.device.auth_failed', 'Authentication failed. Please try again.'),
+          });
         }
       }
     };
@@ -240,8 +264,8 @@ export function GitHubDeviceFlowAuthorize({
             </Text>
           </Stack>
 
-          <Stack align="center" direction="horizontal" gap="condensed">
-            <SyncIcon className={isPolling ? 'animate-spin' : 'opacity-30'} size={16} />
+          <Stack align="center" direction="horizontal" gap="condensed" role="status">
+            <SyncIcon size={16} />
             <Text size="small">{t('login.device.waiting', 'Waiting for authorization...')}</Text>
           </Stack>
         </Stack>
@@ -344,27 +368,35 @@ export function GitHubDeviceFlowAuthorize({
     </Stack>
   );
 
-  const renderInitializingUI = () => (
-    <Stack align="center" direction="vertical" gap="normal">
-      <IconButton
-        aria-label={t('login.device.initializing', 'Initializing')}
-        className={'animate-spin'}
-        icon={SyncIcon}
-        size="large"
-        variant="invisible"
-      />
-      <Text>{t('login.device.initializing_authentication', 'Initializing authentication...')}</Text>
+  const renderProgressUI = (message: string) => (
+    <Stack align="center" direction="vertical" gap="normal" role="status">
+      <SyncIcon className="animate-spin motion-reduce:animate-none" size={32} />
+      <Text>{message}</Text>
     </Stack>
   );
 
-  let mainContent: ReactNode;
-  if (session) {
-    mainContent = renderSessionUI();
-  } else if (!scopeChoice) {
-    mainContent = renderScopeChoiceUI();
-  } else {
-    mainContent = renderInitializingUI();
+  let mainContent: ReactNode = null;
+  switch (state.phase) {
+    case 'choosing':
+      mainContent = renderScopeChoiceUI();
+      break;
+    case 'starting':
+      mainContent = renderProgressUI(
+        t('login.device.initializing_authentication', 'Initializing authentication...'),
+      );
+      break;
+    case 'waiting':
+      mainContent = renderSessionUI();
+      break;
+    case 'completing':
+      mainContent = renderProgressUI(t('login.device.completing', 'Setting up your account...'));
+      break;
+    default:
+      // Terminal states have no active authorization instructions or progress.
+      break;
   }
+
+  const error = state.phase === 'failed' || state.phase === 'expired' ? state.message : null;
 
   return (
     <Page testId="Login With Device Flow">
@@ -391,7 +423,7 @@ export function GitHubDeviceFlowAuthorize({
         {mainContent}
       </Contents>
 
-      {session ? (
+      {state.phase === 'waiting' && session ? (
         <Footer justify="space-between">
           <Button leadingVisual={GlobeIcon} onClick={handleOpenBrowser} variant="primary">
             {t('login.device.open', 'Open {{hostname}}', {
