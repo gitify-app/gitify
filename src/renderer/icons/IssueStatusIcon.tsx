@@ -82,7 +82,7 @@ export function IssueInReviewIcon(props: Readonly<OcticonProps>) {
 }
 
 /**
- * Resolve the row and pill glyph for a normalized issue status kind.
+ * Resolve the notification row glyph for a normalized issue status kind.
  *
  * Unknown kinds use the open issue glyph; callers that need a state-based
  * fallback should check the kind before using this helper.

@@ -99,9 +99,9 @@ export function supportsIssueFields(account: Account): boolean {
 
 /**
  * GitHub-only capability: whether the GraphQL `Issue` schema exposes the
- * native `status` field used for issue workflow status metrics. Lives outside
- * the shared `ForgeCapabilities` because no other forge has this concept and
- * the only consumer is the GitHub GraphQL query construction.
+ * native `status` field used for issue workflow status display and filtering.
+ * Lives outside the shared `ForgeCapabilities` because no other forge has this
+ * concept and the only consumer is the GitHub GraphQL query construction.
  *
  * Issue statuses are available on GitHub Cloud and GitHub Enterprise Cloud
  * with Data Residency, but not on GitHub Enterprise Server.
