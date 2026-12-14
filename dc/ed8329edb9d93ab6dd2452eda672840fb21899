@@ -1,0 +1,14 @@
+src/renderer/icons/IssueStatusIcon.tsx
+  h_ac004aadb63da9 11-14,42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "dced8329edb9d93ab6dd2452eda672840fb21899",
+  "prompts": {},
+  "humans": {
+    "h_ac004aadb63da9": {
+      "author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
