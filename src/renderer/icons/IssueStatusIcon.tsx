@@ -8,8 +8,10 @@ import type { GitifyIssueStatusKind } from '../types';
 const STATUS_RING = 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0M1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0';
 
 /**
- * Render a status icon SVG using the same shape and accessibility defaults as
- * the Primer Octicons.
+ * Render the planning-status arcs that are not yet published in Primer Octicons
+ * (checked through @primer/octicons-react 19.43.1). Keep these local glyphs until
+ * equivalent upstream icons are available: https://primer.style/octicons/.
+ * Match the shape and accessibility defaults of the Primer Octicons.
  */
 function StatusSvg({
   className,
@@ -37,7 +39,7 @@ function StatusSvg({
 }
 
 /**
- * Issue status: Todo. Uses GitHub's ring with a quarter arc.
+ * Planned issue status. Uses GitHub's ring with a quarter arc.
  */
 export function IssueTodoIcon(props: Readonly<OcticonProps>) {
   return (
