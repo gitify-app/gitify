@@ -9,8 +9,9 @@ const STATUS_RING = 'M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0M1.5 8a6.5 6.5 0 1 0 13 0 
 
 /**
  * Render the planning-status arcs that are not yet published in Primer Octicons
- * (checked through @primer/octicons-react 19.43.1). Keep these local glyphs until
- * equivalent upstream icons are available: https://primer.style/octicons/.
+ * (checked through @primer/octicons-react 19.43.1).
+ * TODO: Replace these local glyphs with official Primer icons when published.
+ * Track upstream availability: https://github.com/primer/octicons/issues/1400.
  * Match the shape and accessibility defaults of the Primer Octicons.
  */
 function StatusSvg({
