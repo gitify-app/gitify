@@ -1,7 +1,7 @@
-import type { FC, ReactNode } from 'react';
+import { type FC, type ReactNode, useId, useRef, useState } from 'react';
 
 import type { Icon } from '@primer/octicons-react';
-import { Label, Stack, Text, Tooltip } from '@primer/react';
+import { AnchoredOverlay, Label, Stack, Text, Tooltip } from '@primer/react';
 
 import { cn } from 'cn';
 
@@ -47,10 +47,48 @@ export function MetricPillContent(props: Readonly<MetricPillContentProps>) {
 }
 
 export function MetricPill(props: Readonly<MetricPillProps>) {
+  if (typeof props.contents === 'string') {
+    return (
+      <Tooltip direction="s" text={props.contents}>
+        <button aria-label={props.ariaLabel} type="button" onClick={props.onClick}>
+          <MetricPillContent
+            color={props.color}
+            icon={props.icon}
+            iconElement={props.iconElement}
+            metric={props.metric}
+            metricClassName={props.metricClassName}
+          />
+        </button>
+      </Tooltip>
+    );
+  }
+
+  return <RichMetricPillTooltip {...props} />;
+}
+
+/**
+ * Primer's Tooltip only accepts plain text. Label and reaction pills need chip
+ * markup in their tooltip, so anchor that rich content in an overlay and mirror
+ * the tooltip's hover/focus behaviour.
+ */
+function RichMetricPillTooltip(props: Readonly<MetricPillProps>) {
+  const [isOpen, setIsOpen] = useState(false);
+  const anchorRef = useRef<HTMLButtonElement>(null);
+  const tooltipId = useId();
+
   return (
-    // @ts-expect-error: We overload text with a ReactNode
-    <Tooltip direction="s" text={props.contents}>
-      <button aria-label={props.ariaLabel} type="button" onClick={props.onClick}>
+    <>
+      <button
+        aria-describedby={tooltipId}
+        aria-label={props.ariaLabel}
+        onBlur={() => setIsOpen(false)}
+        onClick={props.onClick}
+        onFocus={() => setIsOpen(true)}
+        onMouseEnter={() => setIsOpen(true)}
+        onMouseLeave={() => setIsOpen(false)}
+        ref={anchorRef}
+        type="button"
+      >
         <MetricPillContent
           color={props.color}
           icon={props.icon}
@@ -59,6 +97,38 @@ export function MetricPill(props: Readonly<MetricPillProps>) {
           metricClassName={props.metricClassName}
         />
       </button>
-    </Tooltip>
+      <AnchoredOverlay
+        align="center"
+        anchorOffset={8}
+        anchorRef={anchorRef}
+        focusTrapSettings={{ disabled: true }}
+        focusZoneSettings={{ disabled: true }}
+        onClose={() => setIsOpen(false)}
+        open={isOpen}
+        overlayProps={{
+          preventFocusOnClose: true,
+          preventFocusOnOpen: true,
+          style: {
+            background: 'transparent',
+            border: 'none',
+            borderRadius: 0,
+            boxShadow: 'none',
+            overflow: 'visible',
+            padding: 0,
+          },
+        }}
+        renderAnchor={null}
+        side="outside-bottom"
+      >
+        <span
+          className="gitify-rich-tooltip"
+          data-component="Tooltip"
+          id={tooltipId}
+          role="tooltip"
+        >
+          {props.contents}
+        </span>
+      </AnchoredOverlay>
+    </>
   );
 }

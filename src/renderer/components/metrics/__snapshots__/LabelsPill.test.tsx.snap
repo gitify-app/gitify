@@ -49,55 +49,6 @@ exports[`renderer/components/metrics/LabelsPill.tsx > renders with labels 1`] = 
       </div>
     </span>
   </button>
-  <span
-    aria-hidden="true"
-    class="prc-TooltipV2-Tooltip-tLeuB"
-    data-component="Tooltip"
-    data-direction="s"
-    id="_r_0_"
-    popover="auto"
-    role="tooltip"
-  >
-    <ul
-      class="prc-LabelGroup-Container-E-ePP"
-      data-component="LabelGroup"
-      data-list="true"
-      data-overflow="inline"
-    >
-      <li>
-        <span
-          class="prc-Token-TokenBase-te5-F prc-Token-IssueLabel-2IazM"
-          data-cursor-is-interactive="false"
-          data-has-remove-button="false"
-          data-size="small"
-          style="--label-r: 162; --label-g: 238; --label-b: 239; --label-h: 181; --label-s: 71; --label-l: 79;"
-          text="enhancement"
-        >
-          <span
-            class="prc-Token-TokenTextContainer-cOUaD"
-          >
-            enhancement
-          </span>
-        </span>
-      </li>
-      <li>
-        <span
-          class="prc-Token-TokenBase-te5-F prc-Token-IssueLabel-2IazM"
-          data-cursor-is-interactive="false"
-          data-has-remove-button="false"
-          data-size="small"
-          style="--label-r: 112; --label-g: 87; --label-b: 255; --label-h: 249; --label-s: 100; --label-l: 67;"
-          text="good-first-issue"
-        >
-          <span
-            class="prc-Token-TokenTextContainer-cOUaD"
-          >
-            good-first-issue
-          </span>
-        </span>
-      </li>
-    </ul>
-  </span>
 </div>
 `;
 
