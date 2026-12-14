@@ -369,7 +369,14 @@ export function GitHubDeviceFlowAuthorize({
   );
 
   const renderProgressUI = (message: string) => (
-    <Stack align="center" direction="vertical" gap="normal" role="status">
+    <Stack
+      align="center"
+      className="min-h-full text-center"
+      direction="vertical"
+      gap="normal"
+      justify="center"
+      role="status"
+    >
       <SyncIcon className="animate-spin motion-reduce:animate-none" size={32} />
       <Text>{message}</Text>
     </Stack>
