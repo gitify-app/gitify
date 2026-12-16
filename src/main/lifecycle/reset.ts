@@ -5,11 +5,12 @@ import { APPLICATION } from '../../shared/constants';
 import { EVENTS } from '../../shared/events';
 import { logError, toError } from '../../shared/logger';
 
+import { getConfiguration } from '../configuration/service';
 import { sendRendererEvent } from '../events';
-import { i18n, resetLanguagePreference } from '../language';
+import { i18n } from '../language';
 
 /**
- * Confirm, clear the main-process preference, then reset the renderer and quit.
+ * Confirm, clear writable configuration, then reset the renderer and quit.
  * If clearing the preference fails, leave the application running and its state intact.
  *
  * @param mb - The menubar instance used for the dialog parent window and quit.
@@ -40,9 +41,9 @@ export function resetApp(mb: Menubar): void {
 
   if (response === resetButtonId) {
     try {
-      resetLanguagePreference();
+      getConfiguration().resetForQuit();
     } catch (error) {
-      logError('reset', 'Unable to clear language preference', toError(error));
+      logError('reset', 'Unable to clear configuration', toError(error));
       return;
     }
     sendRendererEvent(mb, EVENTS.RESET_APP);

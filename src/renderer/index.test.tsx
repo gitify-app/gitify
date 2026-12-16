@@ -1,5 +1,6 @@
 import { mockGitHubCloudAccount } from './__mocks__/account-mocks';
 
+import type { ConfigSnapshot } from '../shared/configuration';
 import type { LanguageState } from '../shared/i18n/types';
 
 import { Theme } from './types';
@@ -12,10 +13,66 @@ vi.mock('react-dom/client', () => ({ createRoot: () => ({ render }) }));
 vi.mock('./App', () => ({ App: () => null }));
 vi.mock('./components/AppErrorBoundary', () => ({ AppErrorBoundary: () => null }));
 
+const configured: ConfigSnapshot = {
+  revision: 1,
+  path: '/test/config.json',
+  config: { settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
+  error: null,
+  readOnly: false,
+  language: 'en',
+};
+
 describe('renderer startup', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.useFakeTimers();
+  });
+
+  it('hydrates desktop preferences and filters before the first render', async () => {
+    const reply = Promise.withResolvers<ConfigSnapshot>();
+    vi.mocked(window.gitify.configuration.initialize).mockReturnValueOnce(reply.promise);
+    const { useSettingsStore, useFiltersStore } = await import('./stores');
+    await import('./index');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(render).not.toHaveBeenCalled();
+
+    reply.resolve(configured);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(render).toHaveBeenCalledOnce();
+    expect(useSettingsStore.getState().theme).toBe(Theme.DARK);
+    expect(useFiltersStore.getState().reasons).toEqual(['mention']);
+    expect(window.gitify.configuration.update).not.toHaveBeenCalled();
+  });
+
+  it('renders after a timeout and recovers when configuration arrives', async () => {
+    const reply = Promise.withResolvers<ConfigSnapshot>();
+    vi.mocked(window.gitify.configuration.initialize).mockReturnValueOnce(reply.promise);
+    const { useConfigurationStore } = await import('./stores/configuration');
+    const { useSettingsStore } = await import('./stores');
+    await import('./index');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(render).toHaveBeenCalledOnce();
+    expect(useConfigurationStore.getState().snapshot?.error).toBe('unavailable');
+
+    reply.resolve(configured);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useSettingsStore.getState().theme).toBe(Theme.DARK);
+    expect(useConfigurationStore.getState().snapshot?.error).toBeNull();
+    expect(render).toHaveBeenCalledOnce();
+  });
+
+  it('ignores loading and live file updates after a tray reset', async () => {
+    const reply = Promise.withResolvers<ConfigSnapshot>();
+    vi.mocked(window.gitify.configuration.initialize).mockReturnValueOnce(reply.promise);
+    const { useSettingsStore, useFiltersStore } = await import('./stores');
+    await import('./index');
+    vi.mocked(window.gitify.onResetApp).mock.calls[0][0]();
+    vi.mocked(window.gitify.configuration.onChange).mock.calls[0][0](configured);
+    reply.resolve(configured);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useSettingsStore.getState().theme).toBe(Theme.SYSTEM);
+    expect(useFiltersStore.getState().reasons).toEqual([]);
+    expect(window.gitify.configuration.update).not.toHaveBeenCalled();
   });
 
   it('resets the app even while startup is waiting for the language', async () => {

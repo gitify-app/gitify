@@ -140,8 +140,7 @@ export class ConfigurationFile {
     return this.save(config);
   }
 
-  update(patch: ConfigPatch): FileState {
-    const previous = this.state.config;
+  update(patch: ConfigPatch, previous: ConfigPatch = this.state.config): FileState {
     const { config, error, readOnly } = this.reload();
     if (error || readOnly) {
       return this.state;
@@ -155,6 +154,7 @@ export class ConfigurationFile {
         throw new Error();
       }
       validateConfig(patch);
+      validateConfig(previous);
     } catch {
       return { ...this.state, error: 'write' };
     }

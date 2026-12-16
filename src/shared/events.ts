@@ -1,5 +1,7 @@
 import type { Language, LanguageState } from './i18n/types';
 
+import type { ConfigPatch, ConfigSnapshot } from './configuration';
+
 const P = 'gitify:' as const;
 
 /**
@@ -7,6 +9,13 @@ const P = 'gitify:' as const;
  * Each value is prefixed with `gitify:` to prevent collisions.
  */
 export const EVENTS = {
+  CONFIG_INITIALIZE: `${P}config-initialize`,
+  CONFIG_UPDATE: `${P}config-update`,
+  CONFIG_RELOAD: `${P}config-reload`,
+  CONFIG_RESET: `${P}config-reset`,
+  CONFIG_OPEN: `${P}config-open`,
+  CONFIG_REVEAL: `${P}config-reveal`,
+  CONFIG_CHANGED: `${P}config-changed`,
   LANGUAGE_GET: `${P}language-get`,
   LANGUAGE_SET: `${P}language-set`,
   QUIT: `${P}quit`,
@@ -22,7 +31,6 @@ export const EVENTS = {
   UPDATE_KEEP_WINDOW_ON_BLUR: `${P}update-keep-window-on-blur`,
   UPDATE_PREFERENCES: `${P}update-preferences`,
   UPDATE_MANAGER: `${P}update-manager`,
-  UPDATE_USE_X11_BACKEND: `${P}update-use-x11-backend`,
   SET_WINDOW_VIBRANCY: `${P}set-window-vibrancy`,
   SET_NATIVE_THEME: `${P}set-native-theme`,
   SAFE_STORAGE_ENCRYPT: `${P}safe-storage-encrypt`,
@@ -217,6 +225,16 @@ type AssertEventCoverage<T extends Record<EventType, Contract>> = T;
  * - For events with no payload, `request` is `undefined`.
  */
 export type EventContracts = AssertEventCoverage<{
+  [EVENTS.CONFIG_INITIALIZE]: { request: ConfigPatch; response: ConfigSnapshot };
+  [EVENTS.CONFIG_UPDATE]: {
+    request: { patch: ConfigPatch; previous: ConfigPatch };
+    response: ConfigSnapshot;
+  };
+  [EVENTS.CONFIG_RELOAD]: { request: undefined; response: ConfigSnapshot };
+  [EVENTS.CONFIG_RESET]: { request: undefined; response: ConfigSnapshot };
+  [EVENTS.CONFIG_OPEN]: { request: undefined; response: boolean };
+  [EVENTS.CONFIG_REVEAL]: { request: undefined; response: boolean };
+  [EVENTS.CONFIG_CHANGED]: { request: ConfigSnapshot; response: undefined };
   [EVENTS.LANGUAGE_GET]: { request: undefined; response: LanguageState };
   [EVENTS.LANGUAGE_SET]: { request: Language; response: LanguageState };
   [EVENTS.QUIT]: { request: undefined; response: undefined };
@@ -239,10 +257,6 @@ export type EventContracts = AssertEventCoverage<{
   [EVENTS.UPDATE_MANAGER]: { request: undefined; response: UpdateManager | null };
   [EVENTS.UPDATE_PREFERENCES]: {
     request: UpdatePreferences;
-    response: undefined;
-  };
-  [EVENTS.UPDATE_USE_X11_BACKEND]: {
-    request: boolean;
     response: undefined;
   };
   [EVENTS.SET_WINDOW_VIBRANCY]: { request: boolean; response: undefined };

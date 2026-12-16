@@ -15,7 +15,6 @@ import {
   setKeepWindowOnBlur,
   setUpdatePreferences,
   setTrayIconAppearance,
-  setUseX11Backend,
   showWindow,
   updateTrayColor,
   updateTrayTitle,
@@ -138,13 +137,6 @@ describe('renderer/utils/comms.ts', () => {
         automaticUpdates: 'default',
         showUpdateNotifications: false,
       });
-    });
-
-    it('sets the X11 backend preference', () => {
-      setUseX11Backend(true);
-
-      expect(window.gitify.setUseX11Backend).toHaveBeenCalledTimes(1);
-      expect(window.gitify.setUseX11Backend).toHaveBeenCalledWith(true);
     });
 
     it('applies keyboard shortcut', async () => {

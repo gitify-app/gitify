@@ -4,8 +4,9 @@ import type { Menubar } from 'electron-menubar';
 import { EVENTS } from '../../shared/events';
 
 import { Paths } from '../config';
+import { getConfiguration } from '../configuration/service';
 import { handleMainEvent, onMainEvent } from '../events';
-import { getLanguageState, setNativeLanguage } from '../language';
+import { getLanguageState } from '../language';
 
 /**
  * Register IPC handlers for general application queries and window/app control.
@@ -38,6 +39,6 @@ export function registerLanguageHandlers(ready: Promise<void>): void {
   });
   handleMainEvent(EVENTS.LANGUAGE_SET, async (_event, language) => {
     await ready;
-    return setNativeLanguage(language);
+    return getConfiguration().setLanguage(language);
   });
 }

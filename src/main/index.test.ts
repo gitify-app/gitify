@@ -53,6 +53,7 @@ vi.mock('./config', () => ({
 
 vi.mock('./handlers', () => ({
   registerAppHandlers: vi.fn(),
+  registerConfigurationHandlers: vi.fn(),
   registerLanguageHandlers: vi.fn(() => calls.push('languageHandlers')),
   registerGitHubCliHandlers: vi.fn(),
   registerNativeNotificationHandlers: vi.fn(),
@@ -62,7 +63,8 @@ vi.mock('./handlers', () => ({
   registerUpdaterHandlers: vi.fn(),
 }));
 
-vi.mock('./language', () => ({ initializeMainLanguage: vi.fn(() => calls.push('language')) }));
+vi.mock('./configuration/service', () => ({ getConfiguration: () => ({ startupSettings: {} }) }));
+vi.mock('./language', () => ({ applyPreference: vi.fn(() => calls.push('language')) }));
 
 vi.mock('./icons', () => ({
   getIdleTrayIcon: vi.fn(() => 'icon.png'),

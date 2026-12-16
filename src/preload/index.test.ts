@@ -50,7 +50,6 @@ interface TestApi {
     automaticUpdates: 'default';
     showUpdateNotifications: boolean;
   }) => void;
-  setUseX11Backend: (value: boolean) => void;
   githubCliToken: (request: {
     hostname: string;
     identity?: { kind: 'environment' } | { kind: 'account'; login: string };
@@ -109,12 +108,30 @@ describe('preload/index', () => {
     });
   });
 
-  it('setUseX11Backend sends the preference to main', async () => {
-    const api = getExposedApi();
-
-    api.setUseX11Backend(true);
-
-    expect(sendMainEventMock).toHaveBeenCalledWith(EVENTS.UPDATE_USE_X11_BACKEND, true);
+  it('exposes config operations without accepting a file path', async () => {
+    const patch = { settings: { playSound: false } };
+    await api.configuration.initialize({});
+    await api.configuration.update(patch, {});
+    await api.configuration.reload();
+    await api.configuration.reset();
+    await api.configuration.open();
+    await api.configuration.reveal();
+    expect(invokeMainEventMock.mock.calls).toEqual([
+      [EVENTS.CONFIG_INITIALIZE, {}],
+      [EVENTS.CONFIG_UPDATE, { patch, previous: {} }],
+      [EVENTS.CONFIG_RELOAD],
+      [EVENTS.CONFIG_RESET],
+      [EVENTS.CONFIG_OPEN],
+      [EVENTS.CONFIG_REVEAL],
+    ]);
+    const listener = vi.fn();
+    const off = vi.fn();
+    onRendererEventMock.mockReturnValueOnce(off);
+    expect(api.configuration.onChange(listener)).toBe(off);
+    const [channel, handler] = onRendererEventMock.mock.calls[0];
+    expect(channel).toBe(EVENTS.CONFIG_CHANGED);
+    handler({}, { revision: 2 });
+    expect(listener).toHaveBeenCalledWith({ revision: 2 });
   });
 
   it('setAutoLaunch sends only the supported openAtLogin option', () => {

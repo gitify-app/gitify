@@ -2,7 +2,7 @@ import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
 
-import { getLanguageState, setNativeLanguage } from '../language';
+import { getLanguageState } from '../language';
 import { registerAppHandlers, registerLanguageHandlers } from './app';
 
 const handleMock = vi.fn();
@@ -25,9 +25,12 @@ vi.mock('../config', () => ({
   },
 }));
 
+const setNativeLanguage = vi.hoisted(() => vi.fn());
+vi.mock('../configuration/service', () => ({
+  getConfiguration: () => ({ setLanguage: setNativeLanguage }),
+}));
 vi.mock('../language', () => ({
   getLanguageState: vi.fn(),
-  setNativeLanguage: vi.fn(),
 }));
 
 describe('main/handlers/app.ts', () => {
