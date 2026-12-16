@@ -71,7 +71,7 @@ async function fetchNotificationsWithReconnect({ client, queryKey }: QueryFuncti
 
   try {
     const retrying =
-      !!usePowerStateStore.getState().recovery &&
+      usePowerStateStore.getState().recoveringSince !== undefined &&
       allAccountsLostConnection(client.getQueryData<AccountNotifications[]>(queryKey));
     const notifications = await getAllNotifications({ retrying });
     if (!allAccountsLostConnection(notifications) || !hasReconnected()) {
@@ -103,7 +103,7 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
   // Account store values
   const accounts = useAccountsStore((s) => s.accounts);
   const isPowerActive = usePowerStateStore((s) => s.isActive);
-  const recovery = usePowerStateStore((s) => s.recovery);
+  const recoveringSince = usePowerStateStore((s) => s.recoveringSince);
 
   // Filter store values
   const includeSearchTokens = useFiltersStore((s) => s.includeSearchTokens);
@@ -186,9 +186,9 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
             // Account failures are resolved query data, so Query's retry option
             // never sees them. Don't schedule a retry past the recovery deadline.
             if (
-              recovery !== undefined &&
+              recoveringSince !== undefined &&
               Date.now() + Constants.NOTIFICATION_RECOVERY_POLL_MS <
-                recovery.startedAt + Constants.NOTIFICATION_RECOVERY_WINDOW_MS &&
+                recoveringSince + Constants.NOTIFICATION_RECOVERY_WINDOW_MS &&
               state.status === 'success' &&
               allAccountsLostConnection(state.data)
             ) {
@@ -222,18 +222,18 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
   // for every observer, including one mounted halfway through the reconnect.
   const lastResultAt = isError ? errorUpdatedAt : dataUpdatedAt;
   const isRecovering =
-    recovery !== undefined &&
-    (lastResultAt < recovery.startedAt || (!isError && allAccountsLostConnection(notifications)));
+    recoveringSince !== undefined &&
+    (lastResultAt < recoveringSince || (!isError && allAccountsLostConnection(notifications)));
 
   // Only the host expires the shared window. A stalled request may never
   // produce another query update to release the cached error.
   useEffect(() => {
-    if (!poll || !recovery) {
+    if (!poll || recoveringSince === undefined) {
       return;
     }
     const finish = () => {
-      if (usePowerStateStore.getState().recovery === recovery) {
-        usePowerStateStore.setState({ recovery: undefined });
+      if (usePowerStateStore.getState().recoveringSince === recoveringSince) {
+        usePowerStateStore.setState({ recoveringSince: undefined });
       }
     };
     if (!isRecovering) {
@@ -242,10 +242,10 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
     }
     const timer = setTimeout(
       finish,
-      Math.max(0, recovery.startedAt + Constants.NOTIFICATION_RECOVERY_WINDOW_MS - Date.now()),
+      Math.max(0, recoveringSince + Constants.NOTIFICATION_RECOVERY_WINDOW_MS - Date.now()),
     );
     return () => clearTimeout(timer);
-  }, [poll, recovery, isRecovering]);
+  }, [poll, recoveringSince, isRecovering]);
 
   const status = deriveStatus({
     isNetworkOnline,

@@ -12,7 +12,11 @@ import type { PowerStateStore } from './types';
 const usePowerStateStore = create<PowerStateStore>()((set) => ({
   isActive: true,
   setActive: (active) =>
-    set(active ? { isActive: true } : { isActive: false, recovery: undefined }),
+    set(
+      active
+        ? { isActive: true }
+        : { isActive: false, recoveringSince: undefined, lastWakeAt: undefined },
+    ),
 }));
 
 export default usePowerStateStore;

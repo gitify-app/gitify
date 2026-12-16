@@ -12,7 +12,7 @@ let networkStatus = {
 onlineManager.subscribe((isOnline) => {
   networkStatus = { isOnline };
   usePowerStateStore.setState({
-    recovery: isOnline ? { startedAt: Date.now(), fromWake: false } : undefined,
+    recoveringSince: isOnline ? Date.now() : undefined,
   });
 });
 

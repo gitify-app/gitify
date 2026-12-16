@@ -326,7 +326,9 @@ export interface PowerStateStore {
   isActive: boolean;
 
   /** Shared by the polling host and readers until notifications settle or time out. */
-  recovery?: { startedAt: number; fromWake: boolean };
+  recoveringSince?: number;
+  /** Resume and unlock can arrive separately, even after the fetch has settled. */
+  lastWakeAt?: number;
 
   setActive: (active: boolean) => void;
 }

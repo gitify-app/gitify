@@ -172,15 +172,15 @@ export const useNotificationEffects = ({
     return window.gitify.onSystemWake(() => {
       // Resume and unlock can arrive together. A reconnect alone can skip
       // fresh data, so always allow the first explicit wake refetch.
-      const { recovery } = usePowerStateStore.getState();
+      const { lastWakeAt } = usePowerStateStore.getState();
       const now = Date.now();
       if (
-        recovery?.fromWake &&
-        now - recovery.startedAt < Constants.NOTIFICATION_RECOVERY_WINDOW_MS
+        lastWakeAt !== undefined &&
+        now - lastWakeAt < Constants.NOTIFICATION_RECOVERY_WINDOW_MS
       ) {
         return;
       }
-      usePowerStateStore.setState({ recovery: { startedAt: now, fromWake: true } });
+      usePowerStateStore.setState({ recoveringSince: now, lastWakeAt: now });
       refetch({ cancelRefetch: false });
     });
   }, [enabled, refetch]);

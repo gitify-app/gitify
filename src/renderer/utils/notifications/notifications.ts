@@ -8,7 +8,7 @@ import type {
   RawGitifyNotification,
 } from '../../types';
 
-import { determineFailureType, isFetchFailure } from '../api/errors';
+import { determineFailureType, isFetchFailure, NotificationPageError } from '../api/errors';
 import { getAccountUUID } from '../auth/utils';
 import { rendererLogError, toError } from '../core/logger';
 import { getAccountAdapter, getAdapter } from '../forges/registry';
@@ -97,8 +97,9 @@ export async function getAllNotifications({ retrying = false } = {}): Promise<
             error: null,
           };
         } catch (err) {
-          const error = toError(err);
-          const transportFailure = isFetchFailure(error);
+          const partial = err instanceof NotificationPageError;
+          const error = toError(partial ? err.cause : err);
+          const transportFailure = !partial && isFetchFailure(error);
           // Log the initial outage without repeating it on each short poll.
           if (!retrying || !transportFailure) {
             rendererLogError(

@@ -13,7 +13,7 @@ import {
   mockGitLabAccount,
 } from '../__mocks__/account-mocks';
 
-import { useAccountsStore, usePowerStateStore, useSettingsStore } from '../stores';
+import { useAccountsStore, useSettingsStore } from '../stores';
 
 import * as logger from '../utils/core/logger';
 import { clearServerPollIntervals } from '../utils/notifications/pollInterval';
@@ -73,7 +73,6 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
-  usePowerStateStore.setState({ recovery: undefined });
   onlineManager.setOnline(true);
   focusManager.setFocused(undefined);
   clearServerPollIntervals();
@@ -230,4 +229,58 @@ it('respects a rate limit received by a request that spans a reconnect', async (
   await advance(10_100);
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(result.current.reader.status).toBe('error');
+});
+
+it.each([mockGitHubCloudAccount, mockGitLabAccount, mockGiteaAccount])(
+  'does not restart $forge pagination after a later page fails',
+  async (account) => {
+    useAccountsStore.setState({ accounts: [account] });
+    useSettingsStore.setState({ fetchAllNotifications: true });
+    const { result } = mount();
+    await advance(100);
+    vi.mocked(fetch)
+      .mockClear()
+      .mockResolvedValueOnce(
+        Response.json(Array(100).fill({}), {
+          headers: {
+            link: '<https://api.github.com/notifications?page=2>; rel="next"',
+            'x-poll-interval': '120',
+          },
+        }),
+      )
+      .mockRejectedValue(disconnected);
+    wake();
+    await advance(10_100);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(result.current.reader.status).toBe('error');
+  },
+);
+
+it('keeps the normal interval when GitLab returned pending items before the done request failed', async () => {
+  useAccountsStore.setState({ accounts: [mockGitLabAccount] });
+  useSettingsStore.setState({ fetchReadNotifications: true, fetchAllNotifications: false });
+  const { result } = mount();
+  await advance(100);
+  vi.mocked(fetch)
+    .mockClear()
+    .mockResolvedValueOnce(Response.json([]))
+    .mockRejectedValue(disconnected);
+  wake();
+  await advance(10_100);
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(result.current.reader.status).toBe('error');
+});
+
+it('ignores unlock after resume has already returned a rate limit', async () => {
+  const { result } = mount();
+  await advance(100);
+  vi.mocked(fetch)
+    .mockClear()
+    .mockResolvedValueOnce(Response.json({}, { status: 429, headers: { 'retry-after': '120' } }));
+  wake();
+  await advance(2_000);
+  expect(result.current.reader.status).toBe('error');
+  wake();
+  await advance(5_100);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
