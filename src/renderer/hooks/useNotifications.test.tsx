@@ -335,7 +335,11 @@ describe('renderer/hooks/useNotifications.ts', () => {
           if (outcome === 'request rejection') {
             poll.reject(new Error('request dropped during outage'));
           } else {
-            poll.resolve(outcome === 'success' ? mockSingleAccountNotifications : cachedFailure);
+            poll.resolve(
+              outcome === 'success'
+                ? mockSingleAccountNotifications
+                : [{ ...cachedFailure[0], transportFailure: true }],
+            );
           }
         });
 

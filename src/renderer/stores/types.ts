@@ -325,5 +325,8 @@ export interface PowerStateStore {
    */
   isActive: boolean;
 
+  /** Shared by the polling host and readers until notifications settle or time out. */
+  recovery?: { startedAt: number; fromWake: boolean };
+
   setActive: (active: boolean) => void;
 }

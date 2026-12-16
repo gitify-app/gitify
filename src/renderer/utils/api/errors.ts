@@ -8,6 +8,13 @@ import type { GitifyError } from '../../types';
 import { getErrorDetails } from '../core/errors';
 import { rendererLogError } from '../core/logger';
 
+// Chromium rejects fetch with this TypeError. Octokit wraps the same error
+// in a synthetic 500, indistinguishable by status alone from an HTTP 500.
+export function isFetchFailure(error: Error): boolean {
+  const cause = error instanceof RequestError && !error.response ? error.cause : error;
+  return cause instanceof TypeError && cause.message === 'Failed to fetch';
+}
+
 /**
  * Determine the failure type based on an error.
  * Handles Octokit RequestError (REST), GraphqlResponseError (GraphQL), and generic Error.

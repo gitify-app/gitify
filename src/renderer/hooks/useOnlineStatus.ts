@@ -2,17 +2,18 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { onlineManager } from '@tanstack/react-query';
 
+import usePowerStateStore from '../stores/usePowerStateStore';
+
 // Record transitions once, even when no React observer is mounted yet.
 let networkStatus = {
   isOnline: onlineManager.isOnline(),
-  reconnectedAt: undefined as number | undefined,
 };
 
 onlineManager.subscribe((isOnline) => {
-  networkStatus = {
-    isOnline,
-    reconnectedAt: isOnline ? Date.now() : networkStatus.reconnectedAt,
-  };
+  networkStatus = { isOnline };
+  usePowerStateStore.setState({
+    recovery: isOnline ? { startedAt: Date.now(), fromWake: false } : undefined,
+  });
 });
 
 const subscribe = (onChange: () => void) => onlineManager.subscribe(onChange);
