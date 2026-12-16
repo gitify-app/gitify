@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 
-import { DEFAULT_SETTINGS_STATE, useSettingsStore, useShortcutRegistrationStore } from '../stores';
+import { useSettingsStore, useShortcutRegistrationStore } from '../stores';
 
 import type { KeyboardAcceleratorShortcut } from '../types';
 
@@ -27,7 +27,7 @@ describe('renderer/hooks/useShortcutRegistration.ts', () => {
     expect(useShortcutRegistrationStore.getState().shortcutRegistrationError).toBeNull();
   });
 
-  it('reverts the setting and surfaces an error when registration fails', async () => {
+  it('preserves the requested shortcut and surfaces an error when registration fails', async () => {
     vi.mocked(window.gitify.applyKeyboardShortcut).mockResolvedValue({ success: false });
 
     useSettingsStore.setState({
@@ -42,9 +42,7 @@ describe('renderer/hooks/useShortcutRegistration.ts', () => {
       );
     });
 
-    // The setting reverts to the last successfully applied accelerator
-    expect(useSettingsStore.getState().openGitifyShortcut).toBe(
-      DEFAULT_SETTINGS_STATE.openGitifyShortcut,
-    );
+    // The main process restores the working binding without rewriting a shared config.
+    expect(useSettingsStore.getState().openGitifyShortcut).toBe('CommandOrControl+Shift+X');
   });
 });

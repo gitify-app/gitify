@@ -12,7 +12,6 @@ import {
   setUpdatePreferences,
   setTrayIconAppearance,
   setUseUnreadActiveIcon,
-  setUseX11Backend,
 } from '../utils/system/comms';
 import {
   clampZoomPercentage,
@@ -21,6 +20,7 @@ import {
   zoomPercentageToLevel,
 } from '../utils/ui/zoom';
 import { useAccountsStore, useFiltersStore, useSettingsStore } from './';
+import { useConfigurationStore } from './configuration';
 
 /**
  * Initialize all store side-effect subscriptions and startup values for main.
@@ -73,17 +73,6 @@ export function initializeStoreSubscriptions(): () => void {
     useSettingsStore.subscribe((state) => state.showUpdateNotifications, applyUpdatePreferences),
   );
 
-  // Linux X11 backend. Not applied on startup: the main process reads its own
-  // marker file before the renderer exists, so mirroring it here would be
-  // redundant. Only the change needs forwarding.
-  const unsubUseX11Backend = useSettingsStore.subscribe(
-    (state) => state.useX11Backend,
-    (useX11Backend) => {
-      setUseX11Backend(useX11Backend);
-    },
-  );
-  unsubscribers.push(unsubUseX11Backend);
-
   // Tray icon settings (unread active icon)
   const unsubUnreadActive = useSettingsStore.subscribe(
     (state) => state.useUnreadActiveIcon,
@@ -124,6 +113,9 @@ export function initializeStoreSubscriptions(): () => void {
   // Native Cmd/Ctrl +/-/0 shortcuts, routed from the main process so they use
   // the same step and bounds as the Settings controls.
   const unsubZoomShortcut = window.gitify.onZoom((action) => {
+    if (useConfigurationStore.getState().snapshot?.readOnly) {
+      return;
+    }
     const currentZoomPercentage = useSettingsStore.getState().zoomPercentage;
     const nextZoomPercentage = getNextZoomPercentage(currentZoomPercentage, action);
 
@@ -152,6 +144,10 @@ export function initializeStoreSubscriptions(): () => void {
       const currentZoomPercentage = useSettingsStore.getState().zoomPercentage;
 
       if (zoomPercentage !== currentZoomPercentage) {
+        if (useConfigurationStore.getState().snapshot?.readOnly) {
+          window.gitify.zoom.setLevel(zoomPercentageToLevel(currentZoomPercentage));
+          return;
+        }
         useSettingsStore.getState().updateSetting('zoomPercentage', zoomPercentage);
       }
     }, DELAY);

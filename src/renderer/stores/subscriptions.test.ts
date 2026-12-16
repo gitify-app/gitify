@@ -5,6 +5,7 @@ import type { AccountUUID, Percentage } from '../types';
 import { getAccountUUID } from '../utils/auth/utils';
 import * as comms from '../utils/system/comms';
 import * as zoom from '../utils/ui/zoom';
+import { useConfigurationStore } from './configuration';
 import { initializeStoreSubscriptions } from './subscriptions';
 import useAccountsStore from './useAccountsStore';
 import useFiltersStore from './useFiltersStore';
@@ -22,7 +23,6 @@ describe('renderer/stores/subscriptions.ts', () => {
   const setTrayIconAppearanceSpy = vi
     .spyOn(comms, 'setTrayIconAppearance')
     .mockImplementation(vi.fn());
-  const setUseX11BackendSpy = vi.spyOn(comms, 'setUseX11Backend').mockImplementation(vi.fn());
 
   let cleanup: (() => void) | null = null;
 
@@ -72,9 +72,6 @@ describe('renderer/stores/subscriptions.ts', () => {
 
     useSettingsStore.getState().updateSetting('trayIconAppearance', 'light');
     expect(setTrayIconAppearanceSpy).toHaveBeenCalledWith('light');
-
-    useSettingsStore.getState().updateSetting('useX11Backend', true);
-    expect(setUseX11BackendSpy).toHaveBeenCalledWith(true);
   });
 
   it('prunes account filters that no longer match an account', () => {
@@ -155,6 +152,35 @@ describe('renderer/stores/subscriptions.ts', () => {
     );
     expect(useSettingsStore.getState().zoomPercentage).toBe(120);
     vi.useRealTimers();
+  });
+
+  it('keeps the configured zoom when a managed file is read-only', () => {
+    vi.useFakeTimers();
+    try {
+      useConfigurationStore.setState({
+        snapshot: {
+          config: { version: 1 },
+          language: 'en',
+          revision: 1,
+          readOnly: true,
+          error: null,
+          path: '/test/config.json',
+        },
+      });
+      cleanup = initializeStoreSubscriptions();
+      vi.mocked(window.gitify.onZoom).mock.calls.at(-1)![0]('in');
+      expect(useSettingsStore.getState().zoomPercentage).toBe(100);
+      vi.mocked(window.gitify.zoom.getLevel).mockReturnValue(
+        zoom.zoomPercentageToLevel(80 as Percentage),
+      );
+      window.dispatchEvent(new Event('resize'));
+      vi.advanceTimersByTime(250);
+      expect(window.gitify.zoom.setLevel).toHaveBeenLastCalledWith(0);
+      expect(useSettingsStore.getState().zoomPercentage).toBe(100);
+    } finally {
+      useConfigurationStore.setState({ snapshot: null });
+      vi.useRealTimers();
+    }
   });
 
   it('applies zoom shortcuts using the configured step and bounds', () => {

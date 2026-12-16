@@ -32,7 +32,7 @@ let state: LanguageState = { language: DEFAULT_LANGUAGE, preference: null };
 
 const preferencePath = () => path.join(app.getPath('userData'), 'language.json');
 
-function applyPreference(preference: Language | null): void {
+export function applyPreference(preference: Language | null): void {
   let language = preference ?? DEFAULT_LANGUAGE;
   if (preference === null) {
     try {
@@ -47,7 +47,7 @@ function applyPreference(preference: Language | null): void {
   void i18n.changeLanguage(language);
 }
 
-export function initializeMainLanguage(): void {
+export function readLegacyLanguage(): Language | null {
   let preference: Language | null = null;
   try {
     const stored: unknown = JSON.parse(fs.readFileSync(preferencePath(), 'utf8'));
@@ -67,39 +67,9 @@ export function initializeMainLanguage(): void {
       ]);
     }
   }
-  applyPreference(preference);
+  return preference;
 }
 
 export function getLanguageState(): LanguageState {
   return { ...state };
-}
-
-/** Persist the choice atomically before changing either process's language. */
-export function setNativeLanguage(language: unknown): LanguageState {
-  if (!isLanguage(language)) {
-    throw new Error('Invalid language preference');
-  }
-  const filename = preferencePath();
-  const temporary = `${filename}.${process.pid}.tmp`;
-  try {
-    fs.mkdirSync(path.dirname(filename), { recursive: true });
-    fs.writeFileSync(temporary, JSON.stringify({ preference: language }), { mode: 0o600 });
-    fs.renameSync(temporary, filename);
-  } catch (error) {
-    try {
-      fs.rmSync(temporary, { force: true });
-    } catch (cleanupError) {
-      logWarn('language', 'Unable to remove temporary language preference', [
-        toError(cleanupError).message,
-      ]);
-    }
-    throw error;
-  }
-  applyPreference(language);
-  return getLanguageState();
-}
-
-export function resetLanguagePreference(): void {
-  fs.rmSync(preferencePath(), { force: true });
-  applyPreference(null);
 }

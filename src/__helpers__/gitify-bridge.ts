@@ -9,7 +9,24 @@ export type TestPlatform = 'linux' | 'macos' | 'windows';
  * branches (Tray on macOS, X11 on Linux) render deterministically.
  */
 export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window['gitify'] {
+  const snapshot = {
+    config: { version: 1 },
+    revision: 1,
+    path: '/mock/config.json',
+    readOnly: false,
+    error: null,
+    language: 'en',
+  };
   return {
+    configuration: {
+      initialize: vi.fn().mockResolvedValue(snapshot),
+      update: vi.fn().mockResolvedValue(snapshot),
+      reload: vi.fn().mockResolvedValue(snapshot),
+      reset: vi.fn().mockResolvedValue(snapshot),
+      open: vi.fn().mockResolvedValue(true),
+      reveal: vi.fn().mockResolvedValue(true),
+      onChange: vi.fn(() => vi.fn()),
+    },
     language: {
       get: vi.fn(async () => ({ language: 'en' as const, preference: null })),
       set: vi.fn(async (language) => ({ language, preference: language })),
@@ -54,7 +71,6 @@ export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window[
     setKeepWindowOnBlur: vi.fn(),
     setUpdatePreferences: vi.fn(),
     getUpdateManager: vi.fn().mockResolvedValue(null),
-    setUseX11Backend: vi.fn(),
     applyKeyboardShortcut: vi.fn().mockResolvedValue({ success: true }),
     nativeNotifications: {
       show: vi.fn(),

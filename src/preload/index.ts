@@ -1,5 +1,6 @@
 import { contextBridge, webFrame } from 'electron';
 
+import type { ConfigPatch, ConfigSnapshot } from '../shared/configuration';
 import type {
   IGitHubCliTokenRequest,
   IKeyboardShortcut,
@@ -25,6 +26,16 @@ import { invokeMainEvent, onRendererEvent, sendMainEvent } from './utils';
  * Accessible as `window.gitify` in the renderer.
  */
 export const api = {
+  configuration: {
+    initialize: (legacy: ConfigPatch) => invokeMainEvent(EVENTS.CONFIG_INITIALIZE, legacy),
+    update: (patch: ConfigPatch) => invokeMainEvent(EVENTS.CONFIG_UPDATE, patch),
+    reload: () => invokeMainEvent(EVENTS.CONFIG_RELOAD),
+    reset: () => invokeMainEvent(EVENTS.CONFIG_RESET),
+    open: () => invokeMainEvent(EVENTS.CONFIG_OPEN),
+    reveal: () => invokeMainEvent(EVENTS.CONFIG_REVEAL),
+    onChange: (listener: (snapshot: ConfigSnapshot) => void) =>
+      onRendererEvent(EVENTS.CONFIG_CHANGED, (_, snapshot) => listener(snapshot)),
+  },
   language: {
     get: () => invokeMainEvent(EVENTS.LANGUAGE_GET),
     set: (language: Language) => invokeMainEvent(EVENTS.LANGUAGE_SET, language),
@@ -99,14 +110,6 @@ export const api = {
   setUpdatePreferences: (value: UpdatePreferences) =>
     sendMainEvent(EVENTS.UPDATE_PREFERENCES, value),
   getUpdateManager: () => invokeMainEvent(EVENTS.UPDATE_MANAGER),
-
-  /**
-   * Persist whether Linux should run under the X11 backend. Applied at startup,
-   * so the change only takes effect after the app is restarted.
-   *
-   * @param value - `true` to force X11/XWayland, `false` to let Electron pick.
-   */
-  setUseX11Backend: (value: boolean) => sendMainEvent(EVENTS.UPDATE_USE_X11_BACKEND, value),
 
   /**
    * Enable or disable the macOS window vibrancy material for Glass. Resolves once

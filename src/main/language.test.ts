@@ -18,13 +18,11 @@ vi.mock('../shared/logger', async (importOriginal) => ({
   logWarn: vi.fn(),
 }));
 
-import {
-  getLanguageState,
-  i18n,
-  initializeMainLanguage,
-  resetLanguagePreference,
-  setNativeLanguage,
-} from './language';
+import { getLanguageState, i18n, applyPreference, readLegacyLanguage } from './language';
+
+function initializeMainLanguage() {
+  applyPreference(readLegacyLanguage());
+}
 
 let filename: string;
 beforeEach(() => {
@@ -53,7 +51,7 @@ describe('native language authority', () => {
   it.each(['en', 'zh-Hans'] as const)(
     'restores explicit %s before native UI starts',
     (language) => {
-      expect(setNativeLanguage(language)).toEqual({ language, preference: language });
+      fs.writeFileSync(filename, JSON.stringify({ preference: language }));
       expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ preference: language });
       environment.languages = [language === 'en' ? 'zh-CN' : 'en-US'];
       initializeMainLanguage();
@@ -99,61 +97,5 @@ describe('native language authority', () => {
     initializeMainLanguage();
     expect(getLanguageState()).toEqual({ language: 'en', preference: null });
     expect(logWarn).toHaveBeenCalled();
-  });
-
-  it.each([undefined, null, '', 'en-US', 'zh-CN', 'xx', 12, {}])(
-    'rejects invalid explicit preference %s without writing',
-    (value) => {
-      expect(() => setNativeLanguage(value)).toThrow('Invalid language preference');
-      expect(getLanguageState()).toEqual({ language: 'en', preference: null });
-      expect(fs.existsSync(filename)).toBe(false);
-    },
-  );
-
-  it('persists before notifying native UI of a language change', () => {
-    const changed = vi.fn(() => {
-      expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ preference: 'zh-Hans' });
-    });
-    i18n.on('languageChanged', changed);
-    try {
-      setNativeLanguage('zh-Hans');
-      expect(changed).toHaveBeenCalledWith('zh-Hans');
-    } finally {
-      i18n.off('languageChanged', changed);
-    }
-  });
-
-  it.each(['writeFileSync', 'renameSync'] as const)(
-    'preserves the previous file and active language when %s fails',
-    (operation) => {
-      setNativeLanguage('en');
-      vi.spyOn(fs, operation).mockImplementationOnce(() => {
-        throw new Error('save failed');
-      });
-      expect(() => setNativeLanguage('zh-Hans')).toThrow('save failed');
-      expect(getLanguageState()).toEqual({ language: 'en', preference: 'en' });
-      expect(i18n.language).toBe('en');
-      expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ preference: 'en' });
-      expect(fs.readdirSync(environment.directory)).toEqual(['language.json']);
-    },
-  );
-
-  it('clears the preference for the next startup when reset succeeds', () => {
-    setNativeLanguage('zh-Hans');
-    resetLanguagePreference();
-    expect(fs.existsSync(filename)).toBe(false);
-    expect(getLanguageState()).toEqual({ language: 'en', preference: null });
-    initializeMainLanguage();
-    expect(getLanguageState()).toEqual({ language: 'en', preference: null });
-  });
-
-  it('preserves the preference and active language when reset cannot remove the file', () => {
-    setNativeLanguage('zh-Hans');
-    vi.spyOn(fs, 'rmSync').mockImplementationOnce(() => {
-      throw new Error('remove failed');
-    });
-    expect(() => resetLanguagePreference()).toThrow('remove failed');
-    expect(getLanguageState()).toEqual({ language: 'zh-Hans', preference: 'zh-Hans' });
-    expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ preference: 'zh-Hans' });
   });
 });

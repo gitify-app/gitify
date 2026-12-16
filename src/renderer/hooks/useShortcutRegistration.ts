@@ -6,14 +6,13 @@ import { applyKeyboardShortcut } from '../utils/system/comms';
 
 /**
  * Registers the global open/close shortcut whenever the setting changes,
- * reverting to the last working accelerator when registration fails.
+ * leaving the requested accelerator intact if this machine cannot bind it.
  *
  * Mount once at the app level (GlobalEffects).
  */
 export function useShortcutRegistration(): void {
   const keyboardShortcut = useSettingsStore((s) => s.keyboardShortcut);
   const openGitifyShortcut = useSettingsStore((s) => s.openGitifyShortcut);
-  const updateSetting = useSettingsStore((s) => s.updateSetting);
 
   useEffect(() => {
     let cancelled = false;
@@ -28,11 +27,10 @@ export function useShortcutRegistration(): void {
         return;
       }
 
-      const { lastAppliedShortcut, setLastAppliedShortcut, setShortcutRegistrationError } =
+      const { setLastAppliedShortcut, setShortcutRegistrationError } =
         useShortcutRegistrationStore.getState();
 
       if (!result.success) {
-        updateSetting('openGitifyShortcut', lastAppliedShortcut);
         setShortcutRegistrationError(
           'This shortcut could not be registered. It may already be in use.',
         );
@@ -46,5 +44,5 @@ export function useShortcutRegistration(): void {
     return () => {
       cancelled = true;
     };
-  }, [keyboardShortcut, openGitifyShortcut, updateSetting]);
+  }, [keyboardShortcut, openGitifyShortcut]);
 }
