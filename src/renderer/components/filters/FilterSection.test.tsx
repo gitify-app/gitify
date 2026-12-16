@@ -257,10 +257,10 @@ describe('renderer/components/filters/FilterSection.tsx', () => {
       await i18n.changeLanguage('zh-Hans');
     });
     expect(names()).toEqual([
+      'states-draft',
+      'states-open',
       'states-closed',
       'states-merged',
-      'states-open',
-      'states-draft',
       'states-other',
     ]);
   });
