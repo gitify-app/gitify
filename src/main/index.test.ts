@@ -70,7 +70,7 @@ vi.mock('./icons', () => ({
 
 vi.mock('./lifecycle', () => ({
   configureUserDataPath: vi.fn(() => calls.push('userData')),
-  configureWindowEvents: vi.fn(),
+  configureWindowEvents: vi.fn(() => calls.push('windowEvents')),
   handleProtocolURL: vi.fn(),
   initializeAppLifecycle: lifecycleMock,
   onFirstRunMaybe: vi.fn(),
@@ -117,6 +117,7 @@ describe('main/index.ts', () => {
       'language',
       'menubar',
       'attachLifecycle',
+      'windowEvents',
     ]);
   });
 
