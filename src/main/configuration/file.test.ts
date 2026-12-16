@@ -194,17 +194,37 @@ it.each(['main', 'v8.4.0', 'v8.5.0-beta.1'])(
   },
 );
 
-it.each([undefined, './custom.json', schema('my-branch'), schema('v8.4.0') + '?custom'])(
-  'preserves an omitted or custom schema reference (%s) across edits and resets',
-  (reference) => {
-    const original = reference ? { $schema: reference } : {};
-    fs.writeFileSync(filename, JSON.stringify(original));
-    const file = new ConfigurationFile(filename, '8.5.0');
-    expect(file.update({ settings: { playSound: false } }).config).toEqual({
-      ...original,
-      settings: { playSound: false },
-    });
-    expect(file.reset().error).toBeNull();
-    expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual(original);
-  },
-);
+it.each([
+  undefined,
+  './custom.json',
+  schema('my-branch'),
+  schema('v08.4.0'),
+  schema('v8.4.0-01'),
+  schema('v8.4.0') + '?custom',
+])('preserves an omitted or custom schema reference (%s) across edits and resets', (reference) => {
+  const original = reference ? { $schema: reference } : {};
+  fs.writeFileSync(filename, JSON.stringify(original));
+  const file = new ConfigurationFile(filename, '8.5.0');
+  expect(file.update({ settings: { playSound: false } }).config).toEqual({
+    ...original,
+    settings: { playSound: false },
+  });
+  expect(file.reset().error).toBeNull();
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual(original);
+});
+
+it('does not reject an unchanged file at the size limit when the new schema URL is longer', () => {
+  const config = {
+    $schema: schema('main'),
+    settings: { playSound: true },
+    filters: { includeSearchTokens: ['title:'] },
+  };
+  const serialize = () => JSON.stringify(config, null, 2) + '\n';
+  config.filters.includeSearchTokens[0] += 'x'.repeat(1024 * 1024 - Buffer.byteLength(serialize()));
+  const original = serialize();
+  fs.writeFileSync(filename, original);
+  const file = new ConfigurationFile(filename, '8.5.0');
+  expect(file.update({ settings: { playSound: true } }).error).toBeNull();
+  expect(fs.readFileSync(filename, 'utf8') === original).toBe(true);
+  expect(file.update({ settings: { playSound: false } }).error).toBe('write');
+});
