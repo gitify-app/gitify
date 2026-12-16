@@ -113,6 +113,7 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
   const userTypes = useFiltersStore((s) => s.userTypes);
   const subjectTypes = useFiltersStore((s) => s.subjectTypes);
   const states = useFiltersStore((s) => s.states);
+  const issueStatuses = useFiltersStore((s) => s.issueStatuses);
   const reasons = useFiltersStore((s) => s.reasons);
   const reviewRequestTypes = useFiltersStore((s) => s.reviewRequestTypes);
 
@@ -141,6 +142,7 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
       userTypes,
       subjectTypes,
       states,
+      issueStatuses,
       reasons,
       reviewRequestTypes,
     ],
