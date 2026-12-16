@@ -6,6 +6,7 @@ import type {
   AccountNotifications,
   GitifySubject,
   RawGitifyNotification,
+  ReviewRequestType,
 } from '../../types';
 
 import { determineFailureType } from '../api/errors';
@@ -37,6 +38,67 @@ export function getUnreadNotificationCount(accountNotifications: AccountNotifica
     (sum, account) => sum + account.notifications.filter((n) => n.unread === true).length,
     0,
   );
+}
+
+/**
+ * Keep the review-request classification a notification arrived with.
+ *
+ * Enrichment derives the classification from the review requests that are open
+ * on the pull request right now. That list empties once a teammate reviews, or
+ * once team auto-assignment replaces the team, so the notification falls
+ * through to `other` and a "Direct + Other" filter shows it again. Nothing on
+ * the pull request records what the notification was by then, so carry the
+ * classification the notification already had rather than deriving it again
+ * from state that has moved.
+ *
+ * @param previous - The notifications from the previous fetch, when there is one.
+ * @param next - The notifications from the fetch that just finished.
+ * @returns The fresh notifications, keeping any classification they arrived with.
+ */
+export function carryForwardReviewRequestTypes(
+  previous: AccountNotifications[] | undefined,
+  next: AccountNotifications[],
+): AccountNotifications[] {
+  if (!previous?.length) {
+    return next;
+  }
+
+  const arrivedWith = new Map<string, ReviewRequestType[]>();
+
+  for (const account of previous) {
+    const accountUUID = getAccountUUID(account.account);
+    for (const notification of account.notifications) {
+      const reviewRequested = notification.subject?.reviewRequested;
+      if (reviewRequested?.length) {
+        arrivedWith.set(`${accountUUID}:${notification.id}`, reviewRequested);
+      }
+    }
+  }
+
+  if (arrivedWith.size === 0) {
+    return next;
+  }
+
+  return next.map((account) => {
+    const accountUUID = getAccountUUID(account.account);
+
+    return {
+      ...account,
+      notifications: account.notifications.map((notification) => {
+        const reviewRequested = arrivedWith.get(`${accountUUID}:${notification.id}`);
+
+        // A classification the fresh fetch still reports wins over the old one.
+        if (!reviewRequested || notification.subject?.reviewRequested?.length) {
+          return notification;
+        }
+
+        return {
+          ...notification,
+          subject: { ...notification.subject, reviewRequested },
+        };
+      }),
+    };
+  });
 }
 
 function getNotifications(accounts: Account[]) {

@@ -35,7 +35,7 @@ import {
   useSettingsStore,
 } from '../stores';
 
-import type { AccountNotifications, Percentage, Status } from '../types';
+import type { AccountNotifications, Percentage, ReviewRequestType, Status } from '../types';
 
 import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
@@ -1336,6 +1336,69 @@ describe('renderer/hooks/useNotifications.ts', () => {
       renderHook(() => useNotificationsHost(), { wrapper });
 
       expect(vi.mocked(window.gitify.onSystemWake)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('review request classification', () => {
+    it('keeps the classification a notification arrived with once the request clears', async () => {
+      const notification = mockSingleAccountNotifications[0].notifications[0];
+
+      getAllNotificationsMock.mockResolvedValueOnce([
+        {
+          account: mockGitHubCloudAccount,
+          error: null,
+          notifications: [
+            {
+              ...notification,
+              subject: {
+                ...notification.subject,
+                reviewRequested: ['team'] as ReviewRequestType[],
+              },
+            },
+          ],
+        },
+      ]);
+
+      const { result } = renderNotificationsHook();
+
+      await waitFor(() => expect(result.current.hasNotifications).toBe(true));
+      expect(result.current.notifications[0].notifications[0].subject.reviewRequested).toEqual([
+        'team',
+      ]);
+
+      // A teammate reviewed, so the pull request no longer requests the team.
+      // The classification cannot be recovered from the pull request after this.
+      getAllNotificationsMock.mockResolvedValueOnce([
+        {
+          account: mockGitHubCloudAccount,
+          error: null,
+          notifications: [
+            {
+              ...notification,
+              updatedAt: '2026-12-16T00:00:00Z',
+              subject: {
+                ...notification.subject,
+                reviewRequested: [] as ReviewRequestType[],
+              },
+            },
+          ],
+        },
+      ]);
+
+      await act(async () => {
+        await result.current.refetchNotifications();
+      });
+
+      await waitFor(() => {
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(2);
+        // Prove the second result landed before checking what survived it.
+        expect(result.current.notifications[0].notifications[0].updatedAt).toBe(
+          '2026-12-16T00:00:00Z',
+        );
+        expect(result.current.notifications[0].notifications[0].subject.reviewRequested).toEqual([
+          'team',
+        ]);
+      });
     });
   });
 });
