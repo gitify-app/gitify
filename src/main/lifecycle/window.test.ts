@@ -1,3 +1,5 @@
+import { EventEmitter } from 'node:events';
+
 import type { Menubar } from 'electron-menubar';
 
 import type MenuBuilder from '../menu';
@@ -10,8 +12,13 @@ import {
 
 const appOnMock = vi.fn();
 const appQuitMock = vi.fn();
+const nativeNotifications = new EventEmitter();
 
 vi.mock('electron', () => ({
+  systemPreferences: {
+    subscribeLocalNotification: (name: string, callback: () => void) =>
+      nativeNotifications.on(name, callback),
+  },
   app: {
     on: (...args: unknown[]) => appOnMock(...args),
     quit: (...args: unknown[]) => appQuitMock(...args),
@@ -39,23 +46,21 @@ const findAppHandler = (eventName: string): (() => void) | undefined => {
   return call?.[1] as (() => void) | undefined;
 };
 
-const findWindowHandler = (
-  menubar: Menubar,
-  eventName: string,
-): ((event: { preventDefault: () => void }) => void) | undefined => {
-  const onMock = menubar.on as ReturnType<typeof vi.fn>;
-  const call = onMock.mock.calls.find(([name]) => name === eventName);
-  return call?.[1] as ((event: { preventDefault: () => void }) => void) | undefined;
-};
-
-const findWebContentsHandler = (menubar: Menubar, eventName: string): (() => void) | undefined => {
-  const onMock = menubar.window?.webContents.on as ReturnType<typeof vi.fn>;
-  const call = onMock.mock.calls.find(([name]) => name === eventName);
-  return call?.[1] as (() => void) | undefined;
-};
+function createWindow() {
+  return Object.assign(new EventEmitter(), {
+    setSize: vi.fn(),
+    center: vi.fn(),
+    setVibrancy: vi.fn(),
+    setBackgroundColor: vi.fn(),
+    isDestroyed: vi.fn(() => false),
+    isVisible: vi.fn(() => false),
+    webContents: new EventEmitter(),
+  });
+}
 
 describe('main/lifecycle/window.ts', () => {
   let menubar: Menubar;
+  let win: ReturnType<typeof createWindow>;
   let menuBuilder: MenuBuilder;
 
   beforeEach(() => {
@@ -64,29 +69,14 @@ describe('main/lifecycle/window.ts', () => {
     __resetWindowLifecycleForTests();
     setPlatform('linux');
 
-    menubar = {
-      on: vi.fn(),
+    nativeNotifications.removeAllListeners();
+    win = createWindow();
+    menubar = Object.assign(new EventEmitter(), {
+      window: win,
       setOption: vi.fn(),
-      hideWindow: vi.fn(),
       recenterOnTray: vi.fn(),
-      tray: {
-        getBounds: vi.fn().mockReturnValue({ x: 100, y: 100, width: 22, height: 22 }),
-      },
-      window: {
-        setSize: vi.fn(),
-        center: vi.fn(),
-        setAlwaysOnTop: vi.fn(),
-        setVibrancy: vi.fn(),
-        setBackgroundColor: vi.fn(),
-        hide: vi.fn(),
-        isDestroyed: vi.fn().mockReturnValue(false),
-        on: vi.fn(),
-        webContents: {
-          on: vi.fn(),
-          isDevToolsOpened: vi.fn().mockReturnValue(false),
-        },
-      },
-    } as unknown as Menubar;
+      refreshContextMenu: vi.fn(),
+    }) as unknown as Menubar;
     menuBuilder = {
       setWindowVisibility: vi.fn(),
     } as unknown as MenuBuilder;
@@ -96,62 +86,80 @@ describe('main/lifecycle/window.ts', () => {
     setPlatform(ORIGINAL_PLATFORM);
   });
 
-  it('configureWindowEvents returns early if no window', () => {
-    const mbNoWindow = Object.assign({}, menubar, { window: null });
-
-    expect(() =>
-      configureWindowEvents(mbNoWindow as unknown as Menubar, menuBuilder),
-    ).not.toThrow();
-  });
-
-  it('configureWindowEvents registers webContents devtools listeners', () => {
+  it('wires each new window once and keeps one set of app and menubar listeners', () => {
+    Object.assign(menubar, { window: undefined });
     configureWindowEvents(menubar, menuBuilder);
 
-    expect(menubar.window?.webContents.on).toHaveBeenCalledWith(
-      'devtools-opened',
-      expect.any(Function),
-    );
-    expect(menubar.window?.webContents.on).toHaveBeenCalledWith(
-      'devtools-closed',
-      expect.any(Function),
-    );
+    for (const window of [win, createWindow()]) {
+      Object.assign(menubar, { window });
+      menubar.emit('before-load');
+      expect(window.listenerCount('close')).toBe(0);
+      expect(window.webContents.listenerCount('before-input-event')).toBe(1);
+      expect(window.webContents.listenerCount('devtools-opened')).toBe(1);
+      expect(window.webContents.listenerCount('devtools-closed')).toBe(1);
+      window.webContents.emit('devtools-opened');
+      expect(window.setSize).toHaveBeenCalledWith(800, 600);
+      window.webContents.emit('devtools-closed');
+      expect(window.setSize).toHaveBeenCalledWith(500, 400);
+      Object.assign(menubar, { window: undefined });
+      menubar.emit('after-close');
+    }
+
+    expect(menubar.recenterOnTray).toHaveBeenCalledTimes(2);
+    for (const event of ['before-quit', 'window-all-closed']) {
+      expect(appOnMock.mock.calls.filter(([name]) => name === event)).toHaveLength(1);
+    }
+    for (const event of ['after-show', 'after-hide', 'after-close']) {
+      expect(menubar.listenerCount(event)).toBe(1);
+    }
   });
 
-  it('registers zoom keyboard handling but leaves close and escape to the library', () => {
+  it('updates the tray for menubar operations without BrowserWindow events', () => {
     configureWindowEvents(menubar, menuBuilder);
-
-    expect(menubar.window?.on).not.toHaveBeenCalledWith('close', expect.any(Function));
-    expect(menubar.window?.webContents.on).toHaveBeenCalledWith(
-      'before-input-event',
-      expect.any(Function),
-    );
+    menubar.emit('after-show');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(true);
+    menubar.emit('after-hide');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(false);
   });
 
-  it('configureWindowEvents registers before-quit and window-all-closed app listeners', () => {
+  it('tracks native visibility changes and republishes the Linux menu after destruction', () => {
     configureWindowEvents(menubar, menuBuilder);
-
-    expect(appOnMock).toHaveBeenCalledWith('before-quit', expect.any(Function));
-    expect(appOnMock).toHaveBeenCalledWith('window-all-closed', expect.any(Function));
+    menubar.emit('before-load');
+    win.emit('show');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(true);
+    win.emit('hide');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(false);
+    win.emit('show');
+    vi.mocked(menubar.refreshContextMenu).mockClear();
+    Object.assign(menubar, { window: undefined });
+    menubar.emit('after-close');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(false);
+    expect(menubar.refreshContextMenu).toHaveBeenCalledOnce();
   });
 
-  describe('window visibility forwarding', () => {
-    it('forwards menubar show events without relying on BrowserWindow events to menu builder', () => {
-      configureWindowEvents(menubar, menuBuilder);
+  it('reads the current popup visibility when macOS hides or restores the app', () => {
+    setPlatform('darwin');
+    configureWindowEvents(menubar, menuBuilder);
+    menubar.emit('before-load');
+    menubar.emit('after-show');
+    nativeNotifications.emit('NSApplicationDidHideNotification');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(false);
 
-      const showHandler = findWindowHandler(menubar, 'after-show');
-      showHandler?.({ preventDefault: vi.fn() });
+    win.isVisible.mockReturnValue(true);
+    nativeNotifications.emit('NSApplicationDidUnhideNotification');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(true);
 
-      expect(menuBuilder.setWindowVisibility).toHaveBeenCalledWith(true);
-    });
+    win.isVisible.mockReturnValue(false);
+    nativeNotifications.emit('NSWindowDidChangeOcclusionStateNotification');
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(false);
+    win.isVisible.mockClear();
+    nativeNotifications.emit('NSApplicationDidUnhideNotification');
+    expect(win.isVisible).toHaveBeenCalledOnce();
+    expect(menuBuilder.setWindowVisibility).toHaveBeenLastCalledWith(false);
 
-    it('forwards menubar hide events to menu builder', () => {
-      configureWindowEvents(menubar, menuBuilder);
-
-      const hideHandler = findWindowHandler(menubar, 'after-hide');
-      hideHandler?.({ preventDefault: vi.fn() });
-
-      expect(menuBuilder.setWindowVisibility).toHaveBeenCalledWith(false);
-    });
+    win.isDestroyed.mockReturnValue(true);
+    nativeNotifications.emit('NSWindowDidChangeOcclusionStateNotification');
+    expect(win.isVisible).toHaveBeenCalledOnce();
   });
 
   describe('applyKeepWindowOnBlur', () => {
@@ -192,8 +200,7 @@ describe('main/lifecycle/window.ts', () => {
 
     it('skips the call when the window is destroyed', () => {
       setPlatform('darwin');
-      // oxlint-disable-next-line no-unsafe-optional-chaining -- window is guaranteed defined in this test
-      (menubar.window?.isDestroyed as ReturnType<typeof vi.fn>).mockReturnValue(true);
+      win.isDestroyed.mockReturnValue(true);
 
       applyWindowVibrancy(menubar, true);
 
@@ -204,10 +211,9 @@ describe('main/lifecycle/window.ts', () => {
       setPlatform('darwin');
       configureWindowEvents(menubar, menuBuilder);
       applyWindowVibrancy(menubar, true);
-      // oxlint-disable-next-line no-unsafe-optional-chaining -- window is guaranteed defined in this test
-      (menubar.window?.setVibrancy as ReturnType<typeof vi.fn>).mockClear();
+      win.setVibrancy.mockClear();
 
-      findWindowHandler(menubar, 'after-show')?.({ preventDefault: vi.fn() });
+      menubar.emit('after-show');
 
       expect(menubar.window?.setVibrancy).toHaveBeenCalledWith('popover');
     });
@@ -228,16 +234,6 @@ describe('main/lifecycle/window.ts', () => {
       applyWindowVibrancy(menubar, false);
 
       expect(menubar.window?.setBackgroundColor).toHaveBeenCalledWith('#ffffff');
-    });
-  });
-
-  describe('devtools-closed handler', () => {
-    it('delegates re-centering to mb.recenterOnTray()', () => {
-      configureWindowEvents(menubar, menuBuilder);
-
-      findWebContentsHandler(menubar, 'devtools-closed')?.();
-
-      expect(menubar.recenterOnTray).toHaveBeenCalled();
     });
   });
 

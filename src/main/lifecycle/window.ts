@@ -1,4 +1,4 @@
-import { app } from 'electron';
+import { app, systemPreferences } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
 import { isMacOS } from '../../shared/platform';
@@ -45,25 +45,19 @@ export function applyKeepWindowOnBlur(mb: Menubar, value: boolean): void {
   mb.setOption('hideOnBlur', !value);
 }
 
-/**
- * Attach window-level event listeners for DevTools and visibility sync.
- *
- * Window close-as-hide, the Wayland half-closed-surface defer, and the
- * Escape-to-hide handler are all provided by `electron-menubar` via
- * `hideOnClose` and `escapeToHide` options (configured in `main/index.ts`).
- *
- * @param mb - The menubar instance whose window events are configured.
- * @param menuBuilder - The menu builder used to keep the Show / Hide tray
- *   menu items in sync with window visibility.
- */
+/** Register once, before electron-menubar creates the preloaded window. */
 export function configureWindowEvents(mb: Menubar, menuBuilder: MenuBuilder): void {
-  const win = mb.window;
-  if (!win) {
-    return;
-  }
+  // Native visibility changes and window destruction bypass electron-menubar's
+  // automatic refresh of the cached Linux tray menu.
+  const updateTray = (visible: boolean) => {
+    menuBuilder.setWindowVisibility(visible);
+    mb.refreshContextMenu();
+  };
 
-  // Use menubar lifecycle events to track its explicit visibility operations,
-  // including cases without BrowserWindow show/hide events on macOS.
+  mb.on('before-load', () => configurePopup(mb, updateTray));
+  mb.on('after-close', () => updateTray(false));
+
+  // macOS can skip BrowserWindow show/hide events for menubar popups.
   mb.on('after-show', () => {
     menuBuilder.setWindowVisibility(true);
     // Re-apply vibrancy in case the window was rebuilt since it was last set.
@@ -73,6 +67,22 @@ export function configureWindowEvents(mb: Menubar, menuBuilder: MenuBuilder): vo
   mb.on('after-hide', () => {
     menuBuilder.setWindowVisibility(false);
   });
+
+  if (isMacOS()) {
+    // AppKit sends these for the whole app, including unrelated windows.
+    // Read the current popup rather than inferring its visibility from the event.
+    const syncVisibility = () => {
+      const win = mb.window;
+      menuBuilder.setWindowVisibility(!!win && !win.isDestroyed() && win.isVisible());
+    };
+    for (const notification of [
+      'NSApplicationDidHideNotification',
+      'NSApplicationDidUnhideNotification',
+      'NSWindowDidChangeOcclusionStateNotification',
+    ]) {
+      systemPreferences.subscribeLocalNotification(notification, syncVisibility);
+    }
+  }
 
   app.on('before-quit', () => {
     isQuitting = true;
@@ -92,37 +102,34 @@ export function configureWindowEvents(mb: Menubar, menuBuilder: MenuBuilder): vo
       app.quit();
     }
   });
+}
 
-  /**
-   * Route the native zoom shortcuts through Gitify's own step and bounds.
-   */
+/** WebContents and native window listeners belong to each replacement popup. */
+function configurePopup(mb: Menubar, updateTray: (visible: boolean) => void): void {
+  const win = mb.window;
+  if (!win) {
+    return;
+  }
+
+  win.on('show', () => updateTray(true));
+  win.on('hide', () => updateTray(false));
   configureZoomShortcuts(mb);
 
-  /**
-   * When DevTools is opened, resize and center the window for better visibility and allow resizing.
-   */
-  mb.window.webContents.on('devtools-opened', () => {
-    if (!mb.window) {
+  win.webContents.on('devtools-opened', () => {
+    if (win.isDestroyed()) {
       return;
     }
-
-    mb.window.setSize(800, 600);
-    mb.window.center();
-    mb.window.resizable = true;
+    win.setSize(800, 600);
+    win.center();
+    win.resizable = true;
   });
 
-  /**
-   * When DevTools is closed, restore the window to its original size and position it centered on the tray icon.
-   *
-   * Menubar restores focus behavior; Gitify restores its preferred layout.
-   */
-  mb.window.webContents.on('devtools-closed', () => {
-    if (!mb.window) {
+  win.webContents.on('devtools-closed', () => {
+    if (win.isDestroyed()) {
       return;
     }
-
-    mb.window.setSize(WindowConfig.width!, WindowConfig.height!);
+    win.setSize(WindowConfig.width!, WindowConfig.height!);
     mb.recenterOnTray();
-    mb.window.resizable = false;
+    win.resizable = false;
   });
 }
