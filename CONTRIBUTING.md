@@ -139,7 +139,7 @@ by the main or preload process.
 
 ### Translations
 
-Gitify's interface is translated through [i18next][i18next-website]. The app ships English. The main process stores the explicit language preference in `language.json` under the app’s user-data directory and resolves the system language when no preference is set. Native UI and the renderer use that same resolved language; the renderer reads it through IPC before its first render.
+Gitify's interface is translated through [i18next][i18next-website]. The app supports English and Simplified Chinese (`zh-Hans`). The main process stores the explicit language preference in `language.json` under the app’s user-data directory and resolves the system language when no preference is set. The renderer requests the resolved language from the main process before its first render. If the request fails or times out, the renderer starts in English.
 
 - Renderer translations live in `src/renderer/i18n/locales/<language>.json`. Native UI translations (`native:` keys) live in `src/shared/i18n/locales/<language>/native.json`. Main and renderer use separate i18next instances and load only their own resources.
 - Generate English resources from the code. Supply English text as the second argument of `t()` or the `defaults` prop on `<Trans>`.
@@ -156,7 +156,7 @@ Gitify's interface is translated through [i18next][i18next-website]. The app shi
 
 - After changing a string, sync the locale files:
   - `vp run i18n:extract` — regenerate/update locale files from the `t()` calls in the source
-  - `vp run i18n:check` verifies that the keys match the code and that both processes supply English defaults. CI also runs this check and rejects empty values or keys used as translations.
+  - `vp run i18n:check` verifies that the keys match the code and that both processes supply English defaults. CI also checks that translations have matching keys, interpolation variables and component tags, and rejects empty values.
   - `vp run i18n:lint` — flag hardcoded or untranslated UI strings
   - `vp run i18n:status` — locale health summary
 - Don't run `i18next-cli extract --trust-derived`: it replaces real English text with key names.

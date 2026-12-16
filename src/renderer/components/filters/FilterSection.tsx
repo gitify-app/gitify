@@ -32,7 +32,7 @@ function FilterSectionComponent<K extends keyof FiltersState>({
   tooltip,
   layout = 'vertical',
 }: Readonly<FilterSectionProps<K>>) {
-  useTranslation();
+  const { i18n } = useTranslation();
   const { notifications } = useNotifications();
   const updateFilter = useFiltersStore((s) => s.updateFilter);
 
@@ -64,7 +64,7 @@ function FilterSectionComponent<K extends keyof FiltersState>({
         return filter
           .getTypeDetails(a)
           .title.toLowerCase()
-          .localeCompare(filter.getTypeDetails(b).title.toLowerCase(), 'en');
+          .localeCompare(filter.getTypeDetails(b).title.toLowerCase(), i18n.language);
       });
 
   return (

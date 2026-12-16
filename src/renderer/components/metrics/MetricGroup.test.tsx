@@ -1,5 +1,4 @@
 import userEvent from '@testing-library/user-event';
-import { I18nextProvider } from 'react-i18next';
 
 import { renderWithProviders } from '../../__helpers__/test-utils';
 import { mockGitifyNotification } from '../../__mocks__/notifications-mocks';
@@ -230,14 +229,8 @@ describe('renderer/components/metrics/MetricGroup.tsx', () => {
     expect(tree.queryByText('Priority: High')).not.toBeInTheDocument();
   });
 
-  it('lets the translation supply the full plural phrase and preserves label names', () => {
-    const locale = i18n.cloneInstance({ forkResourceStore: true });
-    locale.addResources('en', 'translation', {
-      'metrics.labels_other': '{{count}} 个标签：{{labels}}',
-      'metrics.reactions_other': '{{count}} 个回应：{{reactions}}',
-      'metrics.comments_other': '{{count}} 条评论',
-      'metrics.linked_issues_other': '关联 Issue：{{issues}}',
-    });
+  it('uses Chinese metric phrases and preserves label names', async () => {
+    await i18n.changeLanguage('zh-Hans');
     const notification = {
       ...mockGitifyNotification,
       subject: {
@@ -255,13 +248,15 @@ describe('renderer/components/metrics/MetricGroup.tsx', () => {
         })),
       },
     };
-    const tree = renderWithProviders(
-      <I18nextProvider i18n={locale}>
-        <MetricGroup notification={notification} />
-      </I18nextProvider>,
-      { settings: { ...mockSettings, showPills: true } },
-    );
-    for (const name of ['2 个标签：UI, docs', '2 个回应：🚀 2', '2 条评论', '关联 Issue：#1, #2']) {
+    const tree = renderWithProviders(<MetricGroup notification={notification} />, {
+      settings: { ...mockSettings, showPills: true },
+    });
+    for (const name of [
+      '2 个标签：UI, docs',
+      '2 个表情回应：🚀 2',
+      '2 条评论',
+      '关联 Issue：#1, #2',
+    ]) {
       expect(tree.getByRole('button', { name })).toBeInTheDocument();
     }
   });

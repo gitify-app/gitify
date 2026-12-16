@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * Guard English defaults in renderer and native resources.
+ * Guard English defaults and translated keys, interpolation and markup.
  * Empty or key-path English values indicate a missing t() default or a
  * --trust-derived extraction that replaced the text with its key.
  *
- * Runs in vp run i18n:check for both translation and native namespaces. An optional
- * English locale path checks that file alone.
+ * Checks both namespaces by default. Pass an English resource path to
+ * check its defaults independently.
  */
 import { readFile } from 'node:fs/promises';
-import { basename } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const localePaths = process.argv[2]
@@ -29,14 +29,37 @@ function flatten(value, prefix = '', entries = {}) {
   return entries;
 }
 
+const tokens = (value) =>
+  [...value.matchAll(/{{\s*([^}]+?)\s*}}|<\/?([\w]+)\s*\/?\s*>/g)]
+    .map((match) => match[0])
+    .sort((a, b) => a.localeCompare(b));
+
 for (const localePath of localePaths) {
   const source = flatten(JSON.parse(await readFile(localePath, 'utf8')));
   const namespace = basename(localePath) === 'native.json' ? 'native' : 'translation';
+
   const issues = [];
   for (const [key, value] of Object.entries(source)) {
     const text = value.trim();
     if (!text || text === key || text === `${namespace}:${key}`) {
       issues.push(`${key}: missing English default`);
+    }
+  }
+  if (!process.argv[2]) {
+    const language = 'zh-Hans';
+    const translatedPath =
+      namespace === 'native'
+        ? join(dirname(dirname(localePath)), language, 'native.json')
+        : join(dirname(localePath), `${language}.json`);
+    const translated = flatten(JSON.parse(await readFile(translatedPath, 'utf8')));
+    for (const key of new Set([...Object.keys(source), ...Object.keys(translated)])) {
+      if (!Object.hasOwn(source, key) || !Object.hasOwn(translated, key)) {
+        issues.push(`${language} ${key}: locale key mismatch`);
+      } else if (!translated[key].trim()) {
+        issues.push(`${language} ${key}: empty translation`);
+      } else if (JSON.stringify(tokens(source[key])) !== JSON.stringify(tokens(translated[key]))) {
+        issues.push(`${language} ${key}: interpolation or component tags differ`);
+      }
     }
   }
   if (issues.length) {
@@ -45,7 +68,5 @@ for (const localePath of localePaths) {
     }
     process.exit(1);
   }
-  console.log(
-    `✅ ${basename(localePath)}: ${Object.keys(source).length} keys with English defaults`,
-  );
+  console.log(`✅ ${basename(localePath)}: ${Object.keys(source).length} keys checked`);
 }

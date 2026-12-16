@@ -6,11 +6,13 @@ import { DEFAULT_LANGUAGE, type Language, SUPPORTED_LANGUAGES } from './types';
 
 // Locales
 import enTranslation from './locales/en.json';
+import zhHansTranslation from './locales/zh-Hans.json';
 
 const LANGUAGE_STARTUP_TIMEOUT_MS = 2000;
 
 const locales: Record<Language, typeof enTranslation> = {
   en: enTranslation,
+  'zh-Hans': zhHansTranslation,
 };
 
 const resources = Object.fromEntries(

@@ -10,6 +10,7 @@ import {
 
 import { DesignLanguage, type SettingsState, Theme } from '../types';
 
+import i18n from '../i18n';
 import { SettingsRoute } from './Settings';
 
 const accounts = [mockGitHubCloudAccount, mockGitHubEnterpriseServerAccount];
@@ -60,6 +61,28 @@ async function openDesignHelp(theme: Theme, designLanguage: DesignLanguage) {
 }
 
 describe('renderer/routes/Settings visual regression', () => {
+  it('switches the settings screen to Simplified Chinese and back', async ({ onTestFinished }) => {
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en');
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const language = page.getByTestId('settings-language');
+    await language.selectOptions('zh-Hans');
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('zh-Hans');
+      expect(document.querySelector('[data-testid="settings-language"]')).toHaveAttribute(
+        'aria-label',
+        '语言',
+      );
+      expect(document.body.textContent).toContain('外观');
+    });
+    await language.selectOptions('en');
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('en');
+      expect(document.body.textContent).toContain('Appearance');
+    });
+  });
+
   describe.each(THEME_VARIANTS)('$theme $designLanguage', ({ designLanguage, theme }) => {
     it('captures an open help popover', async () => {
       await openDesignHelp(theme, designLanguage);
