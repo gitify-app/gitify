@@ -18,12 +18,16 @@ const { accounts: _accounts, ...portableFilters } = DEFAULT_FILTERS_STATE;
 
 interface ConfigurationStore {
   snapshot: ConfigSnapshot | null;
+  hasValidConfig: boolean;
+  accountFiltersReady: boolean;
   reload: () => Promise<void>;
   reset: () => Promise<void>;
 }
 
 export const useConfigurationStore = create<ConfigurationStore>()(() => ({
   snapshot: null,
+  hasValidConfig: false,
+  accountFiltersReady: true,
   reload: async () => {},
   reset: async () => {},
 }));
@@ -129,6 +133,7 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
     ) {
       useFiltersStore.setState({ accounts });
     }
+    useConfigurationStore.setState({ accountFiltersReady: true });
     return patch;
   }
 
@@ -188,7 +193,12 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
       if (i18n.language !== language) {
         void i18n.changeLanguage(language);
       }
-      useConfigurationStore.setState({ snapshot: latest });
+      // A revision orders replies, including errors. Only a valid read can
+      // authorize startup effects. Later errors retain the last valid values.
+      useConfigurationStore.setState({
+        snapshot: latest,
+        hasValidConfig: useConfigurationStore.getState().hasValidConfig || !latest.error,
+      });
     } finally {
       applying = false;
     }
@@ -263,6 +273,8 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
   const unsubscribe = [bridge.onChange(receive)];
   useConfigurationStore.setState({
     snapshot: null,
+    hasValidConfig: false,
+    accountFiltersReady: false,
     reload: () => request(() => (initialized ? bridge.reload() : initialize())),
     reset: () => request(() => bridge.reset()),
   });
@@ -278,7 +290,10 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
         save('settings', fields(DEFAULT_SETTINGS_STATE, next, prev)),
       ),
       useFiltersStore.subscribe((next, prev) => {
-        if (next.accounts !== prev.accounts) {
+        if (
+          next.accounts !== prev.accounts &&
+          useConfigurationStore.getState().accountFiltersReady
+        ) {
           saveAccounts(next.accounts);
         }
         save('filters', fields(portableFilters, next, prev));

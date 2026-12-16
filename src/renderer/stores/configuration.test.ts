@@ -160,6 +160,7 @@ describe('renderer configuration', () => {
 
   it('leaves legacy state unmodified when reads fail and retries initialization on reload', async () => {
     legacy(Constants.STORAGE.SETTINGS, { playSound: false });
+    localStorage.setItem('gitify-filter-accounts', JSON.stringify(['A']));
     const spy = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
       throw new Error('Storage unavailable');
     });
@@ -172,7 +173,10 @@ describe('renderer configuration', () => {
       spy.mockRestore();
     }
     expect(localStorage.getItem(Constants.STORAGE.SETTINGS)).not.toBeNull();
+    useFiltersStore.getState().updateFilter('accounts', 'B' as AccountUUID, true);
+    expect(localStorage.getItem('gitify-filter-accounts')).toBe(JSON.stringify(['A']));
     await useConfigurationStore.getState().reload();
+    expect(useFiltersStore.getState().accounts).toEqual(['A']);
     expect(bridge().initialize).toHaveBeenCalledExactlyOnceWith({ settings: { playSound: false } });
     expect(useSettingsStore.getState().playSound).toBe(false);
   });

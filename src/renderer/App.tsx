@@ -17,9 +17,9 @@ import { queryClient } from './utils/api/queryClient';
 import { rendererLogError, toError } from './utils/core/logger';
 
 export function App() {
-  // A slow first read may time out. Keep the UI available without applying
+  // Until the first valid read, keep the UI available without applying
   // fallback login, update and notification preferences to the OS.
-  const preferencesReady = useConfigurationStore((s) => s.snapshot?.revision !== -1);
+  const preferencesReady = useConfigurationStore((s) => s.hasValidConfig);
   useEffect(() => {
     if (preferencesReady) {
       return initializeStoreSubscriptions();
