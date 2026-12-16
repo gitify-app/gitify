@@ -394,6 +394,21 @@ describe('main/menu.ts', () => {
       expect(menubar.hideWindow).toHaveBeenCalled();
     });
 
+    it('hides a popup restored outside electron-menubar without hiding twice', () => {
+      const popup = { isDestroyed: () => false, isVisible: vi.fn(), hide: vi.fn() };
+      Object.assign(menubar, { window: popup });
+      const hide = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
+
+      popup.isVisible.mockReturnValue(false);
+      hide?.click?.();
+      expect(popup.hide).not.toHaveBeenCalled();
+
+      popup.isVisible.mockReturnValue(true);
+      hide?.click?.();
+      expect(menubar.hideWindow).toHaveBeenCalledTimes(2);
+      expect(popup.hide).toHaveBeenCalledOnce();
+    });
+
     it('developer submenu includes expected static accelerators', () => {
       const template = buildAndGetTemplate();
       const devEntry = template.find((item) => item?.label === 'Developer') as TemplateItem;
