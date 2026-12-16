@@ -208,7 +208,7 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
     await screen.findByTestId('device-user-code');
 
     expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
-    expect(screen.getByText('Opened GitHub.com')).toBeInTheDocument();
+    expect(screen.getByText('Continue on GitHub.com')).toBeInTheDocument();
     expect(screen.getByText('Waiting for authorization...')).toBeInTheDocument();
   });
 
@@ -285,21 +285,42 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
     expect(navigateMock).toHaveBeenCalledExactlyOnceWith(-1);
   });
 
-  it('does not start polling if clipboard initialization fails', async () => {
-    vi.spyOn(logger, 'rendererLogError').mockImplementation(vi.fn());
+  it('keeps authorization usable when copying fails', async () => {
     copyToClipboardSpy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
-    const loginWithDeviceFlowPoll = vi.fn();
-
+    const loginWithDeviceFlowPoll = vi.fn().mockResolvedValue(null);
     renderWithProviders(<GitHubDeviceFlowAuthorize />, {
       loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
       loginWithDeviceFlowPoll,
     });
 
     await userEvent.click(screen.getByTestId('device-scope-full'));
-    await screen.findByText(/Failed to start authentication/);
-    expectInactiveAuthorization();
-    expect(loginWithDeviceFlowPoll).not.toHaveBeenCalled();
-    expect(openExternalLinkSpy).not.toHaveBeenCalled();
+    expect(screen.getByTestId('device-user-code')).toHaveTextContent('USER-1234');
+    expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('login-errors')).not.toBeInTheDocument();
+    expect(openExternalLinkSpy).toHaveBeenCalledExactlyOnceWith('https://github.com/login/device');
+    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
+
+    copyToClipboardSpy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(screen.getByText('https://github.com/login/device')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Copy device code' }));
+    expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
+  });
+
+  it('starts polling without waiting for a stalled clipboard write', async () => {
+    const pending = Promise.withResolvers<void>();
+    copyToClipboardSpy.mockReturnValueOnce(pending.promise);
+    const loginWithDeviceFlowPoll = vi.fn().mockResolvedValue(null);
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
+      loginWithDeviceFlowPoll,
+    });
+    await userEvent.click(screen.getByTestId('device-scope-full'));
+    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await act(async () => pending.resolve());
+    expect(screen.getByText('Link copied to clipboard')).toBeInTheDocument();
+    expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
   });
 
   it('preserves actionable initialization guidance for a custom app', async () => {

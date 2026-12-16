@@ -14,6 +14,7 @@ import { Banner, Button, Heading, IconButton, Stack, Text } from '@primer/react'
 
 import { Constants } from '../../constants';
 
+import { useDeviceFlowClipboard } from '../../hooks/useDeviceFlowClipboard';
 import { useLogins } from '../../hooks/useLogins';
 
 import { Contents } from '../../components/layout/Contents';
@@ -28,7 +29,7 @@ import i18n from '../../i18n';
 import { getAlternateScopeNames, getRecommendedScopeNames } from '../../utils/auth/scopeNames';
 import { rendererLogError, toError } from '../../utils/core/logger';
 import { getAdapter } from '../../utils/forges/registry';
-import { copyToClipboard, openExternalLink } from '../../utils/system/comms';
+import { openExternalLink } from '../../utils/system/comms';
 
 interface LocationState {
   account?: Account;
@@ -69,12 +70,14 @@ export function GitHubDeviceFlowAuthorize({
   const { loginWithDeviceFlowStart, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete } =
     useLogins();
 
+  const { copy, copyStatus } = useDeviceFlowClipboard();
   const [session, setSession] = useState<DeviceFlowSession | null>(null);
   const [state, setState] = useState<DeviceFlowState>({ phase: 'choosing' });
   const [scopeChoice, setScopeChoice] = useState<ScopeChoice | null>(null);
 
   // Initialize device flow session, copy code, and open browser
   useEffect(() => {
+    let active = true;
     const initializeDeviceFlow = async () => {
       setState({ phase: 'starting' });
       try {
@@ -87,13 +90,11 @@ export function GitHubDeviceFlowAuthorize({
           scopes,
           clientId,
         );
-        // Auto-copy the user code to clipboard
-        await copyToClipboard(newSession.userCode);
-
-        // Auto-open the verification URL in the browser
+        if (!active) {
+          return;
+        }
+        void copy(newSession, 'code');
         openExternalLink(newSession.verificationUri as Link);
-
-        // Only start polling once initialization has finished successfully.
         setSession(newSession);
         setState({ phase: 'waiting' });
       } catch (err) {
@@ -113,7 +114,10 @@ export function GitHubDeviceFlowAuthorize({
     if (scopeChoice) {
       void initializeDeviceFlow();
     }
-  }, [loginWithDeviceFlowStart, resolvedHostname, clientId, scopeChoice, forge]);
+    return () => {
+      active = false;
+    };
+  }, [copy, loginWithDeviceFlowStart, resolvedHostname, clientId, scopeChoice, forge]);
 
   // Poll for device flow completion
   useEffect(() => {
@@ -192,21 +196,9 @@ export function GitHubDeviceFlowAuthorize({
     // oxlint-disable-next-line react/exhaustive-deps -- navigate is stable
   }, [session, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete, clientId, forge]);
 
-  const handleCopyUserCode = useCallback(async () => {
-    if (session?.userCode) {
-      await copyToClipboard(session.userCode);
-    }
-  }, [session?.userCode]);
-
   const handleOpenBrowser = useCallback(() => {
     if (session?.verificationUri) {
       openExternalLink(session.verificationUri as Link);
-    }
-  }, [session?.verificationUri]);
-
-  const handleCopyVerificationLink = useCallback(async () => {
-    if (session?.verificationUri) {
-      await copyToClipboard(session.verificationUri);
     }
   }, [session?.verificationUri]);
 
@@ -229,6 +221,7 @@ export function GitHubDeviceFlowAuthorize({
         <Stack align="center" direction="horizontal" gap="condensed">
           <Text
             as="div"
+            className="select-text"
             data-testid="device-user-code"
             style={{
               fontSize: '32px',
@@ -242,22 +235,38 @@ export function GitHubDeviceFlowAuthorize({
           <IconButton
             aria-label={t('login.device.copy_code', 'Copy device code')}
             icon={CopyIcon}
-            onClick={handleCopyUserCode}
+            onClick={() => void copy(session, 'code')}
             size="small"
             variant="invisible"
           />
         </Stack>
 
         <Stack direction="vertical" gap="condensed">
-          <Stack align="center" direction="horizontal" gap="condensed">
-            <CheckCircleFillIcon size={16} />
-            <Text size="small">{t('login.device.code_copied', 'Code copied to clipboard')}</Text>
-          </Stack>
+          {(copyStatus === 'code' || copyStatus === 'link') && (
+            <Stack align="center" direction="horizontal" gap="condensed">
+              <CheckCircleFillIcon size={16} />
+              <Text size="small">
+                {copyStatus === 'code'
+                  ? t('login.device.code_copied', 'Code copied to clipboard')
+                  : t('login.device.link_copied', 'Link copied to clipboard')}
+              </Text>
+            </Stack>
+          )}
+          {copyStatus === 'manual-code' && (
+            <Text size="small">
+              {t('login.device.enter_code', 'Enter the code above manually.')}
+            </Text>
+          )}
+          {copyStatus === 'manual-link' && (
+            <Text className="select-text break-all" size="small">
+              {session.verificationUri}
+            </Text>
+          )}
 
           <Stack align="center" direction="horizontal" gap="condensed">
             <GlobeIcon size={16} />
             <Text size="small">
-              {t('login.device.opened', 'Opened {{hostname}}', {
+              {t('login.device.continue_on', 'Continue on {{hostname}}', {
                 hostname:
                   session.hostname === Constants.GITHUB_HOSTNAME ? 'GitHub.com' : session.hostname,
               })}
@@ -439,7 +448,11 @@ export function GitHubDeviceFlowAuthorize({
             })}
           </Button>
           <Stack direction="horizontal" gap="condensed">
-            <Button leadingVisual={LinkIcon} onClick={handleCopyVerificationLink} variant="default">
+            <Button
+              leadingVisual={LinkIcon}
+              onClick={() => void copy(session, 'link')}
+              variant="default"
+            >
               {t('login.device.copy_link', 'Copy link')}
             </Button>
             <Button data-testid="cancel-button" onClick={() => navigate(-1)} variant="default">
