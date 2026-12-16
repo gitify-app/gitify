@@ -14,6 +14,7 @@ import type {
   MarkNotificationThreadAsReadResponse,
 } from './types';
 
+import { rethrowListError } from '../../api/errors';
 import { assertAuthActive } from '../../auth/lifecycle';
 import { reportServerPollInterval } from '../../notifications/pollInterval';
 import { getGitHubCapabilities } from './capabilities';
@@ -84,7 +85,8 @@ export async function listNotificationsForAuthenticatedUser(
 
   if (settings.fetchAllNotifications) {
     // Fetch all pages using Octokit's pagination
-    return await octokit.paginate(
+    let receivedPage = false;
+    const pages = octokit.paginate(
       octokit.rest.activity.listNotificationsForAuthenticatedUser,
       {
         participating: settings.participating,
@@ -95,11 +97,13 @@ export async function listNotificationsForAuthenticatedUser(
         },
       },
       (response) => {
+        receivedPage = true;
         reportServerPollInterval(account, Number(response.headers['x-poll-interval']));
 
         return response.data;
       },
     );
+    return pages.catch((error: unknown) => rethrowListError(error, receivedPage));
   }
 
   // Single page request
