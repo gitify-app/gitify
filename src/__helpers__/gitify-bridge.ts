@@ -10,7 +10,7 @@ export type TestPlatform = 'linux' | 'macos' | 'windows';
  */
 export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window['gitify'] {
   const snapshot = {
-    config: { version: 1 },
+    config: {},
     revision: 1,
     path: '/mock/config.json',
     readOnly: false,

@@ -7,9 +7,17 @@ import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/c
 
 import { sanitizeLegacy, validateConfig } from './validation';
 
-export const SCHEMA_URL =
-  'https://raw.githubusercontent.com/gitify-app/gitify/main/src/shared/config.schema.json';
 const MAX_BYTES = 1024 * 1024;
+const SCHEMA_ROOT = 'https://raw.githubusercontent.com/gitify-app/gitify/';
+const SCHEMA_PATH = '/src/shared/config.schema.json';
+
+function isGitifySchema(url: string): boolean {
+  if (!url.startsWith(SCHEMA_ROOT) || !url.endsWith(SCHEMA_PATH)) {
+    return false;
+  }
+  const ref = url.slice(SCHEMA_ROOT.length, -SCHEMA_PATH.length);
+  return ref === 'main' || /^v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$/.test(ref);
+}
 
 export function configurationPath(
   home: string,
@@ -36,11 +44,10 @@ function sorted<T extends object>(section: T): T {
   ) as T;
 }
 
-function serialize(document: ConfigDocument): string {
-  const { settings, filters } = document;
+function serialize(document: ConfigDocument, schemaUrl: string): string {
+  const { $schema, settings, filters } = document;
   const stable: ConfigDocument = {
-    ...(document.$schema && { $schema: document.$schema }),
-    version: 1,
+    ...($schema && { $schema: isGitifySchema($schema) ? schemaUrl : $schema }),
     ...(settings && Object.keys(settings).length && { settings: sorted(settings) }),
     ...(filters && Object.keys(filters).length && { filters: sorted(filters) }),
   };
@@ -50,10 +57,16 @@ function serialize(document: ConfigDocument): string {
 /** Keep the last valid document while an editor is saving or a managed file is absent. */
 export class ConfigurationFile {
   private source: string | undefined;
-  private state: FileState = { config: { version: 1 }, error: 'missing', readOnly: false };
+  private state: FileState = { config: {}, error: 'missing', readOnly: false };
   private initialized = false;
+  private readonly schemaUrl: string;
 
-  constructor(readonly filename: string) {
+  constructor(
+    readonly filename: string,
+    releaseVersion?: string,
+  ) {
+    const ref = releaseVersion ? `v${releaseVersion}` : 'main';
+    this.schemaUrl = SCHEMA_ROOT + ref + SCHEMA_PATH;
     this.reload();
   }
 
@@ -121,7 +134,7 @@ export class ConfigurationFile {
     if (this.reload().error !== 'missing' || !canSeed) {
       return this.state;
     }
-    const config: ConfigDocument = { $schema: SCHEMA_URL, version: 1, ...sanitizeLegacy(legacy) };
+    const config: ConfigDocument = { $schema: this.schemaUrl, ...sanitizeLegacy(legacy) };
     this.state = { config, readOnly: false, error: null };
     return this.save(config);
   }
@@ -139,8 +152,8 @@ export class ConfigurationFile {
       ) {
         throw new Error();
       }
-      validateConfig({ version: 1, ...patch });
-      validateConfig({ ...previous, version: 1 });
+      validateConfig(patch);
+      validateConfig(previous);
     } catch {
       return { ...this.state, error: 'write' };
     }
@@ -170,15 +183,16 @@ export class ConfigurationFile {
     if (before !== this.source) {
       return { ...this.state, error: 'changed' };
     }
-    return this.save({ version: 1, $schema: config.$schema });
+    return this.save({ $schema: config.$schema });
   }
 
   private save(config: ConfigDocument): FileState {
-    const text = serialize(config);
+    const text = serialize(config, this.schemaUrl);
     if (Buffer.byteLength(text) > MAX_BYTES) {
       return { ...this.state, error: 'write' };
     }
-    if (this.source !== undefined && serialize(this.state.config) === text) {
+    // Compare with the same schema hint so an upgrade alone never rewrites a dotfile.
+    if (this.source !== undefined && serialize(this.state.config, this.schemaUrl) === text) {
       return this.state;
     }
     try {

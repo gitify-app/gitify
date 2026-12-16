@@ -4,17 +4,11 @@
   "description": "Portable Gitify preferences. Omit a setting to use its default. Accounts and credentials stay local.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version"],
   "properties": {
     "$schema": {
       "type": "string",
       "minLength": 1,
       "description": "Optional schema reference for editors."
-    },
-    "version": {
-      "type": "integer",
-      "const": 1,
-      "description": "Configuration format version."
     },
     "settings": {
       "type": "object",

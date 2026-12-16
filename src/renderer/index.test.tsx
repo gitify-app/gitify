@@ -16,7 +16,7 @@ vi.mock('./components/AppErrorBoundary', () => ({ AppErrorBoundary: () => null }
 const configured: ConfigSnapshot = {
   revision: 1,
   path: '/test/config.json',
-  config: { version: 1, settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
+  config: { settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
   error: null,
   readOnly: false,
   language: 'en',

@@ -159,7 +159,7 @@ describe('renderer/stores/subscriptions.ts', () => {
     try {
       useConfigurationStore.setState({
         snapshot: {
-          config: { version: 1 },
+          config: {},
           language: 'en',
           revision: 1,
           readOnly: true,

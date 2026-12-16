@@ -13,7 +13,7 @@ import useSettingsStore from './useSettingsStore';
 function snapshot(revision: number, patch: ConfigPatch = {}): ConfigSnapshot {
   return {
     revision,
-    config: { version: 1, ...patch },
+    config: { ...patch },
     language: patch.settings?.language ?? 'en',
     path: '/test/config.json',
     readOnly: false,
