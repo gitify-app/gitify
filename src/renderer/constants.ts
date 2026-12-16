@@ -82,6 +82,9 @@ export const Constants = {
 
   REFRESH_ACCOUNTS_INTERVAL_MS: 60 * 60 * 1000, // 1 hour
 
+  NOTIFICATION_RECOVERY_WINDOW_MS: 30_000,
+  NOTIFICATION_RECOVERY_POLL_MS: 5_000,
+
   // Cooldown before retrying a failed query, used by TanStack Query client
   QUERY_RETRY_DELAY_MS: 30 * 1000, // 30 seconds
 

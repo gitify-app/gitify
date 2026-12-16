@@ -59,7 +59,10 @@ export function getAccountAdapter(account: Account): ForgeAccountAdapter {
       unsubscribeThread: () => capabilities.unsubscribeThread(account),
     },
     formatNotificationUser: (user) => accountOps.formatNotificationUser(account, user),
-    fetchAuthenticatedUser: () => accountOps.fetchAuthenticatedUser(account),
+    fetchAuthenticatedUser: (options) =>
+      options
+        ? accountOps.fetchAuthenticatedUser(account, options)
+        : accountOps.fetchAuthenticatedUser(account),
     onAccountTokenChange: onAccountTokenChange ? () => onAccountTokenChange(account) : undefined,
     listNotifications: () => accountOps.listNotifications(account),
     markThreadAsRead: (threadId) => accountOps.markThreadAsRead(account, threadId),
