@@ -37,7 +37,6 @@ export const Constants = {
     ACCOUNTS: 'gitify-accounts',
     FILTERS: 'gitify-filters',
     SETTINGS: 'gitify-settings',
-    LANGUAGE: 'gitify-language',
   },
 
   // GitHub OAuth Scopes — each tier is an ordered array of OAUTH_SCOPE objects.
@@ -81,6 +80,9 @@ export const Constants = {
   FETCH_NOTIFICATIONS_INTERVAL_STEP_MS: 60 * 1000, // 1 minute
 
   REFRESH_ACCOUNTS_INTERVAL_MS: 60 * 60 * 1000, // 1 hour
+
+  NOTIFICATION_RECOVERY_WINDOW_MS: 30_000,
+  NOTIFICATION_RECOVERY_POLL_MS: 5_000,
 
   // Cooldown before retrying a failed query, used by TanStack Query client
   QUERY_RETRY_DELAY_MS: 30 * 1000, // 30 seconds

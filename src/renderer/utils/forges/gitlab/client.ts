@@ -9,6 +9,7 @@ import type {
   GitLabVersion,
 } from './types';
 
+import { rethrowListError } from '../../api/errors';
 import { isValidHostname } from '../../auth/identity';
 import { rendererLogWarn } from '../../core/logger';
 import { decryptValue } from '../../system/comms';
@@ -86,7 +87,9 @@ async function listTodosForState(account: Account, state: GitLabTodoState): Prom
 
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     params.set('page', String(page));
-    const batch = await gitlabRequest<GitLabTodo[]>(account, `todos?${params.toString()}`);
+    const batch = await gitlabRequest<GitLabTodo[]>(account, `todos?${params.toString()}`).catch(
+      (error: unknown) => rethrowListError(error, page > 1),
+    );
     if (!batch.length) {
       break;
     }
@@ -119,7 +122,9 @@ export async function listGitLabTodos(account: Account): Promise<GitLabTodo[]> {
     return pending;
   }
 
-  const done = await listTodosForState(account, 'done');
+  const done = await listTodosForState(account, 'done').catch((error: unknown) =>
+    rethrowListError(error, true),
+  );
   return [...pending, ...done];
 }
 

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Notification } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
@@ -9,6 +11,7 @@ import {
   type INativeNotificationRemovePayload,
 } from '../shared/events';
 import { logError } from '../shared/logger';
+import { NATIVE_NOTIFICATION_TEST_ID } from '../shared/nativeNotifications';
 
 import { sendRendererEvent } from './events';
 
@@ -57,8 +60,10 @@ export class NativeNotificationService {
         ? `${payload.subtitle}\n${payload.body}`
         : payload.body;
 
+    const isTest = payload.id === NATIVE_NOTIFICATION_TEST_ID;
     const notification = new Notification({
-      id: payload.id,
+      // A pending OS removal of the last test must not dismiss its replacement.
+      id: isTest ? randomUUID() : payload.id,
       title: payload.title,
       subtitle,
       body,
@@ -78,7 +83,19 @@ export class NativeNotificationService {
       }
     });
 
+    const releaseTest = () => {
+      if (isTest && this.live.get(payload.id) === notification) {
+        this.live.delete(payload.id);
+      }
+    };
+
+    // Real threads stay addressable for removal on read even after a toast times out.
+    if (isTest) {
+      notification.on('close', releaseTest);
+    }
+
     notification.on('failed', (_event, error) => {
+      releaseTest();
       logError('native-notifications', 'Failed to show a native notification', new Error(error), [
         payload.id,
       ]);
@@ -127,7 +144,7 @@ export class NativeNotificationService {
     }
 
     if (this.platform === 'darwin' && typeof Notification.remove === 'function') {
-      Notification.remove(id);
+      Notification.remove(notification?.id ?? id);
     }
   }
 

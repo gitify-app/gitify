@@ -3,6 +3,7 @@ import type { INativeNotificationPayload } from '../../../shared/events';
 import {
   getNativeNotificationId,
   NATIVE_NOTIFICATION_SUMMARY_ID,
+  NATIVE_NOTIFICATION_TEST_ID,
 } from '../../../shared/nativeNotifications';
 
 import useSettingsStore from '../../stores/useSettingsStore';
@@ -11,6 +12,7 @@ import type { GitifyNotification } from '../../types';
 
 import i18n from '../../i18n';
 import { getAccountUUID } from '../auth/utils';
+import { getReasonDetails } from '../notifications/reason';
 import { raiseSoundNotification } from './audio';
 
 /**
@@ -19,9 +21,7 @@ import { raiseSoundNotification } from './audio';
  */
 export function sendTestNotification(): void {
   window.gitify.nativeNotifications.show({
-    // A fresh identity per send: republishing one identity makes the main
-    // process remove it first, and that removal can swallow the new banner.
-    id: `test-${Date.now()}`,
+    id: NATIVE_NOTIFICATION_TEST_ID,
     title: i18n.t('native.test_title', 'Gitify test notification'),
     body: i18n.t('native.test_body', 'Desktop notifications from Gitify appear here.'),
   });
@@ -44,7 +44,9 @@ export function buildNativeNotificationPayload(
 ): INativeNotificationPayload {
   const accountUUID = getAccountUUID(notification.account);
   const actor = notification.subject.user?.login ?? notification.subject.author?.login;
-  const context = [notification.reason.title, actor ? `@${actor}` : ''].filter(Boolean).join(' · ');
+  const context = [getReasonDetails(notification.reason.code).title, actor ? `@${actor}` : '']
+    .filter(Boolean)
+    .join(' · ');
   const identifier = notification.display.identifier;
   const body =
     identifier && !notification.display.title.includes(identifier)

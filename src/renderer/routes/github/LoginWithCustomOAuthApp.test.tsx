@@ -70,6 +70,7 @@ describe('renderer/routes/github/LoginWithCustomOAuthApp.tsx', () => {
         'github.example.com',
         ['notifications', 'read:user', 'repo'],
         'CUSTOM_CLIENT_ID_123',
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
 

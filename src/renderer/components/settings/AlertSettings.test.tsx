@@ -67,7 +67,7 @@ describe('renderer/components/settings/AlertSettings.tsx', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send test notification' }));
 
     expect(show).toHaveBeenCalledExactlyOnceWith({
-      id: expect.stringMatching(/^test-\d+$/),
+      id: 'test',
       title: 'Gitify test notification',
       body: 'Desktop notifications from Gitify appear here.',
     });

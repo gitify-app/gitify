@@ -1,13 +1,18 @@
 {
   "account_scopes": {
     "additional_scopes": "Additional scopes",
+    "cli_description": "The repo scope grants notification access. Run <0>{{command}}</0> to widen them.",
     "detailed_notifications": "Detailed Notifications",
     "detailed_notifications_scopes": "Detailed notifications scopes",
     "developer_settings": "Developer settings",
     "not_loaded": "Scopes not loaded — try refreshing the account.",
+    "notifications_description": "Access GitHub notification inbox",
+    "public_repo_description": "Enriched notifications for public repositories only",
+    "repo_description": "Enriched notifications for private and public repositories",
     "required": "Required",
     "required_scopes": "Required scopes",
-    "title": "Scopes"
+    "title": "Scopes",
+    "user_description": "Account details (name, avatar, profile)"
   },
   "accounts": {
     "add_new": "Add new account",
@@ -49,7 +54,10 @@
     "cancel": "Cancel",
     "continue": "Continue",
     "docs": "Docs",
-    "login": "Login"
+    "loading": "Loading",
+    "login": "Login",
+    "off": "Off",
+    "on": "On"
   },
   "errors": {
     "action_forbidden": {
@@ -92,6 +100,26 @@
     },
     "clear_all_tooltip": "Clear all filters",
     "clear_filters": "Clear filters",
+    "issue_status": {
+      "backlog": "Backlog",
+      "backlog_description": "Open issues waiting to be planned.",
+      "done": "Done",
+      "done_description": "Issues closed as completed.",
+      "duplicate": "Duplicate",
+      "duplicate_description": "Issues closed as duplicates of another issue.",
+      "help": "Show only issues in the selected statuses, such as In review or Done.",
+      "in_progress": "In progress",
+      "in_progress_description": "Open issues with work underway.",
+      "in_review": "In review",
+      "in_review_description": "Open issues with a pull request ready for review.",
+      "not_planned": "Not planned",
+      "not_planned_description": "Issues closed without completing the work.",
+      "other": "Other",
+      "other_description": "Notifications without an issue status.",
+      "title": "Issue status",
+      "todo": "Todo",
+      "todo_description": "Open issues ready to start."
+    },
     "reason": {
       "help": "Filter notifications by reason.",
       "other": "Other",
@@ -119,8 +147,14 @@
       "include": "Include",
       "organization": "Organization (org:name)",
       "repository": "Repository (repo:fullname)",
+      "suggestion_author": "filter by thread author",
+      "suggestion_commenter": "filter by latest comment author",
+      "suggestion_organization": "filter by organization owner",
+      "suggestion_repository": "filter by repository full name",
+      "suggestion_title": "filter by subject title",
       "title": "Title (title:text)",
-      "title_short": "Search"
+      "title_short": "Search",
+      "unsupported": "Please use one of the supported filters [{{filters}}]"
     },
     "state": {
       "closed": "Closed",
@@ -197,6 +231,7 @@
       "account": "Account",
       "account_active": "{{login}} (active)",
       "account_enrolled": "{{login}} (already in Gitify)",
+      "account_not_authenticated": "GitHub CLI has no token for {{hostname}} account {{login}}. Run `gh auth login --hostname {{hostname}}` and try again.",
       "account_placeholder": "Select an account",
       "account_required": "Choose an account",
       "accounts_failed": "Could not load GitHub CLI accounts for {{hostname}}.",
@@ -204,6 +239,8 @@
       "accounts_unsupported": "Using the active account. Update GitHub CLI to choose another.",
       "all_accounts_enrolled": "All accounts already in Gitify",
       "environment_token": "Environment token",
+      "failed": "GitHub CLI could not provide a token for {{hostname}}.",
+      "failed_detail": "GitHub CLI could not provide a token for {{hostname}}: {{detail}}",
       "form_errors": "Form errors",
       "hostname": "Hostname",
       "hostname_caption": "Change only for GitHub Enterprise Server.",
@@ -213,6 +250,9 @@
       "login_failed": "Failed to login with GitHub CLI against {{hostname}}",
       "missing_notification_scope": "This account needs notification access. Run `{{command}}` for this account, then retry.",
       "no_accounts": "No usable accounts for {{hostname}}. Run `gh auth login --hostname {{hostname}}`.",
+      "not_authenticated": "GitHub CLI has no token for {{hostname}}. Run `gh auth login --hostname {{hostname}}` and try again.",
+      "not_found": "GitHub CLI (gh) was not found. Install it from https://cli.github.com, log in, and try again.",
+      "timed_out": "GitHub CLI did not respond within 10 seconds for {{hostname}}. It may be waiting on a keychain prompt.",
       "title": "Login with GitHub CLI"
     },
     "continue_with": "Continue with {{name}}",
@@ -230,18 +270,22 @@
       "authorize": "Authorize the app <0>using this code.</0>",
       "code_copied": "Code copied to clipboard",
       "code_expired": "Device code expired. Please start again.",
+      "completing": "Setting up your account...",
+      "continue_on": "Continue on {{hostname}}",
       "copy_code": "Copy device code",
       "copy_link": "Copy link",
       "developer_settings_link": "{{forge}} → Developer Settings",
+      "enter_code": "Enter the code above manually.",
       "error_disabled": "Device flow is not enabled for this OAuth app. Enable it in the app's settings on {{hostname}}, then try again.",
       "error_disabled_custom": "Device flow is not enabled for this OAuth app. Enable it in that app's settings under {{url}}, then try again.",
       "error_invalid_client_id": "The client ID is not valid for {{hostname}}. Check it and try again.",
-      "initializing": "Initializing",
       "initializing_authentication": "Initializing authentication...",
+      "link_copied": "Link copied to clipboard",
       "login_errors": "Login errors",
       "open": "Open {{hostname}}",
-      "opened": "Opened {{hostname}}",
+      "poll_timeout": "Checking authorization timed out. Please try again.",
       "receive_notifications_for": "Receive notifications for:",
+      "retry": "Retry",
       "revoke_note": "Note: to change previously granted permissions, revoke Gitify's access at <0>{{label}}</0>, then re-authorize above.",
       "revoke_note_custom": "Note: to change previously granted permissions, revoke your app's access at <0>{{label}}</0>, then re-authorize above.",
       "scope_full_description": "Best experience, but requires broader permissions.",
@@ -249,7 +293,10 @@
       "scope_public_description": "Limited experience with least privilege permissions.",
       "scope_public_title": "Public",
       "scopes": "Scopes: {{scopes}}",
+      "setup_failed": "Failed to set up your account. Please start again.",
+      "setup_timeout": "Setting up your account timed out. Please try again.",
       "start_failed": "Failed to start authentication. Please try again.",
+      "start_timeout": "Starting authentication timed out. Please try again.",
       "title": "Authorize Gitify's OAuth App",
       "waiting": "Waiting for authorization..."
     },
@@ -302,12 +349,30 @@
     "title": "Git Notifications"
   },
   "metrics": {
-    "comment": "comment",
-    "issue": "issue",
-    "linked_to": "Linked {{noun}}: {{issues}}",
+    "checks": "Checks: {{description}}",
+    "checks_failed": "{{count}} failed",
+    "checks_passed": "{{count}} passed",
+    "checks_pending": "{{count}} pending",
+    "comments_one": "{{count}} comment",
+    "comments_other": "{{count}} comments",
+    "issue_type": "Issue type: {{name}}",
+    "labels_one": "{{count}} label: {{labels}}",
+    "labels_other": "{{count}} labels: {{labels}}",
+    "linked_issues_one": "Linked issue: {{issues}}",
+    "linked_issues_other": "Linked issues: {{issues}}",
+    "milestone_closed": "Milestone: {{title}} (closed)",
+    "milestone_open": "Milestone: {{title}} (open)",
+    "more": "Show {{count}} more metrics",
     "parent_issue": "Parent issue: #{{number}} {{title}}",
+    "reactions_one": "{{count}} reaction: {{reactions}}",
+    "reactions_other": "{{count}} reactions: {{reactions}}",
+    "review_required": "Review required",
+    "review_threads": "Review threads: {{resolved}} of {{total}} resolved",
     "stacked_pr": "Stacked pull request",
-    "stacked_pr_position": "Stacked pull request: {{position}} of {{depth}}"
+    "stacked_pr_position": "Stacked pull request: {{position}} of {{depth}}",
+    "sub_issues": "Sub-issues: {{completed}} of {{total}} completed ({{percent}}%)",
+    "unknown_reviewer": "Unknown reviewer",
+    "user_threads": "{{user}}: {{resolved}}/{{total}} resolved"
   },
   "native": {
     "send_test": "Send test notification",
@@ -315,10 +380,53 @@
     "test_body": "Desktop notifications from Gitify appear here.",
     "test_title": "Gitify test notification"
   },
+  "notification_state": {
+    "ACTION_REQUIRED": "Action Required",
+    "ANSWERED": "Answered",
+    "CANCELLED": "Cancelled",
+    "CLOSED": "Closed",
+    "COMPLETED": "Completed",
+    "DRAFT": "Draft",
+    "DUPLICATE": "Duplicate",
+    "FAILURE": "Failure",
+    "IN_PROGRESS": "In Progress",
+    "MERGE_QUEUE": "Merge Queue",
+    "MERGED": "Merged",
+    "NOT_PLANNED": "Not Planned",
+    "OPEN": "Open",
+    "OUTDATED": "Outdated",
+    "PENDING": "Pending",
+    "QUEUED": "Queued",
+    "REOPENED": "Reopened",
+    "REQUESTED": "Requested",
+    "RESOLVED": "Resolved",
+    "SKIPPED": "Skipped",
+    "STALE": "Stale",
+    "SUCCESS": "Success",
+    "TIMED_OUT": "Timed Out",
+    "WAITING": "Waiting"
+  },
+  "notification_type": {
+    "AgentSessionThread": "Agent Session Thread",
+    "BitbucketNotification": "Bitbucket Notification",
+    "CheckSuite": "Check Suite",
+    "Commit": "Commit",
+    "Discussion": "Discussion",
+    "GitLabTodo": "GitLab To-Do",
+    "Issue": "Issue",
+    "PullRequest": "Pull Request",
+    "Release": "Release",
+    "RepositoryAdvisory": "Repository Advisory",
+    "RepositoryDependabotAlertsThread": "Repository Dependabot Alerts Thread",
+    "RepositoryInvitation": "Repository Invitation",
+    "RepositoryVulnerabilityAlert": "Repository Vulnerability Alert",
+    "WorkflowRun": "Workflow Run"
+  },
   "notifications": {
     "failure_tooltip": "{{title}}: {{description}} You can also try opening this notification in your browser.",
     "mark_as_done": "Mark as done",
     "mark_as_read": "Mark as read",
+    "type_with_state": "{{state}} {{type}}",
     "unsubscribe": "Unsubscribe from thread"
   },
   "reasons": {
@@ -360,7 +468,8 @@
   "repository": {
     "mark_as_done": "Mark repository as done",
     "mark_as_read": "Mark repository as read",
-    "open": "Open repository ↗"
+    "open": "Open repository ↗",
+    "open_name": "Open repository {{name}}"
   },
   "review": {
     "approved": "{{users}} approved these changes",
@@ -405,6 +514,7 @@
       "increase_contrast": "Increase contrast",
       "increase_contrast_help": "Use GitHub's high-contrast color schemes for improved legibility. Also applied automatically when your system's increase-contrast setting is enabled.",
       "language": "Language",
+      "language_error": "Unable to save the language. Please try again.",
       "language_help": "Choose the language for the {{appName}} interface.",
       "show_status_icon_colors": "Show status icon colors",
       "show_status_icon_colors_help": "Color the notification type icons by their state (open, closed, done, attention). Glass renders them monochrome by default.",
@@ -544,6 +654,7 @@
       "shortcut_error_dismiss": "Dismiss",
       "shortcut_error_title": "Shortcut error",
       "shortcut_label": "Global shortcut",
+      "shortcut_registration_failed": "This shortcut could not be registered. It may already be in use.",
       "title": "System",
       "use_x11_backend": "Use X11 backend (restart required)",
       "use_x11_backend_help": "Run {{appName}} under X11/XWayland so the window can open next to the tray icon. Takes effect after restarting {{appName}}."
@@ -579,5 +690,8 @@
     "refresh_notifications": "Refresh notifications",
     "settings": "Settings",
     "unread_notifications_count": "{{count}} unread notifications ↗"
+  },
+  "time": {
+    "on": "on"
   }
 }

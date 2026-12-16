@@ -12,7 +12,8 @@ import { mockSettings } from '../../__mocks__/state-mocks';
 
 import { useFiltersStore } from '../../stores';
 
-import { stateFilter } from '../../utils/notifications/filters';
+import i18n from '../../i18n';
+import { issueStatusFilter, stateFilter } from '../../utils/notifications/filters';
 import { FilterSection } from './FilterSection';
 
 describe('renderer/components/filters/FilterSection.tsx', () => {
@@ -195,9 +196,72 @@ describe('renderer/components/filters/FilterSection.tsx', () => {
     expect(after).toEqual(before);
   });
 
+  it('preserves declared order for filters that opt in', () => {
+    renderWithProviders(
+      <FilterSection
+        filter={issueStatusFilter}
+        filterSetting="issueStatuses"
+        icon={MarkGithubIcon}
+        id={'FilterSectionTest'}
+        title={'FilterSectionTitle'}
+      />,
+      {
+        settings: {
+          ...mockSettings,
+          detailedNotifications: true,
+        },
+      },
+    );
+
+    expect(
+      screen.getAllByRole('checkbox').map((checkbox) => checkbox.getAttribute('name')),
+    ).toEqual([
+      'issueStatuses-backlog',
+      'issueStatuses-todo',
+      'issueStatuses-in_progress',
+      'issueStatuses-in_review',
+      'issueStatuses-done',
+      'issueStatuses-not_planned',
+      'issueStatuses-duplicate',
+      'issueStatuses-other',
+    ]);
+  });
+
   function getCounterValues(): number[] {
     return Array.from(document.querySelectorAll('span.text-gitify-counter-text')).map((el) =>
       Number.parseInt(el.textContent ?? '0', 10),
     );
   }
+
+  it('keeps filter identities and sorts translated labels with other last', async () => {
+    renderWithProviders(
+      <FilterSection
+        filter={stateFilter}
+        filterSetting="states"
+        icon={MarkGithubIcon}
+        id="states"
+        title="State"
+      />,
+    );
+    const names = () =>
+      screen.getAllByRole('checkbox').map((element) => element.getAttribute('name'));
+    const englishOrder = names();
+    expect(englishOrder).toEqual([
+      'states-closed',
+      'states-draft',
+      'states-merged',
+      'states-open',
+      'states-other',
+    ]);
+    await act(async () => {
+      await i18n.changeLanguage('zh-Hans');
+    });
+    expect(names()).toEqual([
+      'states-draft',
+      'states-open',
+      'states-closed',
+      'states-merged',
+      'states-other',
+    ]);
+  });
 });
