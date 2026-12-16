@@ -27,11 +27,11 @@ const filters = schema.properties.filters.properties;
 
 describe('portable configuration schema', () => {
   it('keeps sparse documents sparse and supports an editor schema reference', () => {
-    const doc = { version: 1, $schema: './config.schema.json', settings: { playSound: false } };
+    const doc = { $schema: './config.schema.json', settings: { playSound: false } };
     const before = structuredClone(doc);
     validateConfig(doc);
     expect(doc).toEqual(before);
-    expect(() => validateConfig({ version: 1 })).not.toThrow();
+    expect(() => validateConfig({})).not.toThrow();
   });
 
   it('matches every app default except the machine-local account filter and system language', () => {
@@ -42,7 +42,7 @@ describe('portable configuration schema', () => {
     expect(defaults(preferences)).toEqual(DEFAULT_SETTINGS_STATE);
     expect(defaults(filters)).toEqual(portable);
     expect(language.enum).toEqual(SUPPORTED_LANGUAGES);
-    validateConfig({ version: 1, settings: DEFAULT_SETTINGS_STATE, filters: portable });
+    validateConfig({ settings: DEFAULT_SETTINGS_STATE, filters: portable });
   });
 
   it('tracks the supported appearance, navigation and polling controls', () => {
@@ -73,15 +73,12 @@ describe('portable configuration schema', () => {
     }
 
     const tokens = ALL_SEARCH_QUALIFIERS.map(({ prefix }) => prefix + 'value');
-    expect(() =>
-      validateConfig({ version: 1, filters: { includeSearchTokens: tokens } }),
-    ).not.toThrow();
+    expect(() => validateConfig({ filters: { includeSearchTokens: tokens } })).not.toThrow();
   });
 
   it('accepts controls at their limits and portable filters from every group', () => {
     expect(() =>
       validateConfig({
-        version: 1,
         settings: {
           language: 'zh-Hans',
           zoomPercentage: 120,
@@ -131,31 +128,28 @@ describe('portable configuration schema', () => {
         shiftKey: true,
         altKey: true,
       } as KeyboardEvent);
-      expect(() =>
-        validateConfig({ version: 1, settings: { openGitifyShortcut: shortcut } }),
-      ).not.toThrow();
+      expect(() => validateConfig({ settings: { openGitifyShortcut: shortcut } })).not.toThrow();
     }
   });
 
   it.each([
     null,
     [],
-    {},
-    { version: '1' },
-    { version: 2 },
-    { version: 1, $schema: 3 },
-    { version: 1, settings: null },
-    { version: 1, settings: { playSound: undefined } },
-    { version: 1, settings: new Date() },
-    { version: 1, settings: Object.create({ theme: 'DARK' }) },
-    { version: 1, filters: new Map() },
-    { version: 1, filters: [] },
-    { version: 1, accounts: [] },
-    { version: 1, settings: { reset: true } },
-    { version: 1, filters: { accounts: [] } },
-    JSON.parse('{"version":1,"__proto__":{"theme":"DARK"}}'),
-    JSON.parse('{"version":1,"settings":{"__proto__":{}}}'),
-    { version: 1, filters: { constructor: {} } },
+    { version: 1 },
+    { $schema: '' },
+    { $schema: 3 },
+    { settings: null },
+    { settings: { playSound: undefined } },
+    { settings: new Date() },
+    { settings: Object.create({ theme: 'DARK' }) },
+    { filters: new Map() },
+    { filters: [] },
+    { accounts: [] },
+    { settings: { reset: true } },
+    { filters: { accounts: [] } },
+    JSON.parse('{"__proto__":{"theme":"DARK"}}'),
+    JSON.parse('{"settings":{"__proto__":{}}}'),
+    { filters: { constructor: {} } },
   ])('rejects invalid documents and unknown fields %#', (value) => {
     expect(() => validateConfig(value)).toThrow(/^\//);
   });
@@ -176,9 +170,7 @@ describe('portable configuration schema', () => {
     ['openGitifyShortcut', 'CommandOrControl+F25'],
     ['openGitifyShortcut', 'CommandOrControl+X+Y'],
   ])('rejects invalid settings at %s', (field, value) => {
-    expect(() => validateConfig({ version: 1, settings: { [field]: value } })).toThrow(
-      '/settings/' + field,
-    );
+    expect(() => validateConfig({ settings: { [field]: value } })).toThrow('/settings/' + field);
   });
 
   it.each([
@@ -195,17 +187,12 @@ describe('portable configuration schema', () => {
     ['includeSearchTokens', ['repo:  ']],
     ['excludeSearchTokens', ['unknown:value']],
   ])('rejects malformed or duplicate filters at %s', (field, value) => {
-    expect(() => validateConfig({ version: 1, filters: { [field]: value } })).toThrow(
-      '/filters/' + field,
-    );
+    expect(() => validateConfig({ filters: { [field]: value } })).toThrow('/filters/' + field);
   });
 
   it('keeps untrusted keys and values out of errors while identifying the invalid field', () => {
-    expect(() => validateConfig({ version: 1, settings: { privateValue: true } })).not.toThrow(
-      /privateValue/,
-    );
-    const invalid = () =>
-      validateConfig({ version: 1, filters: { reasons: ['author', 'privateValue'] } });
+    expect(() => validateConfig({ settings: { privateValue: true } })).not.toThrow(/privateValue/);
+    const invalid = () => validateConfig({ filters: { reasons: ['author', 'privateValue'] } });
     expect(invalid).toThrow('/filters/reasons/1');
     expect(invalid).not.toThrow(/privateValue/);
   });
@@ -229,7 +216,7 @@ describe('sanitizeLegacy', () => {
       filters: { reasons: ['author'] },
     });
     expect(legacy.filters.reasons).toHaveLength(3);
-    validateConfig({ version: 1, ...clean });
+    validateConfig(clean);
   });
 
   it.each([

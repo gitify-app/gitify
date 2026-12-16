@@ -103,7 +103,7 @@ describe('renderer/routes/Settings visual regression', () => {
     bridge.reload.mockResolvedValue({
       ...snapshot,
       revision: 3,
-      config: { version: 1, settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
+      config: { settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
     });
     await page.getByRole('button', { name: 'Reload', exact: true }).click();
     await waitFor(() => {

@@ -7,7 +7,10 @@ import writeFileAtomic from 'write-file-atomic';
 import { Theme } from '../../renderer/types';
 
 import { configurationCommand } from './commands';
-import { ConfigurationFile, configurationPath, SCHEMA_URL } from './file';
+import { ConfigurationFile, configurationPath } from './file';
+
+const schema = (ref: string) =>
+  `https://raw.githubusercontent.com/gitify-app/gitify/${ref}/src/shared/config.schema.json`;
 
 let directory: string;
 let filename: string;
@@ -44,36 +47,32 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
     } as never).error,
   ).toBeNull();
   const saved = () => JSON.parse(fs.readFileSync(filename, 'utf8'));
-  expect(saved()).toEqual({ version: 1, $schema: SCHEMA_URL, settings: { theme: 'DARK' } });
-  fs.writeFileSync(
-    filename,
-    JSON.stringify({ version: 1, settings: { theme: 'DARK', zoomPercentage: 110 } }),
-  );
+  expect(saved()).toEqual({ $schema: schema('main'), settings: { theme: 'DARK' } });
+  fs.writeFileSync(filename, JSON.stringify({ settings: { theme: 'DARK', zoomPercentage: 110 } }));
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(saved()).toEqual({
-    version: 1,
     settings: { theme: 'DARK', playSound: true, zoomPercentage: 110 },
   });
-  expect(file.reset().config).toEqual({ version: 1 });
+  expect(file.reset().config).toEqual({});
   fs.unlinkSync(filename);
   expect(file.initialize({ settings: { theme: Theme.DARK } }).error).toBe('missing');
   expect(fs.existsSync(filename)).toBe(false);
 });
 
 it('never rewrites managed files on startup and refuses stale writes', () => {
-  const original = '{"version": 1, "settings":{"playSound":false}}';
+  const original = '{"settings":{"playSound":false}}';
   fs.writeFileSync(filename, original);
   const file = new ConfigurationFile(filename);
   file.initialize({ settings: { theme: Theme.DARK } });
   expect(fs.readFileSync(filename, 'utf8')).toEqual(original);
-  fs.writeFileSync(filename, '{"version":1,"settings":{"playSound":true}}');
+  fs.writeFileSync(filename, '{"settings":{"playSound":true}}');
   expect(file.update({ settings: { playSound: false } }).error).toBe('changed');
   expect(file.current.config.settings?.playSound).toBe(true);
   expect(file.update({ settings: { token: 'private' } } as never).error).toBe('write');
   expect(fs.readFileSync(filename, 'utf8')).not.toContain('private');
 });
 
-it.each(['{', '{"version":2}', '{"version":1,"accounts":[]}'])(
+it.each(['{', '{"version":2}', '{"accounts":[]}'])(
   'keeps the previous configuration on malformed or unsupported input %s',
   (source) => {
     const file = new ConfigurationFile(filename);
@@ -86,8 +85,9 @@ it.each(['{', '{"version":2}', '{"version":1,"accounts":[]}'])(
     expect(file.update({ settings: { playSound: true } }).error).toBe('invalid');
     expect(file.reset().error).toBe('invalid');
     expect(fs.readFileSync(filename, 'utf8')).toBe(source);
-    fs.writeFileSync(filename, '{"version":1}');
-    expect(file.reload()).toMatchObject({ error: null, config: { version: 1 } });
+    fs.writeFileSync(filename, '{}');
+    expect(file.reload().error).toBeNull();
+    expect(file.current.config).toEqual({});
   },
 );
 
@@ -99,7 +99,7 @@ it('reports failed writes without committing optimistic changes', () => {
   });
   expect(file.update({ settings: { playSound: false } })).toMatchObject({
     error: 'write',
-    config: { version: 1 },
+    config: { $schema: schema('main') },
   });
   expect(file.reload().config.settings).toBeUndefined();
   expect(file.update({ settings: { playSound: false } }).error).toBeNull();
@@ -113,9 +113,10 @@ it('preserves symlinks, respects read-only permissions and protects dangling lin
   fs.symlinkSync(target, filename);
   const file = new ConfigurationFile(filename);
   expect(file.initialize({}).error).toBe('unreadable');
-  fs.writeFileSync(target, '{"version":1}', { mode: 0o444 });
+  const original = JSON.stringify({ $schema: schema('v8.4.0') });
+  fs.writeFileSync(target, original, { mode: 0o444 });
   expect(file.update({ settings: { playSound: false } }).readOnly).toBe(true);
-  expect(fs.readFileSync(target, 'utf8')).toBe('{"version":1}');
+  expect(fs.readFileSync(target, 'utf8')).toBe(original);
   fs.chmodSync(target, 0o600);
   expect(file.update({ settings: { playSound: false } }).error).toBeNull();
   expect(fs.lstatSync(filename).isSymbolicLink()).toBe(true);
@@ -128,11 +129,11 @@ it('observes atomic external replacement without producing a write loop', async 
   const listener = vi.fn();
   const stop = file.watch(listener);
   try {
-    writeFileAtomic.sync(filename, '{"version":1,"settings":{"theme":"LIGHT"}}');
+    writeFileAtomic.sync(filename, '{"settings":{"theme":"LIGHT"}}');
     await vi.waitFor(
       () =>
         expect(listener).toHaveBeenCalledWith(
-          expect.objectContaining({ config: { version: 1, settings: { theme: 'LIGHT' } } }),
+          expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
         ),
       { timeout: 3500 },
     );
@@ -148,12 +149,12 @@ it('supports read-only discovery and validation without emitting file contents',
   expect(configurationCommand(['--config-schema'], file)?.output).toContain('playSound');
   expect(configurationCommand(['--config-check'], file)?.code).toBe(1);
   expect(fs.existsSync(filename)).toBe(false);
-  fs.writeFileSync(filename, '{"version":1,"private":"never-echo"}');
+  fs.writeFileSync(filename, '{"private":"never-echo"}');
   file.reload();
   const invalid = configurationCommand(['--config-check'], file);
   expect(invalid?.output).not.toContain('never-echo');
   expect(invalid?.code).toBe(1);
-  fs.writeFileSync(filename, '{"version":1}');
+  fs.writeFileSync(filename, '{}');
   file.reload();
   expect(configurationCommand(['--config-check'], file)?.code).toBe(0);
 });
@@ -161,7 +162,7 @@ it('supports read-only discovery and validation without emitting file contents',
 it('rejects a stale filter edit even when the watcher already loaded a new value', () => {
   const file = new ConfigurationFile(filename);
   file.initialize({ filters: { reasons: ['mention'] } });
-  fs.writeFileSync(filename, '{"version":1,"filters":{"reasons":["author"]}}');
+  fs.writeFileSync(filename, '{"filters":{"reasons":["author"]}}');
   file.reload();
   const result = file.update(
     { filters: { reasons: ['mention', 'assign'] } },
@@ -170,3 +171,40 @@ it('rejects a stale filter edit even when the watcher already loaded a new value
   expect(result.error).toBe('changed');
   expect(file.reload().config.filters?.reasons).toEqual(['author']);
 });
+
+it('pins a newly created file to the packaged release', () => {
+  const file = new ConfigurationFile(filename, '8.4.0');
+  expect(file.initialize({}).config).toEqual({ $schema: schema('v8.4.0') });
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ $schema: schema('v8.4.0') });
+});
+
+it.each(['main', 'v8.4.0', 'v8.5.0-beta.1'])(
+  'refreshes the %s schema only with a real edit',
+  (ref) => {
+    const original = JSON.stringify({ $schema: schema(ref), settings: { playSound: true } });
+    fs.writeFileSync(filename, original);
+    const file = new ConfigurationFile(filename, '8.5.0');
+    file.initialize({});
+    file.update({ settings: { playSound: true } });
+    expect(fs.readFileSync(filename, 'utf8')).toBe(original);
+    expect(file.update({ settings: { playSound: false } }).config).toEqual({
+      $schema: schema('v8.5.0'),
+      settings: { playSound: false },
+    });
+  },
+);
+
+it.each([undefined, './custom.json', schema('my-branch'), schema('v8.4.0') + '?custom'])(
+  'preserves an omitted or custom schema reference (%s) across edits and resets',
+  (reference) => {
+    const original = reference ? { $schema: reference } : {};
+    fs.writeFileSync(filename, JSON.stringify(original));
+    const file = new ConfigurationFile(filename, '8.5.0');
+    expect(file.update({ settings: { playSound: false } }).config).toEqual({
+      ...original,
+      settings: { playSound: false },
+    });
+    expect(file.reset().error).toBeNull();
+    expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual(original);
+  },
+);

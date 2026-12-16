@@ -6,12 +6,17 @@ import { Theme } from '../../renderer/types';
 
 import { applyPreference, getLanguageState, i18n } from '../language';
 import { ConfigurationFile } from './file';
-import { ConfigurationService } from './service';
+import { ConfigurationService, getConfiguration } from './service';
 
 let directory: string;
 let filename: string;
 vi.mock('electron', () => ({
-  app: { getPath: () => directory, getPreferredSystemLanguages: () => ['en'] },
+  app: {
+    isPackaged: true,
+    getVersion: () => '8.5.0',
+    getPath: () => directory,
+    getPreferredSystemLanguages: () => ['en'],
+  },
 }));
 beforeEach(() => {
   directory = fs.mkdtempSync(path.join(os.tmpdir(), 'gitify-preferences-'));
@@ -47,13 +52,13 @@ it('does not seed a custom profile with preferences from this machine', () => {
   const service = new ConfigurationService(new ConfigurationFile(filename), true);
   expect(service.initialize({ settings: { theme: Theme.DARK } })).toMatchObject({
     preserveLegacy: true,
-    config: { version: 1 },
+    config: { $schema: expect.stringContaining('/main/src/shared/config.schema.json') },
   });
   expect(service.file.current.config.settings).toBeUndefined();
 });
 
 it('uses an existing file before first render, reloads language, and persists before notifying', () => {
-  fs.writeFileSync(filename, '{"version":1,"settings":{"language":"zh-Hans"}}');
+  fs.writeFileSync(filename, '{"settings":{"language":"zh-Hans"}}');
   const service = new ConfigurationService(new ConfigurationFile(filename), false);
   expect(service.startupSettings?.language).toBe('zh-Hans');
   const start = service.initialize({ settings: { theme: Theme.DARK } });
@@ -66,7 +71,7 @@ it('uses an existing file before first render, reloads language, and persists be
     service.setLanguage('en');
     expect(changed).toHaveBeenCalledOnce();
     expect(i18n.language).toBe('en');
-    fs.writeFileSync(filename, '{"version":1,"settings":{"language":"zh-Hans"}}');
+    fs.writeFileSync(filename, '{"settings":{"language":"zh-Hans"}}');
     expect(service.reload().revision).toBeGreaterThan(start.revision);
     expect(i18n.language).toBe('zh-Hans');
   } finally {
@@ -82,4 +87,16 @@ it('preserves active language and file on invalid preference or write failure', 
   expect(() => service.setLanguage('en')).toThrow('Unable to save');
   expect(getLanguageState().preference).toBe('zh-Hans');
   expect(fs.readFileSync(filename, 'utf8')).toBe('{');
+});
+
+it('uses the installed Gitify version for the generated editor hint', () => {
+  vi.stubEnv('GITIFY_CONFIG_PATH', filename);
+  try {
+    expect(getConfiguration().initialize({}).config).toEqual({
+      $schema:
+        'https://raw.githubusercontent.com/gitify-app/gitify/v8.5.0/src/shared/config.schema.json',
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

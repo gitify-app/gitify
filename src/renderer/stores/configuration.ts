@@ -240,7 +240,7 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
         return;
       }
       receive({
-        config: { version: 1 },
+        config: {},
         revision: -1,
         path: '',
         language: loadLanguageLocale(),

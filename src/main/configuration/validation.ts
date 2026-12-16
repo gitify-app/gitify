@@ -59,12 +59,12 @@ export function sanitizeLegacy(patch: unknown): ConfigPatch {
       const value = source[key];
       if (section === 'filters' && Array.isArray(value)) {
         const items = [...new Set(value)].filter((item) =>
-          validate({ version: 1, filters: { [key]: [item] } }),
+          validate({ filters: { [key]: [item] } }),
         );
         if (items.length) {
           fields[key] = items;
         }
-      } else if (value !== undefined && validate({ version: 1, [section]: { [key]: value } })) {
+      } else if (value !== undefined && validate({ [section]: { [key]: value } })) {
         fields[key] = value;
       }
     }

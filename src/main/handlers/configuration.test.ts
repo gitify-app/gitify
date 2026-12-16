@@ -59,7 +59,9 @@ it('round trips edits, forwards changes to live windows and stops watching on qu
   expect(handlers.get(EVENTS.CONFIG_RELOAD)!()).toMatchObject({
     config: { settings: { theme: 'LIGHT' } },
   });
-  expect(handlers.get(EVENTS.CONFIG_RESET)!()).toMatchObject({ config: { version: 1 } });
+  expect(handlers.get(EVENTS.CONFIG_RESET)!()).toMatchObject({
+    config: { $schema: expect.stringContaining('/main/src/shared/config.schema.json') },
+  });
   service.setLanguage('zh-Hans');
   expect(send).toHaveBeenCalledWith(
     EVENTS.CONFIG_CHANGED,
