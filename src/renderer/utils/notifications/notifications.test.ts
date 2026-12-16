@@ -4,6 +4,7 @@ import {
   mockGitHubEnterpriseServerAccount,
 } from '../../__mocks__/account-mocks';
 import {
+  mockGitifyNotification,
   mockGitifyNotificationForRepoName,
   mockPartialGitifyNotification,
   mockSingleAccountNotifications,
@@ -16,11 +17,14 @@ import {
   type GitifyNotification,
   GroupBy,
   type Link,
+  type ReviewRequestType,
 } from '../../types';
 
+import { getErrorDetails } from '../core/errors';
 import * as apiClient from '../forges/github/client';
 import { GITHUB_API_MERGE_BATCH_SIZE } from '../forges/github/enrich';
 import {
+  carryForwardReviewRequestTypes,
   clearEnrichmentCache,
   enrichNotifications,
   getNotificationCount,
@@ -378,6 +382,124 @@ describe('renderer/utils/notifications/notifications.ts', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('carryForwardReviewRequestTypes', () => {
+    const buildAccountNotifications = (
+      reviewRequested: ReviewRequestType[] | undefined,
+      id = '1',
+    ): AccountNotifications => ({
+      account: mockGitHubCloudAccount,
+      error: null,
+      notifications: [
+        {
+          ...mockGitifyNotification,
+          id,
+          reason: { ...mockGitifyNotification.reason, code: 'review_requested' },
+          subject: { ...mockGitifyNotification.subject, type: 'PullRequest', reviewRequested },
+        },
+      ],
+    });
+
+    it('keeps the classification the notification arrived with once the request clears', () => {
+      const previous = [buildAccountNotifications(['team'])];
+      const next = [buildAccountNotifications([])];
+
+      const result = carryForwardReviewRequestTypes(previous, next);
+
+      expect(result[0].notifications[0].subject.reviewRequested).toEqual(['team']);
+    });
+
+    it('keeps the fresh classification when the fetch still has one', () => {
+      const previous = [buildAccountNotifications(['team'])];
+      const next = [buildAccountNotifications(['direct'])];
+
+      const result = carryForwardReviewRequestTypes(previous, next);
+
+      expect(result[0].notifications[0].subject.reviewRequested).toEqual(['direct']);
+    });
+
+    it('leaves a notification that was never a review request alone', () => {
+      const previous = [buildAccountNotifications([])];
+      const next = [buildAccountNotifications([])];
+
+      const result = carryForwardReviewRequestTypes(previous, next);
+
+      expect(result[0].notifications[0].subject.reviewRequested).toEqual([]);
+    });
+
+    it('returns the fresh result untouched when there is no previous data', () => {
+      const next = [buildAccountNotifications([])];
+
+      expect(carryForwardReviewRequestTypes(undefined, next)).toBe(next);
+    });
+
+    it('ignores a team request observed on an unrelated mention', () => {
+      const previous = buildAccountNotifications(['team']);
+      previous.notifications[0].reason.code = 'mention';
+      const next = [buildAccountNotifications([])];
+      expect(carryForwardReviewRequestTypes([previous], next)).toEqual(next);
+    });
+
+    it('forgets a request when a successful poll omits the thread', () => {
+      const previous = [buildAccountNotifications(['team'])];
+      const absent = carryForwardReviewRequestTypes(previous, [
+        buildAccountNotifications([], 'another'),
+      ]);
+      const next = [buildAccountNotifications([])];
+      expect(carryForwardReviewRequestTypes(absent, next)).toEqual(next);
+    });
+
+    it('retains only the failed account’s requests when another account clears its inbox', () => {
+      const first = buildAccountNotifications(['team']);
+      const second = {
+        ...buildAccountNotifications(['direct']),
+        account: mockGitHubEnterpriseServerAccount,
+      };
+      const interrupted = carryForwardReviewRequestTypes(
+        [first, second],
+        [
+          { account: second.account, error: null, notifications: [] },
+          {
+            account: first.account,
+            error: getErrorDetails('NETWORK'),
+            notifications: [],
+            transportFailure: true,
+          },
+        ],
+      );
+      expect(interrupted[1].transportFailure).toBe(true);
+      expect(interrupted[1].notifications).toEqual([]);
+
+      const recovered = carryForwardReviewRequestTypes(interrupted, [
+        buildAccountNotifications([]),
+        { ...buildAccountNotifications([]), account: second.account },
+      ]);
+      expect(recovered[0].notifications[0].subject.reviewRequested).toEqual(['team']);
+      expect(recovered[1].notifications[0].subject.reviewRequested).toEqual([]);
+      expect(recovered[0].reviewRequestsBeforeError).toBeUndefined();
+    });
+
+    it('does not carry a classification across accounts', () => {
+      const previous: AccountNotifications[] = [
+        buildAccountNotifications(['team']),
+        {
+          ...buildAccountNotifications([]),
+          account: mockGitHubEnterpriseServerAccount,
+        },
+      ];
+      const next: AccountNotifications[] = [
+        buildAccountNotifications([]),
+        {
+          ...buildAccountNotifications([]),
+          account: mockGitHubEnterpriseServerAccount,
+        },
+      ];
+
+      const result = carryForwardReviewRequestTypes(previous, next);
+
+      expect(result[1].notifications[0].subject.reviewRequested).toEqual([]);
     });
   });
 });

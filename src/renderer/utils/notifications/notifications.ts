@@ -39,6 +39,61 @@ export function getUnreadNotificationCount(accountNotifications: AccountNotifica
   );
 }
 
+/**
+ * A completed review disappears from the open requests on the PR. Keep its
+ * last known type only while the same thread still reports a review request.
+ */
+export function carryForwardReviewRequestTypes(
+  previous: AccountNotifications[] | undefined,
+  next: AccountNotifications[],
+): AccountNotifications[] {
+  if (!previous?.length) {
+    return next;
+  }
+
+  const byAccount = new Map(previous.map((group) => [getAccountUUID(group.account), group]));
+
+  return next.map((group) => {
+    const prior = byAccount.get(getAccountUUID(group.account));
+    if (!prior) {
+      return group;
+    }
+
+    const requests = new Map(prior.reviewRequestsBeforeError);
+    for (const { id, reason, subject } of prior.notifications) {
+      if (reason.code === 'review_requested' && subject.reviewRequested?.length) {
+        requests.set(id, subject.reviewRequested);
+      }
+    }
+
+    if (!requests.size) {
+      return group;
+    }
+
+    // Only a successful list can tell us that a thread has disappeared.
+    if (group.error) {
+      return { ...group, reviewRequestsBeforeError: [...requests] };
+    }
+
+    return {
+      ...group,
+      notifications: group.notifications.map((notification) => {
+        const { id, reason, subject } = notification;
+        const reviewRequested = requests.get(id);
+        if (
+          reason.code !== 'review_requested' ||
+          subject.reviewRequested?.length ||
+          !reviewRequested
+        ) {
+          return notification;
+        }
+
+        return { ...notification, subject: { ...subject, reviewRequested } };
+      }),
+    };
+  });
+}
+
 function getNotifications(accounts: Account[]) {
   return accounts.map((account) => {
     return {

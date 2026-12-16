@@ -19,6 +19,7 @@ import {
   filterDetailedNotifications,
 } from '../../utils/notifications/filters/filter';
 import {
+  carryForwardReviewRequestTypes,
   getAllNotifications,
   getNotificationCount,
   getUnreadNotificationCount,
@@ -159,7 +160,16 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
   } = useQuery<AccountNotifications[], Error>({
     queryKey: notificationsQueryKey,
 
-    queryFn: fetchNotificationsWithReconnect,
+    queryFn: async (context) => {
+      const next = await fetchNotificationsWithReconnect(context);
+
+      // Keep the review-request classification each notification arrived with, so
+      // it survives the fetch that finds the request no longer open.
+      return carryForwardReviewRequestTypes(
+        context.client.getQueryData<AccountNotifications[]>(context.queryKey),
+        next,
+      );
+    },
 
     // Apply filters as a transformation on the cached data
     // This allows filter changes to instantly update without refetching

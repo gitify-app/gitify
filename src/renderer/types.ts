@@ -189,6 +189,8 @@ export interface AccountNotifications {
   error: GitifyError | null;
   /** A rejected fetch, distinct from an HTTP error response. */
   transportFailure?: boolean;
+  /** Only on failed polls. Retain the last known review types without stale inbox rows. */
+  reviewRequestsBeforeError?: [threadId: string, types: ReviewRequestType[]][];
 }
 
 export interface GitifyUser {
