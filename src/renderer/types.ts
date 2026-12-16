@@ -187,6 +187,8 @@ export interface AccountNotifications {
   account: Account;
   notifications: GitifyNotification[];
   error: GitifyError | null;
+  /** A rejected fetch, distinct from an HTTP error response. */
+  transportFailure?: boolean;
 }
 
 export interface GitifyUser {

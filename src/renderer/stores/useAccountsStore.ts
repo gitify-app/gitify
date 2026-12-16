@@ -6,11 +6,12 @@ import type { GitHubCliIdentity } from '../../shared/events';
 import { Constants } from '../constants';
 
 import type { Account, ClientID, Forge, Hostname, Token } from '../types';
-import type { AuthMethod } from '../utils/auth/types';
+import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 import type { AccountsState, AccountsStore } from './types';
 
 import i18n from '../i18n';
 import { sanitizeCliIdentity } from '../utils/auth/identity';
+import { assertAuthActive } from '../utils/auth/lifecycle';
 import { externallyManagedScopes, hasRequiredScopes } from '../utils/auth/scopes';
 import { getAccountUUID, refreshAccount } from '../utils/auth/utils';
 import { rendererLogError, rendererLogInfo, rendererLogWarn, toError } from '../utils/core/logger';
@@ -111,8 +112,11 @@ const useAccountsStore = create<AccountsStore>()(
         username?: string,
         clientId?: ClientID,
         cliIdentity?: GitHubCliIdentity,
+        options?: AccountCreationOptions,
       ) => {
+        assertAuthActive(options);
         const encryptedToken = (await encryptValue(token)) as Token;
+        assertAuthActive(options);
 
         let newAccount: Account = {
           forge,
@@ -126,7 +130,8 @@ const useAccountsStore = create<AccountsStore>()(
           user: null, // Will be updated during the refresh call below
         };
 
-        newAccount = await refreshAccount(newAccount);
+        newAccount = await refreshAccount(newAccount, options);
+        assertAuthActive(options);
         const adapter = getAdapter(forge);
         const isCliAccount = method === adapter.cliAuth?.authMethod;
         const managedScopes = isCliAccount ? externallyManagedScopes(newAccount) : undefined;
@@ -163,11 +168,14 @@ const useAccountsStore = create<AccountsStore>()(
         };
         const existingAccountIndex = accounts.findIndex(replacesAccount);
         const existingAccount = accounts[existingAccountIndex];
+        const replacedAccounts = accounts.filter(replacesAccount);
 
+        // No await between this check and mutation: this is the commit boundary.
+        assertAuthActive(options);
         if (existingAccount) {
           newAccount.hostname = existingAccount.hostname;
           // Drop any forge-specific HTTP client cache so the new token is used.
-          for (const account of accounts.filter(replacesAccount)) {
+          for (const account of replacedAccounts) {
             getAccountAdapter(account).onAccountTokenChange?.();
           }
 
@@ -188,6 +196,7 @@ const useAccountsStore = create<AccountsStore>()(
         } else {
           set({ accounts: [...accounts, newAccount] });
         }
+        options?.onCommit?.(replacedAccounts);
       },
 
       refreshAccount: async (account: Account): Promise<Account> => {

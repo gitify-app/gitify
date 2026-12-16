@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
-import { type QueryKey, useQuery } from '@tanstack/react-query';
+import { type QueryFunctionContext, type QueryKey, useQuery } from '@tanstack/react-query';
 
 import { Constants } from '../../constants';
 
@@ -59,7 +59,11 @@ function keepNonEmptyPreviousData(
     : undefined;
 }
 
-async function fetchNotificationsWithReconnect() {
+function allAccountsLostConnection(data: AccountNotifications[] = []) {
+  return data.length > 0 && data.every((group) => group.transportFailure);
+}
+
+async function fetchNotificationsWithReconnect({ client, queryKey }: QueryFunctionContext) {
   const connectionAtStart = getNetworkStatus();
   const hasReconnected = () => {
     const currentConnection = getNetworkStatus();
@@ -67,8 +71,11 @@ async function fetchNotificationsWithReconnect() {
   };
 
   try {
-    const notifications = await getAllNotifications();
-    if (!doesAllAccountsHaveErrors(notifications) || !hasReconnected()) {
+    const retrying =
+      usePowerStateStore.getState().recoveringSince !== undefined &&
+      allAccountsLostConnection(client.getQueryData<AccountNotifications[]>(queryKey));
+    const notifications = await getAllNotifications({ retrying });
+    if (!allAccountsLostConnection(notifications) || !hasReconnected()) {
       return notifications;
     }
   } catch (error) {
@@ -79,7 +86,7 @@ async function fetchNotificationsWithReconnect() {
 
   // TanStack reuses the in-flight request on reconnect. If that request failed,
   // make one fresh attempt before committing a failed result to the cache.
-  return getAllNotifications();
+  return getAllNotifications({ retrying: true });
 }
 
 /**
@@ -92,11 +99,12 @@ async function fetchNotificationsWithReconnect() {
  * entry but schedule nothing. See `useNotificationsHost`.
  */
 export const useNotificationsQuery = ({ poll }: { poll: boolean }): NotificationsQueryResult => {
-  const { isOnline: isNetworkOnline, reconnectedAt } = useNetworkStatus();
+  const { isOnline: isNetworkOnline } = useNetworkStatus();
 
   // Account store values
   const accounts = useAccountsStore((s) => s.accounts);
   const isPowerActive = usePowerStateStore((s) => s.isActive);
+  const recoveringSince = usePowerStateStore((s) => s.recoveringSince);
 
   // Filter store values
   const includeSearchTokens = useFiltersStore((s) => s.includeSearchTokens);
@@ -153,7 +161,7 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
     queryKey: notificationsQueryKey,
 
     queryFn: async (context) => {
-      const next = await fetchNotificationsWithReconnect();
+      const next = await fetchNotificationsWithReconnect(context);
 
       // Keep the review-request classification each notification arrived with, so
       // it survives the fetch that finds the request no longer open.
@@ -183,7 +191,22 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
     // interval is re-evaluated after each fetch so it stretches to the latest
     // server-recommended minimum (`X-Poll-Interval`) when required.
     refetchInterval:
-      poll && isPowerActive ? () => computeRefetchIntervalMs(fetchIntervalMs, accounts) : false,
+      poll && isPowerActive
+        ? ({ state }) => {
+            // Account failures are resolved query data, so Query's retry option
+            // never sees them. Don't schedule a retry past the recovery deadline.
+            if (
+              recoveringSince !== undefined &&
+              Date.now() + Constants.NOTIFICATION_RECOVERY_POLL_MS <
+                recoveringSince + Constants.NOTIFICATION_RECOVERY_WINDOW_MS &&
+              state.status === 'success' &&
+              allAccountsLostConnection(state.data)
+            ) {
+              return Constants.NOTIFICATION_RECOVERY_POLL_MS;
+            }
+            return computeRefetchIntervalMs(fetchIntervalMs, accounts);
+          }
+        : false,
     refetchOnMount: poll,
     // Retry an errored result on reconnect even if it's still fresh. Successful
     // results retain the usual stale-time guard.
@@ -208,7 +231,32 @@ export const useNotificationsQuery = ({ poll }: { poll: boolean }): Notification
   // Query keeps the previous result during a refetch. Use the same timestamps
   // for every observer, including one mounted halfway through the reconnect.
   const lastResultAt = isError ? errorUpdatedAt : dataUpdatedAt;
-  const isRecovering = reconnectedAt !== undefined && lastResultAt < reconnectedAt;
+  const isRecovering =
+    recoveringSince !== undefined &&
+    (lastResultAt < recoveringSince || (!isError && allAccountsLostConnection(notifications)));
+
+  // Only the host expires the shared window. A stalled request may never
+  // produce another query update to release the cached error.
+  useEffect(() => {
+    if (!poll || recoveringSince === undefined) {
+      return;
+    }
+    const finish = () => {
+      if (usePowerStateStore.getState().recoveringSince === recoveringSince) {
+        usePowerStateStore.setState({ recoveringSince: undefined });
+      }
+    };
+    if (!isRecovering) {
+      finish();
+      return;
+    }
+    const timer = setTimeout(
+      finish,
+      Math.max(0, recoveringSince + Constants.NOTIFICATION_RECOVERY_WINDOW_MS - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [poll, recoveringSince, isRecovering]);
+
   const status = deriveStatus({
     isNetworkOnline,
     isLoading,

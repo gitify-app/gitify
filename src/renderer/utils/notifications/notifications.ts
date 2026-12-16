@@ -9,7 +9,7 @@ import type {
   ReviewRequestType,
 } from '../../types';
 
-import { determineFailureType } from '../api/errors';
+import { determineFailureType, isFetchFailure, NotificationPageError } from '../api/errors';
 import { getAccountUUID } from '../auth/utils';
 import { rendererLogError, toError } from '../core/logger';
 import { getAccountAdapter, getAdapter } from '../forges/registry';
@@ -126,7 +126,9 @@ function getNotifications(accounts: Account[]) {
  *
  * @returns A promise that resolves to an array of account notifications.
  */
-export async function getAllNotifications(): Promise<AccountNotifications[]> {
+export async function getAllNotifications({ retrying = false } = {}): Promise<
+  AccountNotifications[]
+> {
   const accountNotifications: AccountNotifications[] = await Promise.all(
     getNotifications(useAccountsStore.getState().accounts)
       .filter((response) => !!response)
@@ -157,16 +159,23 @@ export async function getAllNotifications(): Promise<AccountNotifications[]> {
             error: null,
           };
         } catch (err) {
-          rendererLogError(
-            'getAllNotifications',
-            'error occurred while fetching account notifications',
-            toError(err),
-          );
+          const partial = err instanceof NotificationPageError;
+          const error = toError(partial ? err.cause : err);
+          const transportFailure = !partial && isFetchFailure(error);
+          // Log the initial outage without repeating it on each short poll.
+          if (!retrying || !transportFailure) {
+            rendererLogError(
+              'getAllNotifications',
+              'error occurred while fetching account notifications',
+              error,
+            );
+          }
 
           return {
             account: accountNotifications.account,
             notifications: [],
-            error: determineFailureType(toError(err)),
+            error: determineFailureType(error),
+            transportFailure,
           };
         }
       }),

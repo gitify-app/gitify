@@ -1,4 +1,15 @@
-import type { ClientID, Forge, Hostname, Token } from '../../types';
+import type { Account, ClientID, Forge, Hostname, Token } from '../../types';
+
+/** Cancellation and an absolute deadline for a single authentication operation. */
+export interface AuthOperationOptions {
+  signal?: AbortSignal;
+  deadline?: number;
+}
+
+/** Called synchronously after a valid account commit; cancellation cannot undo it. */
+export interface AccountCreationOptions extends AuthOperationOptions {
+  onCommit?: (replacedAccounts: Account[]) => void;
+}
 
 export type AuthMethod =
   | 'Gitify OAuth App'
