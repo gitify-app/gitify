@@ -5,9 +5,10 @@ import { RequestError } from '@octokit/request-error';
 import { Constants } from '../../../constants';
 
 import type { ClientID, Hostname, Token } from '../../../types';
-import type { DeviceFlowSession } from '../../auth/types';
+import type { AuthOperationOptions, DeviceFlowSession } from '../../auth/types';
 
 import i18n from '../../../i18n';
+import { assertAuthActive, DeviceFlowExpiredError } from '../../auth/lifecycle';
 import { getRecommendedScopeNames } from '../../auth/scopeNames';
 import { rendererLogError, toError } from '../../core/logger';
 import { getGitHubAuthBaseUrl } from './auth';
@@ -16,6 +17,7 @@ type DeviceFlowErrorResponse = {
   error: string;
   error_description: string;
   error_uri: string;
+  interval?: number;
 };
 
 /**
@@ -28,21 +30,40 @@ type DeviceFlowErrorResponse = {
  * @param scopes - Array of scope names to request. Defaults to recommended (full) scopes.
  * @param clientId - The OAuth app client ID to authorize with. Defaults to Gitify's
  *                   own preconfigured app; a user-supplied custom app passes its own.
+ * @param options - Cancellation and deadline for this request only.
  * @returns The device flow session data.
  */
 export async function startGitHubDeviceFlow(
   hostname: Hostname = Constants.GITHUB_HOSTNAME,
   scopes: string[] = getRecommendedScopeNames(),
   clientId: ClientID = Constants.OAUTH_DEVICE_FLOW_CLIENT_ID,
+  options?: AuthOperationOptions,
 ): Promise<DeviceFlowSession> {
+  assertAuthActive(options);
   const deviceCode = await createDeviceCode({
     clientType: 'oauth-app' as const,
     clientId: clientId,
     scopes: scopes,
     request: request.defaults({
       baseUrl: getGitHubAuthBaseUrl(hostname).toString(),
+      request: { signal: options?.signal },
     }),
+  }).catch((error: unknown) => {
+    assertAuthActive(options);
+    throw error;
   });
+  assertAuthActive(options);
+  const { interval, expires_in: expiresIn } = deviceCode.data;
+  const expiresAt = Date.now() + expiresIn * 1000;
+  if (
+    !Number.isFinite(interval) ||
+    interval <= 0 ||
+    !Number.isFinite(expiresIn) ||
+    expiresIn <= 0 ||
+    !Number.isFinite(expiresAt)
+  ) {
+    throw new Error('Invalid device authorization timing');
+  }
 
   return {
     hostname: hostname,
@@ -50,8 +71,8 @@ export async function startGitHubDeviceFlow(
     deviceCode: deviceCode.data.device_code,
     userCode: deviceCode.data.user_code,
     verificationUri: deviceCode.data.verification_uri,
-    intervalSeconds: deviceCode.data.interval,
-    expiresAt: Date.now() + deviceCode.data.expires_in * 1000,
+    intervalSeconds: interval,
+    expiresAt,
   } as DeviceFlowSession;
 }
 
@@ -111,9 +132,14 @@ export function describeDeviceFlowStartError(
  * Throws for any other error.
  *
  * @param session - The active device flow session.
+ * @param options - Cancellation and deadline for this request only.
  * @returns The access token when granted, or `null` when still pending.
  */
-export async function pollGitHubDeviceFlow(session: DeviceFlowSession): Promise<Token | null> {
+export async function pollGitHubDeviceFlow(
+  session: DeviceFlowSession,
+  options?: AuthOperationOptions,
+): Promise<Token | null> {
+  assertAuthActive(options);
   try {
     const { authentication } = await exchangeDeviceCode({
       clientType: 'oauth-app' as const,
@@ -121,22 +147,35 @@ export async function pollGitHubDeviceFlow(session: DeviceFlowSession): Promise<
       code: session.deviceCode,
       request: request.defaults({
         baseUrl: getGitHubAuthBaseUrl(session.hostname).toString(),
+        request: { signal: options?.signal },
       }),
     });
 
+    assertAuthActive(options);
     return authentication.token as Token;
   } catch (err) {
+    // Octokit can wrap a fetch/body-read abort; preserve the caller's reason.
+    assertAuthActive(options);
     if (err instanceof RequestError) {
-      const response = err.response?.data as DeviceFlowErrorResponse;
-      const errorCode = response.error;
+      const response = err.response?.data as DeviceFlowErrorResponse | undefined;
+      const errorCode = response?.error;
 
       if (errorCode === 'authorization_pending') {
         return null;
       }
 
       if (errorCode === 'slow_down') {
-        session.intervalSeconds += 5;
+        const reportedInterval = response?.interval;
+        session.intervalSeconds = Math.max(
+          session.intervalSeconds + 5,
+          typeof reportedInterval === 'number' && Number.isFinite(reportedInterval)
+            ? reportedInterval
+            : 0,
+        );
         return null;
+      }
+      if (errorCode === 'expired_token') {
+        throw new DeviceFlowExpiredError();
       }
     }
 

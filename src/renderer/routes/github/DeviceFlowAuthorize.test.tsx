@@ -1,5 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 
 import { RequestError } from '@octokit/request-error';
 
@@ -25,472 +24,312 @@ function createSession(): DeviceFlowSession {
   };
 }
 
+async function click(element: HTMLElement) {
+  await act(async () => {
+    fireEvent.click(element);
+  });
+}
+
 function expectInactiveAuthorization() {
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(screen.queryByTestId('device-user-code')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Open / })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Copy link' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
 }
 
 describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
-  const copyToClipboardSpy = vi.spyOn(comms, 'copyToClipboard').mockResolvedValue();
-  const openExternalLinkSpy = vi.spyOn(comms, 'openExternalLink').mockImplementation(vi.fn());
+  const copy = vi.spyOn(comms, 'copyToClipboard').mockResolvedValue();
+  const open = vi.spyOn(comms, 'openExternalLink').mockImplementation(vi.fn());
+  const log = vi.spyOn(logger, 'rendererLogError').mockImplementation(vi.fn());
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const advance = async (ms = 5000) => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  };
+
+  it('renders scope choices without starting authorization and can cancel', async () => {
+    const start = vi.fn();
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, { loginWithDeviceFlowStart: start });
+    expect(screen.getByText('Receive notifications for:')).toBeInTheDocument();
+    expect(screen.getByText("Authorize Gitify's OAuth App")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Public Limited/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Public and Private/ })).toBeInTheDocument();
+    expect(start).not.toHaveBeenCalled();
+    await click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(navigateMock).toHaveBeenCalledExactlyOnceWith(-1);
+  });
+
+  it.each([
+    ['public', /^Public Limited/, ['notifications', 'read:user', 'public_repo']],
+    ['full', /Public and Private/, ['notifications', 'read:user', 'repo']],
+  ] as const)(
+    'starts with %s scope, copies the code, and opens the browser',
+    async (_choice, name, scopes) => {
+      const start = vi.fn().mockResolvedValue(createSession());
+      renderWithProviders(<GitHubDeviceFlowAuthorize />, { loginWithDeviceFlowStart: start });
+      await click(screen.getByRole('button', { name }));
+      expect(start).toHaveBeenCalledWith(
+        'github',
+        'github.com',
+        scopes,
+        undefined,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
+      expect(screen.getByTestId('device-user-code')).toHaveTextContent('USER-1234');
+      expect(copy).toHaveBeenCalledExactlyOnceWith('USER-1234');
+      expect(open).toHaveBeenCalledExactlyOnceWith('https://github.com/login/device');
+    },
+  );
 
   it('shows each active stage without restarting initialization or polling', async () => {
     const start = Promise.withResolvers<DeviceFlowSession>();
     const poll = Promise.withResolvers<Token | null>();
     const complete = Promise.withResolvers<void>();
-    const loginWithDeviceFlowStart = vi.fn().mockReturnValue(start.promise);
-    const loginWithDeviceFlowPoll = vi.fn().mockReturnValue(poll.promise);
-    const loginWithDeviceFlowComplete = vi.fn().mockReturnValue(complete.promise);
-
+    const startMock = vi.fn().mockReturnValue(start.promise);
+    const pollMock = vi.fn().mockReturnValue(poll.promise);
+    const completeMock = vi.fn().mockReturnValue(complete.promise);
     renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart,
-      loginWithDeviceFlowPoll,
-      loginWithDeviceFlowComplete,
+      loginWithDeviceFlowStart: startMock,
+      loginWithDeviceFlowPoll: pollMock,
+      loginWithDeviceFlowComplete: completeMock,
     });
-
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(loginWithDeviceFlowStart).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByTestId('device-scope-full'));
+    await click(screen.getByTestId('device-scope-full'));
     expect(screen.getByRole('status')).toHaveTextContent('Initializing authentication...');
-    expect(screen.queryByTestId('device-user-code')).not.toBeInTheDocument();
-    expect(loginWithDeviceFlowPoll).not.toHaveBeenCalled();
-
     await act(async () => start.resolve(createSession()));
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for authorization...');
-    expect(screen.getByTestId('device-user-code')).toHaveTextContent('USER-1234');
-    expect(loginWithDeviceFlowStart).toHaveBeenCalledTimes(1);
-    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
-
+    expect(pollMock).not.toHaveBeenCalled();
+    await advance();
     await act(async () => poll.resolve('access-token' as Token));
     expect(screen.getByRole('status')).toHaveTextContent('Setting up your account...');
     expect(screen.queryByTestId('device-user-code')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Open / })).not.toBeInTheDocument();
     expect(screen.queryByText('Waiting for authorization...')).not.toBeInTheDocument();
-    expect(loginWithDeviceFlowStart).toHaveBeenCalledTimes(1);
-    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
-    expect(loginWithDeviceFlowComplete).toHaveBeenCalledTimes(1);
     expect(navigateMock).not.toHaveBeenCalled();
-
     await act(async () => complete.resolve());
-    expectInactiveAuthorization();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(navigateMock).toHaveBeenCalledExactlyOnceWith('/');
-    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
+    expect(startMock).toHaveBeenCalledTimes(1);
+    expect(pollMock).toHaveBeenCalledTimes(1);
+    expect(completeMock).toHaveBeenCalledExactlyOnceWith(
+      'github',
+      'access-token',
+      'github.com',
+      undefined,
+      expect.objectContaining({ signal: expect.any(AbortSignal), onCommit: expect.any(Function) }),
+    );
   });
 
   it.each(['built-in', 'custom'] as const)(
-    'keeps %s authorization waiting static and actionable',
+    'keeps %s authorization static with working copy/open actions',
     async (method) => {
-      const session = createSession();
-      const clientId = method === 'custom' ? session.clientId : undefined;
-      const poll = Promise.withResolvers<Token | null>();
-      const loginWithDeviceFlowPoll = vi.fn().mockReturnValue(poll.promise);
-
+      const clientId = method === 'custom' ? ('custom-id' as ClientID) : undefined;
+      const poll = vi.fn().mockResolvedValue(null);
       renderWithProviders(<GitHubDeviceFlowAuthorize clientId={clientId} />, {
-        loginWithDeviceFlowStart: vi.fn().mockResolvedValue(session),
-        loginWithDeviceFlowPoll,
+        loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
+        loginWithDeviceFlowPoll: poll,
       });
-
-      await userEvent.click(screen.getByTestId('device-scope-full'));
-      await screen.findByTestId('device-user-code');
-      await act(async () => poll.resolve(null));
-
+      await click(screen.getByTestId('device-scope-full'));
+      await advance();
       expect(screen.getByRole('status')).toHaveTextContent('Waiting for authorization...');
       expect(screen.getByRole('status').querySelector('.animate-spin')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Copy device code' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Open GitHub.com' })).toBeInTheDocument();
-      expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
+      expect(screen.getByText('Continue on GitHub.com')).toBeInTheDocument();
+      copy.mockClear();
+      open.mockClear();
+      await click(screen.getByRole('button', { name: 'Copy device code' }));
+      expect(copy).toHaveBeenLastCalledWith('USER-1234');
+      await click(screen.getByRole('button', { name: 'Copy link' }));
+      expect(copy).toHaveBeenLastCalledWith('https://github.com/login/device');
+      await click(screen.getByRole('button', { name: 'Open GitHub.com' }));
+      expect(open).toHaveBeenCalledExactlyOnceWith('https://github.com/login/device');
+      expect(poll).toHaveBeenCalledTimes(1);
     },
   );
 
-  it('should render scope choice buttons', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    expect(screen.getByText('Receive notifications for:')).toBeInTheDocument();
-    expect(screen.getByText("Authorize Gitify's OAuth App")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^Public Limited/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Public and Private/ })).toBeInTheDocument();
-
-    // Device flow should not start until user makes a choice
-    expect(loginWithDeviceFlowStartMock).not.toHaveBeenCalled();
-  });
-
-  it('should start device flow with public scope when clicking Public', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-
-    expect(loginWithDeviceFlowStartMock).toHaveBeenCalledWith(
-      'github',
-      'github.com',
-      ['notifications', 'read:user', 'public_repo'],
-      undefined,
-    );
-
-    await screen.findByTestId('device-user-code');
-    expect(screen.getByRole('button', { name: /^Open / })).toBeInTheDocument();
-
-    // Verify auto-copy and auto-open were called
-    expect(copyToClipboardSpy).toHaveBeenCalledWith('USER-1234');
-    expect(openExternalLinkSpy).toHaveBeenCalledWith('https://github.com/login/device');
-  });
-
-  it('should start device flow with full scope when clicking Public and Private', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /Public and Private/ }));
-
-    expect(loginWithDeviceFlowStartMock).toHaveBeenCalledWith(
-      'github',
-      'github.com',
-      ['notifications', 'read:user', 'repo'],
-      undefined,
-    );
-
-    await screen.findByTestId('device-user-code');
-  });
-
-  it('should show status indicators after device flow starts', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-    await screen.findByTestId('device-user-code');
-
-    expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
-    expect(screen.getByText('Continue on GitHub.com')).toBeInTheDocument();
-    expect(screen.getByText('Waiting for authorization...')).toBeInTheDocument();
-  });
-
-  it('should open browser and copy link via footer buttons', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-    await screen.findByTestId('device-user-code');
-
-    // Reset spies to isolate button interactions
-    openExternalLinkSpy.mockClear();
-    copyToClipboardSpy.mockClear();
-
-    await userEvent.click(screen.getByRole('button', { name: /^Open / }));
-    expect(openExternalLinkSpy).toHaveBeenCalledWith('https://github.com/login/device');
-
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(copyToClipboardSpy).toHaveBeenCalledWith('https://github.com/login/device');
-  });
-
-  it('should copy user code to clipboard when clicking copy button', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-    await screen.findByTestId('device-user-code');
-
-    // Clear the auto-copy call from initialization
-    copyToClipboardSpy.mockClear();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Copy device code' }));
-
-    expect(copyToClipboardSpy).toHaveBeenCalledWith('USER-1234');
-  });
-
-  it('should handle device flow errors during initialization', async () => {
-    const rendererLogErrorSpy = vi.spyOn(logger, 'rendererLogError').mockImplementation(vi.fn());
-    const loginWithDeviceFlowStartMock = vi.fn().mockRejectedValueOnce(new Error('Network error'));
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /Public and Private/ }));
-
-    await screen.findByText(/Failed to start authentication/);
-    expect(rendererLogErrorSpy).toHaveBeenCalledTimes(1);
-    expectInactiveAuthorization();
-
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(navigateMock).toHaveBeenCalledExactlyOnceWith(-1);
-  });
-
   it('keeps authorization usable when copying fails', async () => {
-    copyToClipboardSpy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    copy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
     const loginWithDeviceFlowPoll = vi.fn().mockResolvedValue(null);
     renderWithProviders(<GitHubDeviceFlowAuthorize />, {
       loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
       loginWithDeviceFlowPoll,
     });
 
-    await userEvent.click(screen.getByTestId('device-scope-full'));
+    await click(screen.getByTestId('device-scope-full'));
     expect(screen.getByTestId('device-user-code')).toHaveTextContent('USER-1234');
     expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
     expect(screen.queryByTestId('login-errors')).not.toBeInTheDocument();
-    expect(openExternalLinkSpy).toHaveBeenCalledExactlyOnceWith('https://github.com/login/device');
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://github.com/login/device');
+    expect(log).not.toHaveBeenCalled();
+    await advance();
     expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
 
-    copyToClipboardSpy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    copy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    await click(screen.getByRole('button', { name: 'Copy link' }));
     expect(screen.getByText('https://github.com/login/device')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Copy device code' }));
+    await click(screen.getByRole('button', { name: 'Copy device code' }));
     expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
+  });
+
+  it('exposes the link while copying and announces the result in place', async () => {
+    const pending = Promise.withResolvers<void>();
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
+    });
+    await click(screen.getByTestId('device-scope-full'));
+    copy.mockReturnValueOnce(pending.promise);
+    await click(screen.getByRole('button', { name: 'Copy link' }));
+    const link = screen.getByText('https://github.com/login/device');
+    const feedback = link.closest('[aria-live="polite"]');
+    expect(feedback).toBeInTheDocument();
+    expect(link).toHaveClass('select-text');
+    await act(async () => pending.resolve());
+    expect(feedback).toHaveTextContent('Link copied to clipboard');
+    expect(link).not.toBeInTheDocument();
   });
 
   it('starts polling without waiting for a stalled clipboard write', async () => {
     const pending = Promise.withResolvers<void>();
-    copyToClipboardSpy.mockReturnValueOnce(pending.promise);
+    copy.mockReturnValueOnce(pending.promise);
     const loginWithDeviceFlowPoll = vi.fn().mockResolvedValue(null);
     renderWithProviders(<GitHubDeviceFlowAuthorize />, {
       loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
       loginWithDeviceFlowPoll,
     });
-    await userEvent.click(screen.getByTestId('device-scope-full'));
+    await click(screen.getByTestId('device-scope-full'));
+    await advance();
     expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await click(screen.getByRole('button', { name: 'Copy link' }));
     await act(async () => pending.resolve());
     expect(screen.getByText('Link copied to clipboard')).toBeInTheDocument();
     expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
   });
 
-  it('preserves actionable initialization guidance for a custom app', async () => {
-    vi.spyOn(logger, 'rendererLogError').mockImplementation(vi.fn());
+  it.each(['initialization', 'authorization', 'setup', 'expiry'] as const)(
+    'renders inactive %s feedback and Cancel',
+    async (stage) => {
+      const start = vi.fn().mockResolvedValue(createSession());
+      const poll = vi.fn().mockResolvedValue(null);
+      const complete = vi.fn();
+      const expected = {
+        initialization: 'Failed to start authentication. Please try again.',
+        authorization: 'Authentication failed. Please try again.',
+        setup: 'Failed to set up your account. Please start again.',
+        expiry: 'Device code expired. Please start again.',
+      }[stage];
+      if (stage === 'initialization') {
+        start.mockRejectedValueOnce(new Error('Network error'));
+      }
+      if (stage === 'authorization') {
+        poll.mockRejectedValueOnce(new Error('Access denied'));
+      }
+      if (stage === 'setup') {
+        poll.mockResolvedValueOnce('token');
+        complete.mockRejectedValueOnce(new Error('Profile lookup failed'));
+      }
+      if (stage === 'expiry') {
+        start.mockResolvedValueOnce({ ...createSession(), expiresAt: Date.now() - 1 });
+      }
+      renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+        loginWithDeviceFlowStart: start,
+        loginWithDeviceFlowPoll: poll,
+        loginWithDeviceFlowComplete: complete,
+      });
+      await click(screen.getByTestId('device-scope-full'));
+      await advance();
+      expect(screen.getByTestId('login-errors')).toHaveTextContent(expected);
+      expectInactiveAuthorization();
+      await click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(navigateMock).toHaveBeenCalledExactlyOnceWith(-1);
+    },
+  );
+
+  it('keeps feedback for the new code when an earlier copy resolves after retry', async () => {
+    const pending = Promise.withResolvers<void>();
+    copy
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    const start = vi
+      .fn()
+      .mockResolvedValueOnce({ ...createSession(), expiresAt: Date.now() + 1000 })
+      .mockResolvedValueOnce({ ...createSession(), userCode: 'NEW-CODE' });
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, { loginWithDeviceFlowStart: start });
+    await click(screen.getByTestId('device-scope-full'));
+    await advance(1000);
+    expectInactiveAuthorization();
+    await click(screen.getByRole('button', { name: 'Retry' }));
+    await act(async () => pending.resolve());
+    expect(screen.getByTestId('device-user-code')).toHaveTextContent('NEW-CODE');
+    expect(screen.getByText('Enter the code above manually.')).toBeInTheDocument();
+    expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
+  });
+
+  it('preserves custom-app initialization guidance and retries a fresh session', async () => {
     const error = Object.create(RequestError.prototype);
     error.response = { data: { error: 'device_flow_disabled' } };
-
+    const start = vi
+      .fn()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ ...createSession(), userCode: 'NEW-CODE' });
     renderWithProviders(
       <GitHubDeviceFlowAuthorize
         clientId={'custom-id' as ClientID}
         hostname={'github.example.com' as Hostname}
       />,
-      { loginWithDeviceFlowStart: vi.fn().mockRejectedValue(error) },
+      { loginWithDeviceFlowStart: start },
     );
-
-    await userEvent.click(screen.getByTestId('device-scope-full'));
-    expect(await screen.findByTestId('login-errors')).toHaveTextContent(
+    await click(screen.getByTestId('device-scope-full'));
+    expect(screen.getByTestId('login-errors')).toHaveTextContent(
       'https://github.example.com/settings/developers',
     );
     expectInactiveAuthorization();
+    await click(screen.getByRole('button', { name: 'Retry' }));
+    expect(screen.queryByTestId('login-errors')).not.toBeInTheDocument();
+    expect(screen.getByTestId('device-user-code')).toHaveTextContent('NEW-CODE');
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(start.mock.calls[1].slice(0, 4)).toEqual([
+      'github',
+      'github.example.com',
+      ['notifications', 'read:user', 'repo'],
+      'custom-id',
+    ]);
   });
 
-  it('shows an inactive setup failure when account completion rejects', async () => {
-    vi.spyOn(logger, 'rendererLogError').mockImplementation(vi.fn());
-    const complete = Promise.withResolvers<void>();
+  it.each(['initialization', 'authorization', 'setup'] as const)(
+    'shows retryable %s timeout feedback',
+    async (stage) => {
+      const never = new Promise<never>(() => {});
+      const start = vi.fn().mockResolvedValue(createSession());
+      const poll = vi.fn().mockReturnValue(never);
+      const complete = vi.fn().mockReturnValue(never);
+      if (stage === 'initialization') {
+        start.mockReturnValueOnce(never);
+      }
+      if (stage === 'setup') {
+        poll.mockResolvedValueOnce('token');
+      }
+      renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+        loginWithDeviceFlowStart: start,
+        loginWithDeviceFlowPoll: poll,
+        loginWithDeviceFlowComplete: complete,
+      });
+      await click(screen.getByTestId('device-scope-full'));
+      await advance(stage === 'setup' ? 65000 : 35000);
+      expect(screen.getByTestId('login-errors')).toHaveTextContent('timed out');
+      expectInactiveAuthorization();
+      expect(navigateMock).not.toHaveBeenCalled();
+    },
+  );
 
+  it('uses the re-authentication hostname and opens its settings link', async () => {
+    const start = vi.fn().mockResolvedValue(createSession());
     renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
-      loginWithDeviceFlowPoll: vi.fn().mockResolvedValue('access-token'),
-      loginWithDeviceFlowComplete: vi.fn().mockReturnValue(complete.promise),
-    });
-
-    await userEvent.click(screen.getByTestId('device-scope-full'));
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Setting up your account...'),
-    );
-    await act(async () => complete.reject(new Error('Profile lookup failed')));
-
-    expect(screen.getByTestId('login-errors')).toHaveTextContent(
-      'Failed to set up your account. Please start again.',
-    );
-    expectInactiveAuthorization();
-    expect(navigateMock).not.toHaveBeenCalled();
-  });
-
-  it('should navigate back on cancel from scope choice', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(navigateMock).toHaveBeenCalledWith(-1);
-  });
-
-  it('should complete login when poll returns a token', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-    const loginWithDeviceFlowPollMock = vi.fn().mockResolvedValueOnce('access-token');
-    const loginWithDeviceFlowCompleteMock = vi.fn().mockResolvedValueOnce(undefined);
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-      loginWithDeviceFlowPoll: loginWithDeviceFlowPollMock,
-      loginWithDeviceFlowComplete: loginWithDeviceFlowCompleteMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-
-    await waitFor(() => {
-      expect(loginWithDeviceFlowPollMock).toHaveBeenCalledTimes(1);
-      expect(loginWithDeviceFlowCompleteMock).toHaveBeenCalledWith(
-        'github',
-        'access-token',
-        'github.com',
-        undefined,
-      );
-      expect(navigateMock).toHaveBeenCalledWith('/');
-    });
-  });
-
-  it('should show an error when device flow poll fails', async () => {
-    const rendererLogErrorSpy = vi.spyOn(logger, 'rendererLogError').mockImplementation(vi.fn());
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-    const loginWithDeviceFlowPollMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('authorization denied'));
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-      loginWithDeviceFlowPoll: loginWithDeviceFlowPollMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Authentication failed. Please try again.')).toBeInTheDocument();
-      expect(rendererLogErrorSpy).toHaveBeenCalled();
-    });
-    expectInactiveAuthorization();
-  });
-
-  it('should show an error when the device code expires before authorization', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.com',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.com/login/device',
-      intervalSeconds: 5,
-      // Already expired so the poll loop exits immediately.
-      expiresAt: Date.now() - 1000,
-    });
-    const loginWithDeviceFlowPollMock = vi.fn();
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-      loginWithDeviceFlowPoll: loginWithDeviceFlowPollMock,
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: /^Public Limited/ }));
-
-    await waitFor(() => {
-      expect(screen.getByText('Device code expired. Please start again.')).toBeInTheDocument();
-      expect(loginWithDeviceFlowPollMock).not.toHaveBeenCalled();
-    });
-    expectInactiveAuthorization();
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(navigateMock).toHaveBeenCalledExactlyOnceWith(-1);
-  });
-
-  it('should pass the re-auth account hostname into device flow start', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.enterprise.example',
-      clientId: 'test-id',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.enterprise.example/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: loginWithDeviceFlowStartMock,
-      loginWithDeviceFlowPoll: vi.fn().mockResolvedValueOnce(null),
+      loginWithDeviceFlowStart: start,
       initialEntries: [
         {
           pathname: '/login/github/device-flow',
@@ -503,53 +342,13 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
         },
       ],
     });
-
-    await userEvent.click(screen.getByRole('button', { name: /Public and Private/ }));
-
-    expect(loginWithDeviceFlowStartMock).toHaveBeenCalledWith(
-      'github',
-      'github.enterprise.example',
-      ['notifications', 'read:user', 'repo'],
-      undefined,
+    await click(screen.getByTitle('GitHub → Developer Settings'));
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining(
+        'https://github.enterprise.example/settings/connections/applications/',
+      ),
     );
-  });
-
-  it('threads a custom client ID and hostname through the device flow', async () => {
-    const loginWithDeviceFlowStartMock = vi.fn().mockResolvedValueOnce({
-      hostname: 'github.example.com',
-      clientId: 'CUSTOM_CLIENT_ID_123',
-      deviceCode: 'device-code',
-      userCode: 'USER-1234',
-      verificationUri: 'https://github.example.com/login/device',
-      intervalSeconds: 5,
-      expiresAt: Date.now() + 900000,
-    });
-
-    renderWithProviders(
-      <GitHubDeviceFlowAuthorize
-        clientId={'CUSTOM_CLIENT_ID_123' as ClientID}
-        hostname={'github.example.com' as Hostname}
-      />,
-      { loginWithDeviceFlowStart: loginWithDeviceFlowStartMock },
-    );
-
-    await userEvent.click(screen.getByTestId('device-scope-full'));
-
-    expect(loginWithDeviceFlowStartMock).toHaveBeenCalledWith(
-      'github',
-      'github.example.com',
-      ['notifications', 'read:user', 'repo'],
-      'CUSTOM_CLIENT_ID_123',
-    );
-  });
-
-  it('should open the revoke-access developer settings link', async () => {
-    renderWithProviders(<GitHubDeviceFlowAuthorize />);
-
-    await userEvent.click(screen.getByTitle('GitHub → Developer Settings'));
-
-    expect(openExternalLinkSpy).toHaveBeenCalledWith(
-      expect.stringContaining('/settings/connections/applications/'),
-    );
+    await click(screen.getByTestId('device-scope-full'));
+    expect(start.mock.calls[0][1]).toBe('github.enterprise.example');
   });
 });
