@@ -10,13 +10,13 @@ const container = document.getElementById('root');
 const root = createRoot(container!);
 
 void initializeLanguage()
+  .catch((error) => {
+    rendererLogError('language', 'Unable to initialize application language', toError(error));
+  })
   .then(() =>
     root.render(
       <AppErrorBoundary>
         <App />
       </AppErrorBoundary>,
     ),
-  )
-  .catch((error) => {
-    rendererLogError('language', 'Unable to initialize application language', toError(error));
-  });
+  );

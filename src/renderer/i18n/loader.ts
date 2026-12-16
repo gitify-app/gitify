@@ -7,6 +7,8 @@ import { DEFAULT_LANGUAGE, type Language, SUPPORTED_LANGUAGES } from './types';
 // Locales
 import enTranslation from './locales/en.json';
 
+const LANGUAGE_STARTUP_TIMEOUT_MS = 2000;
+
 const locales: Record<Language, typeof enTranslation> = {
   en: enTranslation,
 };
@@ -37,8 +39,22 @@ i18n.on('languageChanged', (language) => {
  * @throws If the main process cannot provide its language state.
  */
 export async function initializeLanguage(): Promise<void> {
-  const { language } = await window.gitify.language.get();
-  await i18n.changeLanguage(language);
+  // Race only the read so a late reply cannot override a subsequent user choice.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const { language } = await Promise.race([
+      window.gitify.language.get(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Timed out waiting for the application language')),
+          LANGUAGE_STARTUP_TIMEOUT_MS,
+        );
+      }),
+    ]);
+    await i18n.changeLanguage(language);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Read the current language supplied by the main process. */
