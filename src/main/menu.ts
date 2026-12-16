@@ -84,6 +84,11 @@ export default class MenuBuilder {
       visible: false,
       click: () => {
         this.menubar.hideWindow();
+        // A native restore can leave electron-menubar thinking the popup is hidden.
+        const win = this.menubar.window;
+        if (win && !win.isDestroyed() && win.isVisible()) {
+          win.hide();
+        }
       },
     });
   }

@@ -56,7 +56,7 @@ vi.mock('./icons', () => ({
 
 vi.mock('./lifecycle', () => ({
   configureUserDataPath: vi.fn(() => calls.push('userData')),
-  configureWindowEvents: vi.fn(),
+  configureWindowEvents: vi.fn(() => calls.push('windowEvents')),
   handleProtocolURL: vi.fn(),
   initializeAppLifecycle: vi.fn(() => calls.push('lifecycle')),
   onFirstRunMaybe: vi.fn(),
@@ -94,7 +94,7 @@ describe('main/index.ts', () => {
   });
 
   it('configures user data, Ozone, and lifecycle handlers before Electron becomes ready', () => {
-    expect(calls).toEqual(['userData', 'ozone', 'lifecycle', 'whenReady']);
+    expect(calls).toEqual(['userData', 'ozone', 'lifecycle', 'windowEvents', 'whenReady']);
   });
 
   it('logs an error when Electron fails to become ready', async () => {
