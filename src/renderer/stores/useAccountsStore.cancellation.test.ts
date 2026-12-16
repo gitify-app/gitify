@@ -64,6 +64,7 @@ describe('account preparation cancellation', () => {
             'github',
             undefined,
             undefined,
+            undefined,
             { signal: controller.signal, deadline, onCommit },
           );
         const outcome = result.catch((error: unknown) => error);
@@ -103,6 +104,7 @@ describe('account preparation cancellation', () => {
         'github',
         undefined,
         undefined,
+        undefined,
         { deadline, onCommit },
       );
     const outcome = result.catch((error: unknown) => error);
@@ -124,6 +126,7 @@ describe('account preparation cancellation', () => {
         'test-token' as Token,
         mockGitHubCloudAccount.hostname,
         'github',
+        undefined,
         undefined,
         undefined,
         { signal: controller.signal, onCommit },
@@ -155,6 +158,7 @@ describe('account preparation cancellation', () => {
         'replacement' as Token,
         original.hostname,
         'github',
+        undefined,
         undefined,
         undefined,
         { signal: controller.signal },

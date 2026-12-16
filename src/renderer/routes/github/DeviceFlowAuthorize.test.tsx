@@ -139,7 +139,7 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
       expect(screen.getByRole('status')).toHaveTextContent('Waiting for authorization...');
       expect(screen.getByRole('status').querySelector('.animate-spin')).toBeNull();
       expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
-      expect(screen.getByText('Opened GitHub.com')).toBeInTheDocument();
+      expect(screen.getByText('Continue on GitHub.com')).toBeInTheDocument();
       copy.mockClear();
       open.mockClear();
       await click(screen.getByRole('button', { name: 'Copy device code' }));
@@ -151,6 +151,47 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
       expect(poll).toHaveBeenCalledTimes(1);
     },
   );
+
+  it('keeps authorization usable when copying fails', async () => {
+    copy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    const loginWithDeviceFlowPoll = vi.fn().mockResolvedValue(null);
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
+      loginWithDeviceFlowPoll,
+    });
+
+    await click(screen.getByTestId('device-scope-full'));
+    expect(screen.getByTestId('device-user-code')).toHaveTextContent('USER-1234');
+    expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('login-errors')).not.toBeInTheDocument();
+    expect(open).toHaveBeenCalledExactlyOnceWith('https://github.com/login/device');
+    expect(log).not.toHaveBeenCalled();
+    await advance();
+    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
+
+    copy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    await click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(screen.getByText('https://github.com/login/device')).toBeInTheDocument();
+    await click(screen.getByRole('button', { name: 'Copy device code' }));
+    expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
+  });
+
+  it('starts polling without waiting for a stalled clipboard write', async () => {
+    const pending = Promise.withResolvers<void>();
+    copy.mockReturnValueOnce(pending.promise);
+    const loginWithDeviceFlowPoll = vi.fn().mockResolvedValue(null);
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
+      loginWithDeviceFlowPoll,
+    });
+    await click(screen.getByTestId('device-scope-full'));
+    await advance();
+    expect(loginWithDeviceFlowPoll).toHaveBeenCalledTimes(1);
+    await click(screen.getByRole('button', { name: 'Copy link' }));
+    await act(async () => pending.resolve());
+    expect(screen.getByText('Link copied to clipboard')).toBeInTheDocument();
+    expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
+  });
 
   it.each(['initialization', 'authorization', 'setup', 'expiry'] as const)(
     'renders inactive %s feedback and Cancel',
@@ -191,18 +232,24 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
     },
   );
 
-  it('does not poll when clipboard initialization fails', async () => {
-    copy.mockRejectedValueOnce(new Error('Clipboard unavailable'));
-    const poll = vi.fn();
-    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
-      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
-      loginWithDeviceFlowPoll: poll,
-    });
+  it('keeps feedback for the new code when an earlier copy resolves after retry', async () => {
+    const pending = Promise.withResolvers<void>();
+    copy
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new Error('Clipboard unavailable'));
+    const start = vi
+      .fn()
+      .mockResolvedValueOnce({ ...createSession(), expiresAt: Date.now() + 1000 })
+      .mockResolvedValueOnce({ ...createSession(), userCode: 'NEW-CODE' });
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, { loginWithDeviceFlowStart: start });
     await click(screen.getByTestId('device-scope-full'));
+    await advance(1000);
     expectInactiveAuthorization();
-    expect(log).toHaveBeenCalledTimes(1);
-    expect(poll).not.toHaveBeenCalled();
-    expect(open).not.toHaveBeenCalled();
+    await click(screen.getByRole('button', { name: 'Retry' }));
+    await act(async () => pending.resolve());
+    expect(screen.getByTestId('device-user-code')).toHaveTextContent('NEW-CODE');
+    expect(screen.getByText('Enter the code above manually.')).toBeInTheDocument();
+    expect(screen.queryByText('Code copied to clipboard')).not.toBeInTheDocument();
   });
 
   it('preserves custom-app initialization guidance and retries a fresh session', async () => {

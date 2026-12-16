@@ -13,7 +13,8 @@ import {
 import { getAlternateScopeNames, getRecommendedScopeNames } from '../utils/auth/scopeNames';
 import { rendererLogError, toError } from '../utils/core/logger';
 import { getAdapter } from '../utils/forges/registry';
-import { copyToClipboard, openExternalLink } from '../utils/system/comms';
+import { openExternalLink } from '../utils/system/comms';
+import { useDeviceFlowClipboard } from './useDeviceFlowClipboard';
 import { useLogins } from './useLogins';
 
 export const DEVICE_FLOW_REQUEST_TIMEOUT_MS = 30_000;
@@ -40,6 +41,7 @@ interface DeviceFlowOptions {
 export function useDeviceFlow({ forge, hostname, clientId, onSuccess }: DeviceFlowOptions) {
   const { loginWithDeviceFlowStart, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete } =
     useLogins();
+  const { copy, copyStatus } = useDeviceFlowClipboard();
   const [state, setState] = useState<DeviceFlowState>({ phase: 'choosing' });
   const [inputs, setInputs] = useState({ forge, hostname, clientId });
   if (inputs.forge !== forge || inputs.hostname !== hostname || inputs.clientId !== clientId) {
@@ -93,11 +95,9 @@ export function useDeviceFlow({ forge, hostname, clientId, onSuccess }: DeviceFl
             new DeviceFlowExpiredError(),
           );
           const activeAuthorization = authorization;
-          await initialization.wait(() =>
-            activeAuthorization.wait(() => copyToClipboard(session.userCode)),
-          );
           initialization.check();
           authorization.check();
+          void copy(session, 'code');
           openExternalLink(session.verificationUri as Link);
           initialization.dispose();
           stage = 'waiting';
@@ -203,6 +203,7 @@ export function useDeviceFlow({ forge, hostname, clientId, onSuccess }: DeviceFl
       hostname,
       clientId,
       onSuccess,
+      copy,
       loginWithDeviceFlowStart,
       loginWithDeviceFlowPoll,
       loginWithDeviceFlowComplete,
@@ -215,7 +216,7 @@ export function useDeviceFlow({ forge, hostname, clientId, onSuccess }: DeviceFl
     }
   }, [start]);
 
-  return { state, start, retry, cancel };
+  return { state, start, retry, cancel, copy, copyStatus };
 }
 
 function describeFailure(

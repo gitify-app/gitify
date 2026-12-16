@@ -133,15 +133,15 @@ describe('device-flow attempt lifecycle', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('does not open the browser after cancellation during clipboard work', async () => {
+  it('ignores late clipboard errors after cancellation', async () => {
     const pending = Promise.withResolvers<void>();
     copy.mockReturnValueOnce(pending.promise);
     const { result } = mount();
     await act(async () => result.current.start('public'));
     await act(async () => result.current.cancel());
-    await act(async () => pending.resolve());
+    await act(async () => pending.reject(new Error('Clipboard unavailable')));
     expect(copy).toHaveBeenCalledTimes(1);
-    expect(open).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
     expect(poll).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -219,13 +219,15 @@ describe('device-flow attempt lifecycle', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('bounds a never-settling clipboard operation', async () => {
+  it('continues polling during a never-settling clipboard operation', async () => {
     copy.mockReturnValueOnce(new Promise(() => {}));
     const { result } = mount();
     await act(async () => result.current.start('full'));
     await advance(DEVICE_FLOW_REQUEST_TIMEOUT_MS);
-    expect(result.current.state.phase).toBe('failed');
-    expect(open).not.toHaveBeenCalled();
+    expect(result.current.state.phase).toBe('waiting');
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(poll).toHaveBeenCalledTimes(6);
+    await act(async () => result.current.cancel());
     expect(vi.getTimerCount()).toBe(0);
   });
 

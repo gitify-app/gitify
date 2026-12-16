@@ -25,7 +25,7 @@ import type { Account, ClientID, Forge, Hostname, Link } from '../../types';
 
 import { getAlternateScopeNames, getRecommendedScopeNames } from '../../utils/auth/scopeNames';
 import { getAdapter } from '../../utils/forges/registry';
-import { copyToClipboard, openExternalLink } from '../../utils/system/comms';
+import { openExternalLink } from '../../utils/system/comms';
 
 interface LocationState {
   account?: Account;
@@ -56,7 +56,7 @@ export function GitHubDeviceFlowAuthorize({
     reAuthAccount?.hostname ??
     Constants.GITHUB_HOSTNAME) as Hostname;
 
-  const { state, start, retry, cancel } = useDeviceFlow({
+  const { state, start, retry, cancel, copy, copyStatus } = useDeviceFlow({
     forge,
     hostname: resolvedHostname,
     clientId,
@@ -70,21 +70,9 @@ export function GitHubDeviceFlowAuthorize({
     void navigate(-1);
   };
 
-  const handleCopyUserCode = useCallback(async () => {
-    if (session?.userCode) {
-      await copyToClipboard(session.userCode);
-    }
-  }, [session]);
-
   const handleOpenBrowser = useCallback(() => {
     if (session?.verificationUri) {
       openExternalLink(session.verificationUri as Link);
-    }
-  }, [session]);
-
-  const handleCopyVerificationLink = useCallback(async () => {
-    if (session?.verificationUri) {
-      await copyToClipboard(session.verificationUri);
     }
   }, [session]);
 
@@ -107,6 +95,7 @@ export function GitHubDeviceFlowAuthorize({
         <Stack align="center" direction="horizontal" gap="condensed">
           <Text
             as="div"
+            className="select-text"
             data-testid="device-user-code"
             style={{
               fontSize: '32px',
@@ -120,22 +109,38 @@ export function GitHubDeviceFlowAuthorize({
           <IconButton
             aria-label={t('login.device.copy_code', 'Copy device code')}
             icon={CopyIcon}
-            onClick={handleCopyUserCode}
+            onClick={() => void copy(session, 'code')}
             size="small"
             variant="invisible"
           />
         </Stack>
 
         <Stack direction="vertical" gap="condensed">
-          <Stack align="center" direction="horizontal" gap="condensed">
-            <CheckCircleFillIcon size={16} />
-            <Text size="small">{t('login.device.code_copied', 'Code copied to clipboard')}</Text>
-          </Stack>
+          {(copyStatus === 'code' || copyStatus === 'link') && (
+            <Stack align="center" direction="horizontal" gap="condensed">
+              <CheckCircleFillIcon size={16} />
+              <Text size="small">
+                {copyStatus === 'code'
+                  ? t('login.device.code_copied', 'Code copied to clipboard')
+                  : t('login.device.link_copied', 'Link copied to clipboard')}
+              </Text>
+            </Stack>
+          )}
+          {copyStatus === 'manual-code' && (
+            <Text size="small">
+              {t('login.device.enter_code', 'Enter the code above manually.')}
+            </Text>
+          )}
+          {copyStatus === 'manual-link' && (
+            <Text className="select-text break-all" size="small">
+              {session.verificationUri}
+            </Text>
+          )}
 
           <Stack align="center" direction="horizontal" gap="condensed">
             <GlobeIcon size={16} />
             <Text size="small">
-              {t('login.device.opened', 'Opened {{hostname}}', {
+              {t('login.device.continue_on', 'Continue on {{hostname}}', {
                 hostname:
                   session.hostname === Constants.GITHUB_HOSTNAME ? 'GitHub.com' : session.hostname,
               })}
@@ -317,7 +322,11 @@ export function GitHubDeviceFlowAuthorize({
             })}
           </Button>
           <Stack direction="horizontal" gap="condensed">
-            <Button leadingVisual={LinkIcon} onClick={handleCopyVerificationLink} variant="default">
+            <Button
+              leadingVisual={LinkIcon}
+              onClick={() => void copy(session, 'link')}
+              variant="default"
+            >
               {t('login.device.copy_link', 'Copy link')}
             </Button>
             <Button data-testid="cancel-button" onClick={handleCancel} variant="default">
