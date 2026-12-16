@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { valid } from 'semver';
 import writeFileAtomic from 'write-file-atomic';
 
 import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/configuration';
@@ -16,7 +17,7 @@ function isGitifySchema(url: string): boolean {
     return false;
   }
   const ref = url.slice(SCHEMA_ROOT.length, -SCHEMA_PATH.length);
-  return ref === 'main' || /^v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?(?:\+[a-zA-Z0-9.-]+)?$/.test(ref);
+  return ref === 'main' || (ref.startsWith('v') && ref.trim() === ref && valid(ref) !== null);
 }
 
 export function configurationPath(
@@ -188,12 +189,12 @@ export class ConfigurationFile {
 
   private save(config: ConfigDocument): FileState {
     const text = serialize(config, this.schemaUrl);
-    if (Buffer.byteLength(text) > MAX_BYTES) {
-      return { ...this.state, error: 'write' };
-    }
     // Compare with the same schema hint so an upgrade alone never rewrites a dotfile.
     if (this.source !== undefined && serialize(this.state.config, this.schemaUrl) === text) {
       return this.state;
+    }
+    if (Buffer.byteLength(text) > MAX_BYTES) {
+      return { ...this.state, error: 'write' };
     }
     try {
       if (this.source === undefined) {
