@@ -8,6 +8,9 @@ import {
   mockGitHubEnterpriseServerAccount,
 } from '../__mocks__/account-mocks';
 
+import { connectConfiguration, useConfigurationStore } from '../stores/configuration';
+import useFiltersStore from '../stores/useFiltersStore';
+
 import { DesignLanguage, type SettingsState, Theme } from '../types';
 
 import i18n from '../i18n';
@@ -61,6 +64,64 @@ async function openDesignHelp(theme: Theme, designLanguage: DesignLanguage) {
 }
 
 describe('renderer/routes/Settings visual regression', () => {
+  beforeEach(async () => {
+    useConfigurationStore.setState({ snapshot: await window.gitify.configuration.initialize({}) });
+  });
+  afterEach(() => {
+    useConfigurationStore.setState(useConfigurationStore.getInitialState());
+  });
+
+  it('reloads a configuration file and recovers after an invalid external edit', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify.configuration, true);
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    onTestFinished(() => {
+      connection.dispose();
+    });
+    await connection.ready;
+    await scrollToTestId('configuration-file');
+    await page.getByRole('button', { name: 'Open file' }).click();
+    expect(bridge.open).toHaveBeenCalledOnce();
+    await page.getByRole('button', { name: 'Show in folder' }).click();
+    expect(bridge.reveal).toHaveBeenCalledOnce();
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    const publish = bridge.onChange.mock.calls[0][0];
+    publish({
+      ...snapshot,
+      revision: 2,
+      readOnly: true,
+      error: 'invalid',
+      detail: '/settings/theme',
+    });
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('/settings/theme');
+      expect(document.querySelector('[data-testid="select-theme"]')).toBeDisabled();
+      expect(document.querySelector('[data-testid="settings-reset"]')).toBeDisabled();
+    });
+    bridge.reload.mockResolvedValue({
+      ...snapshot,
+      revision: 3,
+      config: { version: 1, settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
+    });
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.DARK);
+      expect(document.querySelector('[data-testid="select-theme"]')).toBeEnabled();
+      expect(document.body.textContent).toContain('Configuration reloaded.');
+      expect(useFiltersStore.getState().reasons).toEqual(['mention']);
+    });
+    expect(bridge.update).not.toHaveBeenCalled();
+    bridge.reset.mockResolvedValue({ ...snapshot, revision: 4 });
+    await page.getByRole('button', { name: 'Reset file' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset file' }).click();
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.SYSTEM);
+      expect(useFiltersStore.getState().reasons).toEqual([]);
+    });
+  });
+
   it('sends a localized test banner with desktop alerts and sound disabled', async ({
     onTestFinished,
   }) => {
@@ -181,14 +242,18 @@ describe('renderer/routes/Settings visual regression', () => {
         expect(dialog?.textContent).toContain('Reset settings?');
       });
 
-      await expect(page.getByTestId('visual-root')).toMatchScreenshot(
-        `settings-reset-confirmation-${theme.toLowerCase()}-${designLanguage}`,
-      );
-
-      // `useConfirm` mounts a separate React root outside the visual tree, so
-      // dismiss it explicitly; otherwise it leaks into the next test.
-      await page.getByRole('button', { name: 'Cancel' }).click();
-      await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+      try {
+        expect(document.querySelector('.bg-gitify-footer')?.getBoundingClientRect().bottom).toBe(
+          window.innerHeight,
+        );
+        await expect(page.getByTestId('visual-root')).toMatchScreenshot(
+          `settings-reset-confirmation-${theme.toLowerCase()}-${designLanguage}`,
+        );
+      } finally {
+        // Primer mounts a separate root. Close it before the route and portal container unmount.
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+      }
     });
   });
 });
