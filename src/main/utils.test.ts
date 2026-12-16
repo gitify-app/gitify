@@ -50,7 +50,7 @@ vi.mock('../shared/logger', () => ({
 
 import { shell } from 'electron';
 
-import { isDevMode, openLogsDirectory, takeScreenshot } from './utils';
+import { isDevMode, openLogsDirectory, sanitizeExternalUrl, takeScreenshot } from './utils';
 
 function createMb() {
   return {
@@ -68,6 +68,31 @@ describe('main/utils', () => {
   describe('isDevMode', () => {
     it('returns false when app is packaged', () => {
       expect(isDevMode()).toBe(false);
+    });
+  });
+
+  describe('sanitizeExternalUrl', () => {
+    it.each([
+      ['https://example.com', 'https://example.com/'],
+      ['https://example.com/path?query=1#hash', 'https://example.com/path?query=1#hash'],
+      ['http://git.internal:3000/issues/42', 'http://git.internal:3000/issues/42'],
+    ])('allows and normalizes %s', (url, expected) => {
+      expect(sanitizeExternalUrl(url)).toBe(expected);
+    });
+
+    it.each([
+      'file:///etc/passwd',
+      'javascript:alert(1)',
+      'gitify:example',
+      'smb://example.com/share',
+      '//example.com',
+      '/relative/path',
+      'https://',
+      'https://user:password@example.com',
+      'not a url',
+      '',
+    ])('rejects %s', (url) => {
+      expect(sanitizeExternalUrl(url)).toBeNull();
     });
   });
 

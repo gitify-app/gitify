@@ -113,7 +113,7 @@ describe('main/menu.ts', () => {
     menuBuilder.buildMenu();
     menuBuilder.setWindowVisibility(true);
     menuBuilder.setCheckForUpdatesMenuEnabled(false);
-    menuBuilder.setUpdateAvailableMenuVisibility(true);
+    menuBuilder.setDownloadingUpdateMenuVisibility(true);
     await i18n.changeLanguage('en');
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls.at(-1)?.[0] as (TemplateItem & {
       visible?: boolean;
@@ -122,7 +122,7 @@ describe('main/menu.ts', () => {
     expect(template.find((item) => item.label === 'Show Gitify')?.visible).toBe(false);
     expect(template.find((item) => item.label === 'Hide Gitify')?.visible).toBe(true);
     expect(template.find((item) => item.label === 'Check for updates')?.enabled).toBe(false);
-    expect(template.find((item) => item.label === 'An update is available')?.visible).toBe(true);
+    expect(template.find((item) => item.label === 'Downloading update…')?.visible).toBe(true);
     expect(template.find((item) => item.label === 'Developer')?.submenu?.[0]).toMatchObject({
       role: 'reload',
       label: 'Reload',
@@ -138,7 +138,7 @@ describe('main/menu.ts', () => {
     menuBuilder.buildMenu();
     menuBuilder.setWindowVisibility(true);
     menuBuilder.setCheckForUpdatesMenuEnabled(false);
-    menuBuilder.setUpdateAvailableMenuVisibility(true);
+    menuBuilder.setDownloadingUpdateMenuVisibility(true);
     await i18n.changeLanguage('zh-Hans');
     const template = vi.mocked(Menu.buildFromTemplate).mock.calls.at(-1)?.[0] as (TemplateItem & {
       visible?: boolean;
@@ -147,7 +147,7 @@ describe('main/menu.ts', () => {
     expect(template.find((item) => item.label === '显示 Gitify')?.visible).toBe(false);
     expect(template.find((item) => item.label === '隐藏 Gitify')?.visible).toBe(true);
     expect(template.find((item) => item.label === '检查更新')?.enabled).toBe(false);
-    expect(template.find((item) => item.label === '有可用更新')?.visible).toBe(true);
+    expect(template.find((item) => item.label === '正在下载更新…')?.visible).toBe(true);
     expect(template.find((item) => item.label === '开发者')?.submenu?.[0]).toMatchObject({
       role: 'reload',
       label: '重新加载',
@@ -243,28 +243,28 @@ describe('main/menu.ts', () => {
     });
   });
 
-  describe('updateAvailableMenuItem', () => {
+  describe('downloadingUpdateMenuItem', () => {
     it('default menu configuration', () => {
-      const config = getMenuItemConfigByLabel('An update is available');
+      const config = getMenuItemConfigByLabel('Downloading update…');
 
       expect(config).toBeDefined();
-      expect(config?.label).toBe('An update is available');
+      expect(config?.label).toBe('Downloading update…');
       expect(config?.enabled).toBe(false);
       expect(config?.visible).toBe(false);
     });
 
     it('shows menu item', () => {
-      menuBuilder.setUpdateAvailableMenuVisibility(true);
+      menuBuilder.setDownloadingUpdateMenuVisibility(true);
 
       // oxlint-disable-next-line dot-notation -- This is a test
-      expect(menuBuilder['updateAvailableMenuItem'].visible).toBe(true);
+      expect(menuBuilder['downloadingUpdateMenuItem'].visible).toBe(true);
     });
 
     it('hides menu item', () => {
-      menuBuilder.setUpdateAvailableMenuVisibility(false);
+      menuBuilder.setDownloadingUpdateMenuVisibility(false);
 
       // oxlint-disable-next-line dot-notation -- This is a test
-      expect(menuBuilder['updateAvailableMenuItem'].visible).toBe(false);
+      expect(menuBuilder['downloadingUpdateMenuItem'].visible).toBe(false);
     });
   });
 
@@ -482,6 +482,21 @@ describe('main/menu.ts', () => {
       const cfg = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
       cfg?.click?.();
       expect(menubar.hideWindow).toHaveBeenCalled();
+    });
+
+    it('hides a popup restored outside electron-menubar without hiding twice', () => {
+      const popup = { isDestroyed: () => false, isVisible: vi.fn(), hide: vi.fn() };
+      Object.assign(menubar, { window: popup });
+      const hide = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
+
+      popup.isVisible.mockReturnValue(false);
+      hide?.click?.();
+      expect(popup.hide).not.toHaveBeenCalled();
+
+      popup.isVisible.mockReturnValue(true);
+      hide?.click?.();
+      expect(menubar.hideWindow).toHaveBeenCalledTimes(2);
+      expect(popup.hide).toHaveBeenCalledOnce();
     });
 
     it('developer submenu includes expected static accelerators', () => {

@@ -6,6 +6,7 @@
     "check_updates": "Check for updates",
     "developer": "Developer",
     "devtools": "Toggle Developer Tools",
+    "downloading_update": "Downloading update…",
     "hide": "Hide {{appName}}",
     "install_update": "Restart to install update",
     "logs": "View Application Logs",
@@ -16,7 +17,6 @@
     "reset": "Reset {{appName}}",
     "screenshot": "Take Screenshot",
     "show": "Show {{appName}}",
-    "update_available": "An update is available",
     "view_releases": "View releases",
     "website": "Visit Website"
   },

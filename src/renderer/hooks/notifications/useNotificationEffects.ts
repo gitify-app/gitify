@@ -11,9 +11,12 @@ import {
   NATIVE_NOTIFICATION_SUMMARY_ID,
 } from '../../../shared/nativeNotifications';
 
+import { Constants } from '../../constants';
+
 import {
   getNotificationFailureKey,
   useNotificationActionFailuresStore,
+  usePowerStateStore,
   useSettingsStore,
 } from '../../stores';
 
@@ -167,6 +170,17 @@ export const useNotificationEffects = ({
     }
 
     return window.gitify.onSystemWake(() => {
+      // Resume and unlock can arrive together. A reconnect alone can skip
+      // fresh data, so always allow the first explicit wake refetch.
+      const { lastWakeAt } = usePowerStateStore.getState();
+      const now = Date.now();
+      if (
+        lastWakeAt !== undefined &&
+        now - lastWakeAt < Constants.NOTIFICATION_RECOVERY_WINDOW_MS
+      ) {
+        return;
+      }
+      usePowerStateStore.setState({ recoveringSince: now, lastWakeAt: now });
       refetch({ cancelRefetch: false });
     });
   }, [enabled, refetch]);

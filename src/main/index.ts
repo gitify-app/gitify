@@ -69,8 +69,7 @@ if (attachAppLifecycle) {
       registerNativeNotificationHandlers(mb);
 
       attachAppLifecycle(mb, () => menuBuilder.buildMenu());
-      // The window exists at before-load; attach DevTools and visibility hooks before rendering.
-      mb.once('before-load', () => configureWindowEvents(mb, menuBuilder));
+      configureWindowEvents(mb, menuBuilder);
 
       // Application IPC handlers
       registerTrayHandlers(mb);

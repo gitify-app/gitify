@@ -30,7 +30,7 @@ export function Oops({ error, fullHeight = true, recovery }: Readonly<OopsProps>
 
   const err = error?.type ? getErrorDetails(error.type) : (error ?? getErrorDetails('UNKNOWN'));
 
-  const emoji = useMemo(() => randomElement(err.emojis), [err]);
+  const emoji = useMemo(() => randomElement(err.emojis), [err.emojis]);
 
   const errorActions = err.actions?.length
     ? err.actions.map((action) => (

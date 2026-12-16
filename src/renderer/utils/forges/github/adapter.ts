@@ -3,7 +3,7 @@ import { KeyIcon, MarkGithubIcon, PersonIcon, TerminalIcon } from '@primer/octic
 import { Constants, OAUTH_SCOPE } from '../../../constants';
 
 import type { Account, Link, RawGitifyNotification } from '../../../types';
-import type { AuthMethod } from '../../auth/types';
+import type { AuthMethod, AuthOperationOptions } from '../../auth/types';
 import type { ForgeAdapter, NotificationDisplayHelpers, RefreshAccountData } from '../types';
 
 import { isValidHostname } from '../../auth/identity';
@@ -17,7 +17,12 @@ import {
   isValidToken,
 } from './auth';
 import { githubCapabilities } from './capabilities';
-import { forgetGitHubCliToken, resolveGitHubCliToken } from './cli';
+import {
+  forgetGitHubCliTokens,
+  identifyGitHubCliIdentity,
+  listGitHubCliAccounts,
+  resolveGitHubCliToken,
+} from './cli';
 import {
   fetchAuthenticatedUserDetails,
   ignoreNotificationThreadSubscription,
@@ -33,14 +38,19 @@ import { getGitHubPlatform } from './platform';
 import { transformNotifications } from './transform';
 import { formatGitHubNotificationUser } from './users';
 
-async function fetchAuthenticatedUser(account: Account): Promise<RefreshAccountData> {
+async function fetchAuthenticatedUser(
+  account: Account,
+  options?: AuthOperationOptions,
+): Promise<RefreshAccountData> {
   if (account.method === 'GitHub CLI') {
     // Re-read the CLI so a `gh auth refresh` that widened the token's scopes is
     // reflected here; a merely rotated token is handled per request.
-    forgetGitHubCliToken(account.hostname);
+    forgetGitHubCliTokens(account.hostname);
   }
 
-  const response = await fetchAuthenticatedUserDetails(account);
+  const response = options
+    ? await fetchAuthenticatedUserDetails(account, options)
+    : await fetchAuthenticatedUserDetails(account);
   const user = response.data;
   const headers = response.headers as Record<string, string | undefined>;
 
@@ -147,7 +157,9 @@ export const githubAdapter: ForgeAdapter = {
 
   cliAuth: {
     authMethod: 'GitHub CLI',
+    listAccounts: listGitHubCliAccounts,
     resolveToken: resolveGitHubCliToken,
+    identify: identifyGitHubCliIdentity,
   },
 
   accountOps: {
@@ -156,7 +168,7 @@ export const githubAdapter: ForgeAdapter = {
     fetchAuthenticatedUser,
     onAccountTokenChange: (account) => {
       clearOctokitClientCacheForAccount(account);
-      forgetGitHubCliToken(account.hostname);
+      forgetGitHubCliTokens(account.hostname);
     },
     listNotifications,
     markThreadAsRead: async (account, threadId) => {

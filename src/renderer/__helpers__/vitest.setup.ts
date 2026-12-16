@@ -137,7 +137,7 @@ beforeEach(async () => {
   resetHookMocks();
 
   const { usePowerStateStore, useShortcutRegistrationStore } = await import('../stores');
-  usePowerStateStore.setState({ isActive: true });
+  usePowerStateStore.setState(usePowerStateStore.getInitialState(), true);
   useShortcutRegistrationStore.getState().reset();
 });
 

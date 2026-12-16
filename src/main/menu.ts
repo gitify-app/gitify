@@ -15,7 +15,7 @@ import { openLogsDirectory, takeScreenshot } from './utils';
 export default class MenuBuilder {
   private readonly checkForUpdatesMenuItem: MenuItem;
   private readonly noUpdateAvailableMenuItem: MenuItem;
-  private readonly updateAvailableMenuItem: MenuItem;
+  private readonly downloadingUpdateMenuItem: MenuItem;
   private readonly updateReadyForInstallMenuItem: MenuItem;
   private readonly showWindowMenuItem: MenuItem;
   private readonly hideWindowMenuItem: MenuItem;
@@ -58,8 +58,8 @@ export default class MenuBuilder {
       visible: false,
     });
 
-    this.updateAvailableMenuItem = new MenuItem({
-      label: i18n.t('native:menu.update_available', 'An update is available'),
+    this.downloadingUpdateMenuItem = new MenuItem({
+      label: i18n.t('native:menu.downloading_update', 'Downloading update…'),
       enabled: false,
       visible: false,
     });
@@ -90,6 +90,11 @@ export default class MenuBuilder {
       visible: false,
       click: () => {
         this.menubar.hideWindow();
+        // A native restore can leave electron-menubar thinking the popup is hidden.
+        const win = this.menubar.window;
+        if (win && !win.isDestroyed() && win.isVisible()) {
+          win.hide();
+        }
       },
     });
   }
@@ -102,9 +107,9 @@ export default class MenuBuilder {
       ? i18n.t('native:menu.check_updates', 'Check for updates')
       : i18n.t('native:menu.view_releases', 'View releases');
     this.noUpdateAvailableMenuItem.label = i18n.t('native:menu.no_updates', 'No updates available');
-    this.updateAvailableMenuItem.label = i18n.t(
-      'native:menu.update_available',
-      'An update is available',
+    this.downloadingUpdateMenuItem.label = i18n.t(
+      'native:menu.downloading_update',
+      'Downloading update…',
     );
     this.updateReadyForInstallMenuItem.label = i18n.t(
       'native:menu.install_update',
@@ -122,7 +127,7 @@ export default class MenuBuilder {
       { type: 'separator' },
       this.checkForUpdatesMenuItem,
       this.noUpdateAvailableMenuItem,
-      this.updateAvailableMenuItem,
+      this.downloadingUpdateMenuItem,
       this.updateReadyForInstallMenuItem,
       { type: 'separator' },
       {
@@ -255,12 +260,12 @@ export default class MenuBuilder {
   }
 
   /**
-   * Show or hide the "An update is available" status menu item.
+   * Show or hide the "Downloading update…" status menu item.
    *
    * @param isVisible - Whether the item should be visible.
    */
-  setUpdateAvailableMenuVisibility(isVisible: boolean) {
-    this.updateAvailableMenuItem.visible = isVisible;
+  setDownloadingUpdateMenuVisibility(isVisible: boolean) {
+    this.downloadingUpdateMenuItem.visible = isVisible;
     this.refreshMenu();
   }
 

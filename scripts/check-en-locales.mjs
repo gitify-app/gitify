@@ -4,8 +4,8 @@
  * Empty or key-path English values indicate a missing t() default or a
  * --trust-derived extraction that replaced the text with its key.
  *
- * Runs in pnpm i18n:check for both translation and native namespaces. An optional
- * English locale path checks that file and its corresponding zh-Hans resource.
+ * Checks both namespaces by default. Pass an English resource path to
+ * check its defaults independently.
  */
 import { readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -35,28 +35,31 @@ const tokens = (value) =>
     .sort((a, b) => a.localeCompare(b));
 
 for (const localePath of localePaths) {
-  const translatedPath =
-    basename(localePath) === 'en.json'
-      ? join(dirname(localePath), 'zh-Hans.json')
-      : join(dirname(dirname(localePath)), 'zh-Hans', basename(localePath));
-  const [source, translated] = await Promise.all(
-    [localePath, translatedPath].map(async (path) =>
-      flatten(JSON.parse(await readFile(path, 'utf8'))),
-    ),
-  );
+  const source = flatten(JSON.parse(await readFile(localePath, 'utf8')));
+  const namespace = basename(localePath) === 'native.json' ? 'native' : 'translation';
+
   const issues = [];
   for (const [key, value] of Object.entries(source)) {
-    if (!value.trim() || value === key) {
+    const text = value.trim();
+    if (!text || text === key || text === `${namespace}:${key}`) {
       issues.push(`${key}: missing English default`);
     }
   }
-  for (const key of new Set([...Object.keys(source), ...Object.keys(translated)])) {
-    if (!(key in source) || !(key in translated)) {
-      issues.push(`${key}: locale key mismatch`);
-    } else if (!translated[key].trim()) {
-      issues.push(`${key}: empty translation`);
-    } else if (JSON.stringify(tokens(source[key])) !== JSON.stringify(tokens(translated[key]))) {
-      issues.push(`${key}: interpolation or component tags differ`);
+  if (!process.argv[2]) {
+    const language = 'zh-Hans';
+    const translatedPath =
+      namespace === 'native'
+        ? join(dirname(dirname(localePath)), language, 'native.json')
+        : join(dirname(localePath), `${language}.json`);
+    const translated = flatten(JSON.parse(await readFile(translatedPath, 'utf8')));
+    for (const key of new Set([...Object.keys(source), ...Object.keys(translated)])) {
+      if (!Object.hasOwn(source, key) || !Object.hasOwn(translated, key)) {
+        issues.push(`${language} ${key}: locale key mismatch`);
+      } else if (!translated[key].trim()) {
+        issues.push(`${language} ${key}: empty translation`);
+      } else if (JSON.stringify(tokens(source[key])) !== JSON.stringify(tokens(translated[key]))) {
+        issues.push(`${language} ${key}: interpolation or component tags differ`);
+      }
     }
   }
   if (issues.length) {
@@ -65,7 +68,5 @@ for (const localePath of localePaths) {
     }
     process.exit(1);
   }
-  console.log(
-    `✅ ${basename(localePath)}: ${Object.keys(source).length} matching keys, English defaults, parameters and component tags`,
-  );
+  console.log(`✅ ${basename(localePath)}: ${Object.keys(source).length} keys checked`);
 }

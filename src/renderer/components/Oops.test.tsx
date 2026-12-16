@@ -7,9 +7,18 @@ import { navigateMock, renderWithProviders } from '../__helpers__/test-utils';
 
 import type { GitifyError } from '../types';
 
+import { getErrorDetails } from '../utils/core/errors';
+import { randomElement } from '../utils/core/random';
 import { Oops } from './Oops';
 
 describe('renderer/components/Oops.tsx', () => {
+  it('keeps the emoji when the same error is rendered again', () => {
+    const error = getErrorDetails('UNKNOWN');
+    const tree = renderWithProviders(<Oops error={error} />);
+    tree.rerender(<Oops error={error} fullHeight={false} />);
+    expect(randomElement).toHaveBeenCalledOnce();
+  });
+
   it('renders itself & its children - specified error', async () => {
     const mockError = {
       title: 'Error title',

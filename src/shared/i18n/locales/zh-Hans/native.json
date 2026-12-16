@@ -6,6 +6,7 @@
     "check_updates": "检查更新",
     "developer": "开发者",
     "devtools": "切换开发者工具",
+    "downloading_update": "正在下载更新…",
     "hide": "隐藏 {{appName}}",
     "install_update": "重启并安装更新",
     "logs": "查看应用日志",
@@ -16,7 +17,6 @@
     "reset": "重置 {{appName}}",
     "screenshot": "截图",
     "show": "显示 {{appName}}",
-    "update_available": "有可用更新",
     "view_releases": "查看发布版本",
     "website": "访问网站"
   },

@@ -3,14 +3,7 @@ import { act } from '@testing-library/react';
 import { renderWithProviders } from '../__helpers__/test-utils';
 import { mockGitHubCloudAccount } from '../__mocks__/account-mocks';
 
-import {
-  useAccountsStore,
-  usePowerStateStore,
-  useSettingsStore,
-  useShortcutRegistrationStore,
-} from '../stores';
-
-import { Theme } from '../types';
+import { useAccountsStore, usePowerStateStore } from '../stores';
 
 import * as authUtils from '../utils/auth/utils';
 import * as comms from '../utils/system/comms';
@@ -38,24 +31,13 @@ describe('renderer/components/GlobalEffects.tsx', () => {
     expect(setTrayIconColorAndTitleSpy).toHaveBeenCalledWith(-1, true);
   });
 
-  it('resets all stores when the app is reset', async () => {
+  it('does not report an error to the tray while an online query is paused', async () => {
     await act(async () => {
-      renderWithProviders(<GlobalEffects />, {
-        accounts: [mockGitHubCloudAccount],
-        settings: { theme: Theme.DARK },
-        shortcutRegistrationError: 'in use',
-      });
+      renderWithProviders(<GlobalEffects />, { status: 'paused', notificationCount: 3 });
     });
 
-    const onResetApp = vi.mocked(window.gitify.onResetApp).mock.calls[0][0];
-
-    act(() => {
-      onResetApp();
-    });
-
-    expect(useAccountsStore.getState().accounts).toEqual([]);
-    expect(useSettingsStore.getState().theme).toBe(Theme.SYSTEM);
-    expect(useShortcutRegistrationStore.getState().shortcutRegistrationError).toBeNull();
+    expect(setTrayIconColorAndTitleSpy).toHaveBeenCalledWith(3, true);
+    expect(setTrayIconColorAndTitleSpy).not.toHaveBeenCalledWith(-1, true);
   });
 
   describe('persistRotatedAccountTokens (startup)', () => {

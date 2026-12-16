@@ -1,19 +1,12 @@
 import { useEffect } from 'react';
 
-import { useQueryClient } from '@tanstack/react-query';
-
 import { useNotificationsHost } from '../hooks/notifications/useNotificationsHost';
 import { useAccounts } from '../hooks/useAccounts';
 import { useAppearance } from '../hooks/useAppearance';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { usePowerState } from '../hooks/usePowerState';
 import { useShortcutRegistration } from '../hooks/useShortcutRegistration';
-import {
-  useAccountsStore,
-  useFiltersStore,
-  useSettingsStore,
-  useShortcutRegistrationStore,
-} from '../stores';
+import { useSettingsStore } from '../stores';
 
 import { setTrayIconColorAndTitle } from '../utils/system/tray';
 
@@ -22,21 +15,15 @@ import { setTrayIconColorAndTitle } from '../utils/system/tray';
  * ThemeProvider and the QueryClientProvider. Renders nothing.
  *
  * Owns: theme application, tray icon updates, global shortcut registration,
- * app reset handling, periodic account refreshes, and notification alerts.
+ * periodic account refreshes, and notification alerts.
  */
 export function GlobalEffects() {
-  const queryClient = useQueryClient();
-
-  const resetAccounts = useAccountsStore((s) => s.reset);
-  const resetFilters = useFiltersStore((s) => s.reset);
-  const resetSettings = useSettingsStore((s) => s.reset);
-
   // Subscribe to tray-related settings for useEffect dependencies
   const showNotificationsCountInTray = useSettingsStore((s) => s.showNotificationsCountInTray);
   const useUnreadActiveIcon = useSettingsStore((s) => s.useUnreadActiveIcon);
   const trayIconAppearance = useSettingsStore((s) => s.trayIconAppearance);
 
-  const isOnline = useOnlineStatus();
+  const isNetworkOnline = useOnlineStatus();
 
   // Appearance side effects: color mode/scheme + design-language/material attributes
   useAppearance();
@@ -57,26 +44,15 @@ export function GlobalEffects() {
   // oxlint-disable-next-line react/exhaustive-deps -- We want to update the tray on setting or notification changes
   useEffect(() => {
     const trayCount = status === 'error' ? -1 : notificationCount;
-    setTrayIconColorAndTitle(trayCount, isOnline);
+    setTrayIconColorAndTitle(trayCount, isNetworkOnline);
   }, [
     showNotificationsCountInTray,
     useUnreadActiveIcon,
     trayIconAppearance,
     status,
     notificationCount,
-    isOnline,
+    isNetworkOnline,
   ]);
-
-  useEffect(() => {
-    return window.gitify.onResetApp(() => {
-      resetAccounts();
-      resetSettings();
-      resetFilters();
-      queryClient.clear();
-      useShortcutRegistrationStore.getState().reset();
-      window.gitify.nativeNotifications.removeAll();
-    });
-  }, [resetAccounts, resetSettings, resetFilters, queryClient]);
 
   return null;
 }
