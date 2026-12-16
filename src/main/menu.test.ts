@@ -153,28 +153,28 @@ describe('main/menu.ts', () => {
     });
   });
 
-  describe('updateAvailableMenuItem', () => {
+  describe('downloadingUpdateMenuItem', () => {
     it('default menu configuration', () => {
-      const config = getMenuItemConfigByLabel('An update is available');
+      const config = getMenuItemConfigByLabel('Downloading update…');
 
       expect(config).toBeDefined();
-      expect(config?.label).toBe('An update is available');
+      expect(config?.label).toBe('Downloading update…');
       expect(config?.enabled).toBe(false);
       expect(config?.visible).toBe(false);
     });
 
     it('shows menu item', () => {
-      menuBuilder.setUpdateAvailableMenuVisibility(true);
+      menuBuilder.setDownloadingUpdateMenuVisibility(true);
 
       // oxlint-disable-next-line dot-notation -- This is a test
-      expect(menuBuilder['updateAvailableMenuItem'].visible).toBe(true);
+      expect(menuBuilder['downloadingUpdateMenuItem'].visible).toBe(true);
     });
 
     it('hides menu item', () => {
-      menuBuilder.setUpdateAvailableMenuVisibility(false);
+      menuBuilder.setDownloadingUpdateMenuVisibility(false);
 
       // oxlint-disable-next-line dot-notation -- This is a test
-      expect(menuBuilder['updateAvailableMenuItem'].visible).toBe(false);
+      expect(menuBuilder['downloadingUpdateMenuItem'].visible).toBe(false);
     });
   });
 
@@ -392,6 +392,21 @@ describe('main/menu.ts', () => {
       const cfg = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
       cfg?.click?.();
       expect(menubar.hideWindow).toHaveBeenCalled();
+    });
+
+    it('hides a popup restored outside electron-menubar without hiding twice', () => {
+      const popup = { isDestroyed: () => false, isVisible: vi.fn(), hide: vi.fn() };
+      Object.assign(menubar, { window: popup });
+      const hide = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
+
+      popup.isVisible.mockReturnValue(false);
+      hide?.click?.();
+      expect(popup.hide).not.toHaveBeenCalled();
+
+      popup.isVisible.mockReturnValue(true);
+      hide?.click?.();
+      expect(menubar.hideWindow).toHaveBeenCalledTimes(2);
+      expect(popup.hide).toHaveBeenCalledOnce();
     });
 
     it('developer submenu includes expected static accelerators', () => {

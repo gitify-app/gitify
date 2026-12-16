@@ -7,9 +7,11 @@ import { RequestError } from '@octokit/request-error';
 import { APPLICATION } from '../../../../shared/constants';
 
 import type { Account, Token } from '../../../types';
+import type { AuthOperationOptions } from '../../auth/types';
 import type { APIClientType } from './types';
 
 import { getAccountUUID } from '../../auth/identity';
+import { assertAuthActive } from '../../auth/lifecycle';
 import { decryptValue, getAppVersion } from '../../system/comms';
 import { forgetGitHubCliToken, resolveGitHubCliToken } from './cli';
 import { getGitHubAPIBaseUrl } from './utils';
@@ -72,21 +74,27 @@ export async function createOctokitClient(
  *
  * @param account The account to create the client for
  * @param type The api client type (rest | graphql)
+ * @param options Optional cancellation/deadline during client preparation.
  * @returns A fresh authenticated Octokit instance
  */
 export async function createOctokitClientUncached(
   account: Account,
   type: APIClientType,
+  options?: AuthOperationOptions,
 ): Promise<OctokitClient> {
+  assertAuthActive(options);
   const isCliAccount = account.method === 'GitHub CLI';
 
   const version = await getAppVersion();
+  assertAuthActive(options);
   const userAgent = `${APPLICATION.NAME}/${version}`;
 
   const baseUrl = getGitHubAPIBaseUrl(account.hostname, type).toString().replace(/\/$/, '');
 
+  const token = isCliAccount ? undefined : (await decryptValue(account.token)).token;
+  assertAuthActive(options);
   const client = new OctokitWithPlugins({
-    auth: isCliAccount ? undefined : (await decryptValue(account.token)).token,
+    auth: token,
     baseUrl: baseUrl,
     userAgent: userAgent,
     retry: {
@@ -108,13 +116,13 @@ export async function createOctokitClientUncached(
  * this client until the account is refreshed.
  */
 function authenticateFromCli(client: OctokitClient, account: Account): void {
-  const { hostname } = account;
+  const { hostname, cliIdentity } = account;
   const expectedUserId = account.user?.id;
   let verifiedToken: Token | undefined;
 
   client.hook.wrap('request', async (request, options) => {
     const authenticatedRequest = async () => {
-      const token = await resolveGitHubCliToken(hostname);
+      const token = await resolveGitHubCliToken(hostname, cliIdentity);
       const headers = { ...options.headers, authorization: `token ${token}` };
 
       if (expectedUserId && token !== verifiedToken) {
@@ -151,7 +159,7 @@ function authenticateFromCli(client: OctokitClient, account: Account): void {
         throw err;
       }
 
-      forgetGitHubCliToken(hostname);
+      forgetGitHubCliToken(hostname, cliIdentity);
 
       return await authenticatedRequest();
     }

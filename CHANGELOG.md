@@ -1,5 +1,89 @@
 # Changelog
 
+## [8.3.0](https://github.com/gitify-app/gitify/compare/v8.2.0...v8.3.0) (2026-11-25)
+
+
+### 🚀 Features
+
+* **auth:** let users pick among stored CLI accounts ([#3682](https://github.com/gitify-app/gitify/issues/3682)) ([b46ec23](https://github.com/gitify-app/gitify/commit/b46ec23e4d8fb4756b25916a1b28b0b07c00e1b7))
+
+
+### 🐛 Bug Fixes
+
+* **auth:** open the inbox before notifications finish loading ([#3708](https://github.com/gitify-app/gitify/issues/3708)) ([56e2529](https://github.com/gitify-app/gitify/commit/56e2529d44a4fef61509fd5949b5d3c421fb7148))
+* changelog URL for twemoji package ([b4fb29d](https://github.com/gitify-app/gitify/commit/b4fb29df9c6d7da8adab79a385ec9288b5241e92))
+* **deps:** keep Vite+ and its bundled Vite core in sync ([#3728](https://github.com/gitify-app/gitify/issues/3728)) ([b9dae41](https://github.com/gitify-app/gitify/commit/b9dae411dd289d1725afe7905ea0532700c75616))
+* **notifications:** treat offline as a connection state, not an error ([#3706](https://github.com/gitify-app/gitify/issues/3706)) ([1511c79](https://github.com/gitify-app/gitify/commit/1511c7969b4078c4311235ff3c662f136b501d19))
+
+
+### 🤖 Continuous Integration
+
+* **release:** gate release PRs on Apple notarization readiness ([#3703](https://github.com/gitify-app/gitify/issues/3703)) ([a0fa6d5](https://github.com/gitify-app/gitify/commit/a0fa6d505084d9290843dd607d4368a8500e0e1d))
+* **renovate:** scope npm runtime dependencies as deps-core ([#3707](https://github.com/gitify-app/gitify/issues/3707)) ([021f036](https://github.com/gitify-app/gitify/commit/021f03644d650f49b1ae2761209fc94a2b04496f))
+
+
+### 📦 Dependency Updates (Core)
+
+* **deps-core:** update @primer/react to v38.46.0 ([#3717](https://github.com/gitify-app/gitify/issues/3717)) ([595e880](https://github.com/gitify-app/gitify/commit/595e880ed00f411ee4c9113835fa7e3127bb3715))
+* **deps-core:** update electron to v45.3.1 ([#3689](https://github.com/gitify-app/gitify/issues/3689)) ([f9d0d0a](https://github.com/gitify-app/gitify/commit/f9d0d0a16309f60ba39e8ceb6577d04f0bd945e2))
+* **deps-core:** update electron to v45.4.1 ([#3718](https://github.com/gitify-app/gitify/issues/3718)) ([4cd2cfd](https://github.com/gitify-app/gitify/commit/4cd2cfde02e48727931d8d7a4968a392273c77b4))
+
+## [8.2.0](https://github.com/gitify-app/gitify/compare/v8.1.0...v8.2.0) (2026-11-13)
+
+
+### 🚀 Features
+
+* link the KDE Plasma KWin script from Linux settings ([#3675](https://github.com/gitify-app/gitify/issues/3675)) ([880e754](https://github.com/gitify-app/gitify/commit/880e7544903126300a52a0c0f92dd9f8d28f0496))
+
+
+### 🐛 Bug Fixes
+
+* **glass:** blend the hover action rail into the row on every platform ([#3672](https://github.com/gitify-app/gitify/issues/3672)) ([5efe1cf](https://github.com/gitify-app/gitify/commit/5efe1cf71165d91a174cf91d605cf743ac44ef54))
+* treat Linux installs on a system Electron as package-managed ([#3674](https://github.com/gitify-app/gitify/issues/3674)) ([d62d52b](https://github.com/gitify-app/gitify/commit/d62d52b5f94a1021f604f3b501d798f5aaed7fdd))
+
+
+### 📚 Documentation
+
+* run project commands through vp ([#3679](https://github.com/gitify-app/gitify/issues/3679)) ([dd0d249](https://github.com/gitify-app/gitify/commit/dd0d24966a4434e528bdd95c0d6a2fd18460a586))
+* trim Copilot instructions to current, non-derivable guidance ([#3680](https://github.com/gitify-app/gitify/issues/3680)) ([f54c985](https://github.com/gitify-app/gitify/commit/f54c9851a525e1134ef0429232f1af0f566d31dc))
+
+
+### 🏗️ Build System
+
+* replace concurrently with vp run tasks ([#3673](https://github.com/gitify-app/gitify/issues/3673)) ([e1c32d1](https://github.com/gitify-app/gitify/commit/e1c32d1819dfcd249d4c92c3c649a0cf1707389a))
+* run start script through vp run ([#3678](https://github.com/gitify-app/gitify/issues/3678)) ([ab14442](https://github.com/gitify-app/gitify/commit/ab144424c8d5ba05c3ada99c8d0bde28363ec544))
+
+## [8.1.0](https://github.com/gitify-app/gitify/compare/v8.0.0...v8.1.0) (2026-11-10)
+
+
+### 🚀 Features
+
+* **notifications:** animate repository header out with its last row ([#3645](https://github.com/gitify-app/gitify/issues/3645)) ([221c833](https://github.com/gitify-app/gitify/commit/221c833f4e166569781a92f0fb414883d96cf037))
+* show the existing window when Gitify is launched again ([#3646](https://github.com/gitify-app/gitify/issues/3646)) ([0ffddd2](https://github.com/gitify-app/gitify/commit/0ffddd2da5571669503e556cc732d8b4d4c0d9d0))
+
+
+### 🐛 Bug Fixes
+
+* **a11y:** reveal notification actions on keyboard focus ([#3647](https://github.com/gitify-app/gitify/issues/3647)) ([f2706e2](https://github.com/gitify-app/gitify/commit/f2706e245ec1f16b0c643b4e2a824e13812125aa))
+* prevent metric pill layout render loops ([#3632](https://github.com/gitify-app/gitify/issues/3632)) ([4df2964](https://github.com/gitify-app/gitify/commit/4df29646ebef9f304e3b19c53690b0af8c90e6e2))
+* show the existing window when Gitify is launched again ([0ffddd2](https://github.com/gitify-app/gitify/commit/0ffddd2da5571669503e556cc732d8b4d4c0d9d0))
+* **ui:** only highlight header chevron when hovering it or empty row space ([#3633](https://github.com/gitify-app/gitify/issues/3633)) ([bab52b3](https://github.com/gitify-app/gitify/commit/bab52b38a597102a679d4e5b99c3d4b19a4e4ed2))
+
+
+### 🤖 Continuous Integration
+
+* allow devDependencies that are production transitives ([#3671](https://github.com/gitify-app/gitify/issues/3671)) ([370d19d](https://github.com/gitify-app/gitify/commit/370d19d232ae1673649ce2880a31421511549bbe))
+* derive the packaged dependency check from the project ([#3665](https://github.com/gitify-app/gitify/issues/3665)) ([cde7807](https://github.com/gitify-app/gitify/commit/cde7807c5375142df2512fd9c32553f5e0c956e8))
+* verify packaging produced every configured artifact ([#3663](https://github.com/gitify-app/gitify/issues/3663)) ([cbfb94f](https://github.com/gitify-app/gitify/commit/cbfb94fc00b35b2473826b00a49ab27542f443be))
+
+
+### 📦 Dependency Updates (Core)
+
+* **deps-core:** update @primer/react to v38.44.0 ([#3629](https://github.com/gitify-app/gitify/issues/3629)) ([3558998](https://github.com/gitify-app/gitify/commit/35589983f128f327c00b2add9325b483a3da367d))
+* **deps-core:** update @primer/react to v38.45.0 ([#3667](https://github.com/gitify-app/gitify/issues/3667)) ([1f56d54](https://github.com/gitify-app/gitify/commit/1f56d546138dd748635ee68ec0aa2118cc168184))
+* **deps-core:** update electron to v45.2.3 ([#3627](https://github.com/gitify-app/gitify/issues/3627)) ([f0a6944](https://github.com/gitify-app/gitify/commit/f0a6944e15c90872bc88cc2b6c2debfc7abf982d))
+* **deps-core:** update electron-menubar to v11.1.3 ([#3664](https://github.com/gitify-app/gitify/issues/3664)) ([d8ce040](https://github.com/gitify-app/gitify/commit/d8ce04096647891bcd887db4d6664a8cf854514f))
+
 ## [8.0.0](https://github.com/gitify-app/gitify/compare/v7.10.0...v8.0.0) (2026-11-04)
 
 

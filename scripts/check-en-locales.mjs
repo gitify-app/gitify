@@ -4,7 +4,7 @@
  * Empty or key-path English values indicate a missing t() default or a
  * --trust-derived extraction that replaced the text with its key.
  *
- * Runs in pnpm i18n:check for both translation and native namespaces. An optional
+ * Runs in vp run i18n:check for both translation and native namespaces. An optional
  * English locale path checks that file alone.
  */
 import { readFile } from 'node:fs/promises';

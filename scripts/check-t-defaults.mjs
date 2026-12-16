@@ -5,7 +5,7 @@
  * set `defaults`. The extractor generates English renderer and native resources
  * from these defaults; a missing one would ship an empty string or a raw key.
  *
- * Runs as part of `pnpm i18n:check`. Scans src/renderer and src/main, skipping
+ * Runs as part of `vp run i18n:check`. Scans src/renderer and src/main, skipping
  * tests, renderer i18n bootstrap files, locales, mocks and test helpers.
  */
 import { readdir, readFile } from 'node:fs/promises';

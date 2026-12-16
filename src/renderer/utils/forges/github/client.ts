@@ -3,6 +3,7 @@ import { Constants } from '../../../constants';
 import useSettingsStore from '../../../stores/useSettingsStore';
 
 import type { Account, Link, RawGitifyNotification } from '../../../types';
+import type { AuthOperationOptions } from '../../auth/types';
 import type {
   GetCommitCommentResponse,
   GetCommitResponse,
@@ -13,6 +14,8 @@ import type {
   MarkNotificationThreadAsReadResponse,
 } from './types';
 
+import { rethrowListError } from '../../api/errors';
+import { assertAuthActive } from '../../auth/lifecycle';
 import { reportServerPollInterval } from '../../notifications/pollInterval';
 import { getGitHubCapabilities } from './capabilities';
 import {
@@ -45,14 +48,24 @@ export const GITHUB_API_PAGE_SIZE = 50;
  *
  * Always fetches fresh data without caching to ensure up-to-date user info.
  */
-export async function fetchAuthenticatedUserDetails(account: Account) {
-  const octokit = await createOctokitClientUncached(account, 'rest');
+export async function fetchAuthenticatedUserDetails(
+  account: Account,
+  options?: AuthOperationOptions,
+) {
+  assertAuthActive(options);
+  const octokit = options
+    ? await createOctokitClientUncached(account, 'rest', options)
+    : await createOctokitClientUncached(account, 'rest');
+  assertAuthActive(options);
 
-  return await octokit.rest.users.getAuthenticated({
+  const response = await octokit.rest.users.getAuthenticated({
     headers: {
       'Cache-Control': 'no-cache', // Prevent caching
     },
+    request: { signal: options?.signal },
   });
+  assertAuthActive(options);
+  return response;
 }
 
 /**
@@ -72,7 +85,8 @@ export async function listNotificationsForAuthenticatedUser(
 
   if (settings.fetchAllNotifications) {
     // Fetch all pages using Octokit's pagination
-    return await octokit.paginate(
+    let receivedPage = false;
+    const pages = octokit.paginate(
       octokit.rest.activity.listNotificationsForAuthenticatedUser,
       {
         participating: settings.participating,
@@ -83,11 +97,13 @@ export async function listNotificationsForAuthenticatedUser(
         },
       },
       (response) => {
+        receivedPage = true;
         reportServerPollInterval(account, Number(response.headers['x-poll-interval']));
 
         return response.data;
       },
     );
+    return pages.catch((error: unknown) => rethrowListError(error, receivedPage));
   }
 
   // Single page request
