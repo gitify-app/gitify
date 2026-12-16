@@ -1,0 +1,226 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+import writeFileAtomic from 'write-file-atomic';
+
+import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/configuration';
+
+import { sanitizeLegacy, validateConfig } from './validation';
+
+export const SCHEMA_URL =
+  'https://raw.githubusercontent.com/gitify-app/gitify/main/src/shared/config.schema.json';
+const MAX_BYTES = 1024 * 1024;
+
+export function configurationPath(
+  home: string,
+  appData: string,
+  packaged: boolean,
+  platform = process.platform,
+  env = process.env,
+): string {
+  if (env.GITIFY_CONFIG_PATH) {
+    return path.resolve(env.GITIFY_CONFIG_PATH);
+  }
+  const xdg = platform === 'linux' && env.XDG_CONFIG_HOME;
+  const directory =
+    platform === 'win32' ? appData : xdg && path.isAbsolute(xdg) ? xdg : path.join(home, '.config');
+  const name = platform === 'win32' ? 'Gitify' : 'gitify';
+  return path.join(directory, packaged ? name : name + '-dev', 'config.json');
+}
+
+type FileState = Pick<ConfigSnapshot, 'config' | 'error' | 'detail' | 'readOnly'>;
+
+function sorted<T extends object>(section: T): T {
+  return Object.fromEntries(
+    Object.entries(section).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ) as T;
+}
+
+function serialize(document: ConfigDocument): string {
+  const { settings, filters } = document;
+  const stable: ConfigDocument = {
+    ...(document.$schema && { $schema: document.$schema }),
+    version: 1,
+    ...(settings && Object.keys(settings).length && { settings: sorted(settings) }),
+    ...(filters && Object.keys(filters).length && { filters: sorted(filters) }),
+  };
+  return JSON.stringify(stable, null, 2) + '\n';
+}
+
+/** Keep the last valid document while an editor is saving or a managed file is absent. */
+export class ConfigurationFile {
+  private source: string | undefined;
+  private state: FileState = { config: { version: 1 }, error: 'missing', readOnly: false };
+  private initialized = false;
+
+  constructor(readonly filename: string) {
+    this.reload();
+  }
+
+  get current(): FileState {
+    return this.state;
+  }
+
+  private fail(error: FileState['error'], detail?: string): FileState {
+    this.state = { config: this.state.config, error, detail, readOnly: true };
+    return this.state;
+  }
+
+  reload(): FileState {
+    let source: string;
+    let readOnly: boolean;
+    try {
+      const stat = fs.statSync(this.filename);
+      if (!stat.isFile()) {
+        return this.fail('unreadable');
+      }
+      if (stat.size > MAX_BYTES) {
+        return this.fail('invalid', 'Maximum size: 1 MiB');
+      }
+      source = fs.readFileSync(this.filename, 'utf8');
+      readOnly = (stat.mode & 0o222) === 0;
+      try {
+        fs.accessSync(this.filename, fs.constants.W_OK);
+        fs.accessSync(path.dirname(fs.realpathSync(this.filename)), fs.constants.W_OK);
+      } catch {
+        readOnly = true;
+      }
+    } catch (error) {
+      // A dangling dotfile link belongs to its manager. Never replace it with a new file.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        try {
+          if (!fs.lstatSync(this.filename, { throwIfNoEntry: false })) {
+            return this.fail('missing');
+          }
+        } catch {
+          return this.fail('unreadable');
+        }
+      }
+      return this.fail('unreadable');
+    }
+    let config: unknown;
+    try {
+      config = JSON.parse(source);
+    } catch {
+      return this.fail('invalid', 'Invalid JSON');
+    }
+    try {
+      validateConfig(config);
+    } catch (error) {
+      return this.fail('invalid', (error as Error).message);
+    }
+    this.source = source;
+    this.state = { config, readOnly, error: null };
+    return this.state;
+  }
+
+  /** Only the first renderer may seed a missing file. Never overlay local state on a user file. */
+  initialize(legacy: ConfigPatch): FileState {
+    const canSeed = !this.initialized && this.source === undefined;
+    this.initialized = true;
+    if (this.reload().error !== 'missing' || !canSeed) {
+      return this.state;
+    }
+    const config: ConfigDocument = { $schema: SCHEMA_URL, version: 1, ...sanitizeLegacy(legacy) };
+    this.state = { config, readOnly: false, error: null };
+    return this.save(config);
+  }
+
+  update(patch: ConfigPatch): FileState {
+    const previous = this.state.config;
+    const { config, error, readOnly } = this.reload();
+    if (error || readOnly) {
+      return this.state;
+    }
+    try {
+      if (
+        !patch ||
+        typeof patch !== 'object' ||
+        Object.keys(patch).some((k) => k !== 'settings' && k !== 'filters')
+      ) {
+        throw new Error();
+      }
+      validateConfig({ version: 1, ...patch });
+    } catch {
+      return { ...this.state, error: 'write' };
+    }
+    // A concurrent edit of the same key wins over stale UI state. Preserve unrelated edits.
+    for (const section of ['settings', 'filters'] as const) {
+      for (const key of Object.keys(patch[section] ?? {})) {
+        const before: Record<string, unknown> = previous[section] ?? {};
+        const after: Record<string, unknown> = config[section] ?? {};
+        if (JSON.stringify(before[key]) !== JSON.stringify(after[key])) {
+          return { ...this.state, error: 'changed' };
+        }
+      }
+    }
+    return this.save({
+      ...config,
+      settings: { ...config.settings, ...patch.settings },
+      filters: { ...config.filters, ...patch.filters },
+    });
+  }
+
+  reset(): FileState {
+    const before = this.source;
+    const { error, readOnly, config } = this.reload();
+    if (error || readOnly) {
+      return this.state;
+    }
+    if (before !== this.source) {
+      return { ...this.state, error: 'changed' };
+    }
+    return this.save({ version: 1, $schema: config.$schema });
+  }
+
+  private save(config: ConfigDocument): FileState {
+    const text = serialize(config);
+    if (Buffer.byteLength(text) > MAX_BYTES) {
+      return { ...this.state, error: 'write' };
+    }
+    if (this.source !== undefined && serialize(this.state.config) === text) {
+      return this.state;
+    }
+    try {
+      if (this.source === undefined) {
+        fs.mkdirSync(path.dirname(this.filename), { recursive: true, mode: 0o700 });
+      }
+      writeFileAtomic.sync(this.filename, text, {
+        mode: 0o600,
+        tmpfileCreated: () => {
+          // Recheck after opening the temporary file, including edits that raced first launch.
+          if (
+            this.source === undefined
+              ? fs.lstatSync(this.filename, { throwIfNoEntry: false })
+              : fs.readFileSync(this.filename, 'utf8') !== this.source
+          ) {
+            throw new Error('Configuration changed');
+          }
+        },
+      });
+    } catch {
+      const before = this.source;
+      const latest = this.reload();
+      if (before !== this.source) {
+        return { ...latest, error: 'changed' };
+      }
+      return { ...latest, error: latest.error === 'invalid' ? 'invalid' : 'write' };
+    }
+    this.source = text;
+    this.state = { config: JSON.parse(text), readOnly: false, error: null };
+    return this.state;
+  }
+
+  watch(changed: (state: FileState) => void): () => void {
+    // Watch the file name across atomic replacement and symlink target changes.
+    const listener = () => {
+      const before = this.state;
+      const current = this.reload();
+      if (JSON.stringify(current) !== JSON.stringify(before)) {
+        changed(current);
+      }
+    };
+    fs.watchFile(this.filename, { persistent: false, interval: 1000 }, listener);
+    return () => fs.unwatchFile(this.filename, listener);
+  }
+}
