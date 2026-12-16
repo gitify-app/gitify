@@ -71,7 +71,8 @@ export function zoomLevelToPercentage(zoom: number): Percentage {
     return RECOMMENDED_ZOOM_PERCENTAGE;
   }
 
-  return ((zoom / MULTIPLIER) * 100 + RECOMMENDED_ZOOM_PERCENTAGE) as Percentage;
+  // Electron reports floating-point levels, while the configuration stores whole percentages.
+  return Math.round((zoom / MULTIPLIER) * 100 + RECOMMENDED_ZOOM_PERCENTAGE) as Percentage;
 }
 
 /**

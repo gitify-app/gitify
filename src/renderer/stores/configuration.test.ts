@@ -136,6 +136,47 @@ describe('renderer configuration', () => {
     expect(localStorage.getItem(Constants.STORAGE.FILTERS)).not.toBeNull();
   });
 
+  it('retries transient storage failures before importing legacy settings', async () => {
+    legacy(Constants.STORAGE.SETTINGS, { playSound: false });
+    const read = localStorage.getItem.bind(localStorage);
+    let fail = true;
+    const spy = vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+      if (key === Constants.STORAGE.SETTINGS && fail) {
+        fail = false;
+        throw new Error('Storage unavailable');
+      }
+      return read(key);
+    });
+    try {
+      connection = connectConfiguration();
+      await connection.ready;
+      expect(bridge().initialize).toHaveBeenCalledExactlyOnceWith({
+        settings: { playSound: false },
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('leaves legacy state unmodified when reads fail and retries initialization on reload', async () => {
+    legacy(Constants.STORAGE.SETTINGS, { playSound: false });
+    const spy = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new Error('Storage unavailable');
+    });
+    try {
+      connection = connectConfiguration();
+      await connection.ready;
+      expect(bridge().initialize).not.toHaveBeenCalled();
+      expect(useConfigurationStore.getState().snapshot?.error).toBe('unavailable');
+    } finally {
+      spy.mockRestore();
+    }
+    expect(localStorage.getItem(Constants.STORAGE.SETTINGS)).not.toBeNull();
+    await useConfigurationStore.getState().reload();
+    expect(bridge().initialize).toHaveBeenCalledExactlyOnceWith({ settings: { playSound: false } });
+    expect(useSettingsStore.getState().playSound).toBe(false);
+  });
+
   it('skips malformed legacy fields and does not send arbitrary data to main', async () => {
     localStorage.setItem(Constants.STORAGE.SETTINGS, '{');
     legacy(Constants.STORAGE.FILTERS, {
@@ -197,8 +238,8 @@ describe('renderer configuration', () => {
     useSettingsStore.getState().toggleSetting('playSound');
     useFiltersStore.getState().updateFilter('states', 'open', true);
     expect(bridge().update.mock.calls).toEqual([
-      [{ settings: { playSound: false } }],
-      [{ filters: { states: ['open'] } }],
+      [{ settings: { playSound: false } }, { settings: {} }],
+      [{ filters: { states: ['open'] } }, { filters: {} }],
     ]);
     second.resolve(snapshot(3, { settings: { playSound: false }, filters: { states: ['open'] } }));
     external(
@@ -211,6 +252,28 @@ describe('renderer configuration', () => {
     await vi.waitFor(() => expect(useSettingsStore.getState().theme).toBe(Theme.DARK));
     expect(useFiltersStore.getState().states).toEqual(['open']);
     expect(bridge().update).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the visible previous values for rapid edits while external updates are pending', async () => {
+    bridge().initialize.mockResolvedValue(snapshot(1, { filters: { reasons: ['mention'] } }));
+    connection = connectConfiguration();
+    await connection.ready;
+    const pending = Promise.withResolvers<ConfigSnapshot>();
+    bridge().update.mockReturnValue(pending.promise);
+    useSettingsStore.getState().toggleSetting('playSound');
+    external(snapshot(2, { filters: { reasons: ['author'] } }));
+    useFiltersStore.getState().updateFilter('reasons', 'assign', true);
+    expect(bridge().update).toHaveBeenLastCalledWith(
+      { filters: { reasons: ['mention', 'assign'] } },
+      { filters: { reasons: ['mention'] } },
+    );
+    useFiltersStore.getState().updateFilter('reasons', 'assign', false);
+    expect(bridge().update).toHaveBeenLastCalledWith(
+      { filters: { reasons: ['mention'] } },
+      { filters: { reasons: ['mention', 'assign'] } },
+    );
+    pending.resolve({ ...snapshot(3, { filters: { reasons: ['author'] } }), error: 'changed' });
+    await vi.waitFor(() => expect(useFiltersStore.getState().reasons).toEqual(['author']));
   });
 
   it('ignores a timed-out edit after a subsequent write succeeds', async () => {
@@ -237,7 +300,10 @@ describe('renderer configuration', () => {
       snapshot(2, { settings: { playSound: true }, filters: { states: ['open'] } }),
     );
     useSettingsStore.getState().reset();
-    expect(bridge().update).toHaveBeenCalledExactlyOnceWith({ settings: { playSound: true } });
+    expect(bridge().update).toHaveBeenCalledExactlyOnceWith(
+      { settings: { playSound: true } },
+      { settings: { playSound: false } },
+    );
     expect(useFiltersStore.getState().states).toEqual(['open']);
   });
 

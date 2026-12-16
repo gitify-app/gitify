@@ -226,7 +226,10 @@ type AssertEventCoverage<T extends Record<EventType, Contract>> = T;
  */
 export type EventContracts = AssertEventCoverage<{
   [EVENTS.CONFIG_INITIALIZE]: { request: ConfigPatch; response: ConfigSnapshot };
-  [EVENTS.CONFIG_UPDATE]: { request: ConfigPatch; response: ConfigSnapshot };
+  [EVENTS.CONFIG_UPDATE]: {
+    request: { patch: ConfigPatch; previous: ConfigPatch };
+    response: ConfigSnapshot;
+  };
   [EVENTS.CONFIG_RELOAD]: { request: undefined; response: ConfigSnapshot };
   [EVENTS.CONFIG_RESET]: { request: undefined; response: ConfigSnapshot };
   [EVENTS.CONFIG_OPEN]: { request: undefined; response: boolean };

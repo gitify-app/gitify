@@ -157,3 +157,16 @@ it('supports read-only discovery and validation without emitting file contents',
   file.reload();
   expect(configurationCommand(['--config-check'], file)?.code).toBe(0);
 });
+
+it('rejects a stale filter edit even when the watcher already loaded a new value', () => {
+  const file = new ConfigurationFile(filename);
+  file.initialize({ filters: { reasons: ['mention'] } });
+  fs.writeFileSync(filename, '{"version":1,"filters":{"reasons":["author"]}}');
+  file.reload();
+  const result = file.update(
+    { filters: { reasons: ['mention', 'assign'] } },
+    { filters: { reasons: ['mention'] } },
+  );
+  expect(result.error).toBe('changed');
+  expect(file.reload().config.filters?.reasons).toEqual(['author']);
+});

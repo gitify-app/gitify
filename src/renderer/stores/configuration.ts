@@ -29,8 +29,8 @@ export const useConfigurationStore = create<ConfigurationStore>()(() => ({
 }));
 
 function readLocal(key: string): unknown {
+  const data = localStorage.getItem(key);
   try {
-    const data = localStorage.getItem(key);
     return data === null ? undefined : JSON.parse(data);
   } catch {
     return undefined;
@@ -119,12 +119,40 @@ function saveAccounts(accounts: AccountUUID[]): boolean {
 /** Connect both stores once, before React mounts or native settings effects run. */
 export function connectConfiguration(languageReady = Promise.resolve()) {
   const bridge = window.gitify.configuration;
-  const accounts = readLocal(ACCOUNT_FILTERS) ?? readLegacy(Constants.STORAGE.FILTERS).accounts;
-  if (
-    Array.isArray(accounts) &&
-    accounts.every((item): item is AccountUUID => typeof item === 'string')
-  ) {
-    useFiltersStore.setState({ accounts });
+  let initialized = false;
+  function readMigration() {
+    const patch = readLegacyPatch();
+    const accounts = readLocal(ACCOUNT_FILTERS) ?? readLegacy(Constants.STORAGE.FILTERS).accounts;
+    if (
+      Array.isArray(accounts) &&
+      accounts.every((item): item is AccountUUID => typeof item === 'string')
+    ) {
+      useFiltersStore.setState({ accounts });
+    }
+    return patch;
+  }
+
+  async function initialize() {
+    let patch: ConfigPatch;
+    try {
+      patch = readMigration();
+    } catch {
+      // A refused storage read is not an empty profile. Retry once, then
+      // leave both stores untouched until the user can reload.
+      patch = readMigration();
+    }
+    const result = await bridge.initialize(patch);
+    if (!disposed) {
+      initialized = true;
+      if (
+        !result.error &&
+        !result.preserveLegacy &&
+        saveAccounts(useFiltersStore.getState().accounts)
+      ) {
+        removeLegacy();
+      }
+    }
+    return result;
   }
 
   let disposed = false;
@@ -132,6 +160,9 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
   let pending = 0;
   let sequence = 0;
   let latest: ConfigSnapshot | null = null;
+  // The renderer can be several edits ahead of the last acknowledgement or
+  // behind the file watcher. Track exactly which sparse values the user saw.
+  let draft: ConfigPatch = {};
 
   function apply() {
     if (disposed || !latest || pending > 0) {
@@ -141,6 +172,7 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
     applying = true;
     try {
       const { config, language } = latest;
+      draft = { settings: config.settings, filters: config.filters };
       const settings = fields(
         DEFAULT_SETTINGS_STATE,
         config.settings ?? {},
@@ -181,8 +213,10 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
     const startingRevision = latest?.revision;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const response = await Promise.race([
-        call(),
+      await Promise.race([
+        // The timeout releases startup. A late reply can still recover it,
+        // provided no newer revision has superseded the response.
+        call().then(receive),
         new Promise<never>((_, reject) => {
           timer = setTimeout(
             () => reject(new Error('Configuration timed out')),
@@ -190,7 +224,6 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
           );
         }),
       ]);
-      receive(response);
     } catch {
       // A stale request failure must not lock a newer healthy configuration.
       if (requestId !== sequence || startingRevision !== latest?.revision) {
@@ -220,32 +253,26 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
       apply();
       return;
     }
-    void request(() => bridge.update({ [section]: patch }));
+    const previous = Object.fromEntries(
+      Object.entries(draft[section] ?? {}).filter(([key]) => Object.hasOwn(patch, key)),
+    );
+    draft = { ...draft, [section]: { ...draft[section], ...patch } };
+    void request(() => bridge.update({ [section]: patch }, { [section]: previous }));
   }
 
   const unsubscribe = [bridge.onChange(receive)];
   useConfigurationStore.setState({
     snapshot: null,
-    reload: () => request(() => bridge.reload()),
+    reload: () => request(() => (initialized ? bridge.reload() : initialize())),
     reset: () => request(() => bridge.reset()),
   });
 
-  const ready = Promise.all([
-    languageReady,
-    request(() => bridge.initialize(readLegacyPatch())),
-  ]).then(() => {
+  const ready = Promise.all([languageReady, request(initialize)]).then(() => {
     if (disposed || !latest) {
       return;
     }
     // A concurrent language read can finish after a more recent file change.
     apply();
-    if (
-      !latest.error &&
-      !latest.preserveLegacy &&
-      saveAccounts(useFiltersStore.getState().accounts)
-    ) {
-      removeLegacy();
-    }
     unsubscribe.push(
       useSettingsStore.subscribe((next, prev) =>
         save('settings', fields(DEFAULT_SETTINGS_STATE, next, prev)),

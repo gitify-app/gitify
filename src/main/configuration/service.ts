@@ -71,8 +71,8 @@ export class ConfigurationService {
     };
   }
 
-  update(patch: ConfigPatch) {
-    return this.snapshot(this.resetting ? this.file.current : this.file.update(patch));
+  update(patch: ConfigPatch, previous?: ConfigPatch) {
+    return this.snapshot(this.resetting ? this.file.current : this.file.update(patch, previous));
   }
 
   setLanguage(value: unknown) {

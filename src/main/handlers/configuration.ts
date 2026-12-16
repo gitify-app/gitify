@@ -12,7 +12,9 @@ import { handleMainEvent, sendRendererEvent } from '../events';
 export function registerConfigurationHandlers(mb: Menubar) {
   const service = getConfiguration();
   handleMainEvent(EVENTS.CONFIG_INITIALIZE, (_, legacy) => service.initialize(legacy));
-  handleMainEvent(EVENTS.CONFIG_UPDATE, (_, patch) => service.update(patch));
+  handleMainEvent(EVENTS.CONFIG_UPDATE, (_, { patch, previous }) =>
+    service.update(patch, previous),
+  );
   handleMainEvent(EVENTS.CONFIG_RELOAD, () => service.reload());
   handleMainEvent(EVENTS.CONFIG_RESET, () => service.reset());
   handleMainEvent(EVENTS.CONFIG_OPEN, async () => {

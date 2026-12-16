@@ -111,14 +111,14 @@ describe('preload/index', () => {
   it('exposes config operations without accepting a file path', async () => {
     const patch = { settings: { playSound: false } };
     await api.configuration.initialize({});
-    await api.configuration.update(patch);
+    await api.configuration.update(patch, {});
     await api.configuration.reload();
     await api.configuration.reset();
     await api.configuration.open();
     await api.configuration.reveal();
     expect(invokeMainEventMock.mock.calls).toEqual([
       [EVENTS.CONFIG_INITIALIZE, {}],
-      [EVENTS.CONFIG_UPDATE, patch],
+      [EVENTS.CONFIG_UPDATE, { patch, previous: {} }],
       [EVENTS.CONFIG_RELOAD],
       [EVENTS.CONFIG_RESET],
       [EVENTS.CONFIG_OPEN],

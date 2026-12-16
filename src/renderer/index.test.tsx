@@ -44,7 +44,7 @@ describe('renderer startup', () => {
     expect(window.gitify.configuration.update).not.toHaveBeenCalled();
   });
 
-  it('renders after a configuration timeout and ignores a late reply', async () => {
+  it('renders after a timeout and recovers when configuration arrives', async () => {
     const reply = Promise.withResolvers<ConfigSnapshot>();
     vi.mocked(window.gitify.configuration.initialize).mockReturnValueOnce(reply.promise);
     const { useConfigurationStore } = await import('./stores/configuration');
@@ -56,7 +56,8 @@ describe('renderer startup', () => {
 
     reply.resolve(configured);
     await vi.advanceTimersByTimeAsync(0);
-    expect(useSettingsStore.getState().theme).toBe(Theme.SYSTEM);
+    expect(useSettingsStore.getState().theme).toBe(Theme.DARK);
+    expect(useConfigurationStore.getState().snapshot?.error).toBeNull();
     expect(render).toHaveBeenCalledOnce();
   });
 

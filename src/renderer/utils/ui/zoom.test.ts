@@ -25,6 +25,7 @@ describe('renderer/utils/zoom.ts', () => {
   });
 
   it('converts zoom level to percentage', () => {
+    expect(zoomLevelToPercentage(zoomPercentageToLevel(45 as Percentage))).toBe(45);
     expect(zoomLevelToPercentage(0)).toBe(100);
     expect(zoomLevelToPercentage(-1)).toBe(50);
     expect(zoomLevelToPercentage(-2)).toBe(0);

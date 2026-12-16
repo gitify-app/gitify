@@ -48,7 +48,12 @@ afterEach(() => {
 
 it('round trips edits, forwards changes to live windows and stops watching on quit', () => {
   handlers.get(EVENTS.CONFIG_INITIALIZE)!();
-  expect(handlers.get(EVENTS.CONFIG_UPDATE)!({}, { settings: { theme: 'LIGHT' } })).toMatchObject({
+  expect(
+    handlers.get(EVENTS.CONFIG_UPDATE)!(
+      {},
+      { patch: { settings: { theme: 'LIGHT' } }, previous: {} },
+    ),
+  ).toMatchObject({
     config: { settings: { theme: 'LIGHT' } },
   });
   expect(handlers.get(EVENTS.CONFIG_RELOAD)!()).toMatchObject({

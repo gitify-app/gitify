@@ -28,7 +28,8 @@ import { invokeMainEvent, onRendererEvent, sendMainEvent } from './utils';
 export const api = {
   configuration: {
     initialize: (legacy: ConfigPatch) => invokeMainEvent(EVENTS.CONFIG_INITIALIZE, legacy),
-    update: (patch: ConfigPatch) => invokeMainEvent(EVENTS.CONFIG_UPDATE, patch),
+    update: (patch: ConfigPatch, previous: ConfigPatch) =>
+      invokeMainEvent(EVENTS.CONFIG_UPDATE, { patch, previous }),
     reload: () => invokeMainEvent(EVENTS.CONFIG_RELOAD),
     reset: () => invokeMainEvent(EVENTS.CONFIG_RESET),
     open: () => invokeMainEvent(EVENTS.CONFIG_OPEN),
