@@ -4,7 +4,6 @@ import type { SettingsState } from '../renderer/types';
 import type { Language } from './i18n/types';
 
 export interface ConfigDocument {
-  version: 1;
   $schema?: string;
   settings?: Partial<SettingsState> & { language?: Language };
   filters?: Partial<Omit<FiltersState, 'accounts'>>;
