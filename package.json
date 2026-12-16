@@ -84,9 +84,12 @@
     "test:visual:update": "scripts/visual.sh --update"
   },
   "dependencies": {
+    "ajv": "8.20.0",
     "electron-log": "5.4.4",
     "electron-menubar": "11.1.4",
-    "electron-updater": "6.8.11"
+    "electron-updater": "6.8.11",
+    "semver": "7.8.6",
+    "write-file-atomic": "8.0.0"
   },
   "devDependencies": {
     "@discordapp/twemoji": "17.0.3",
@@ -120,6 +123,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/semver": "7.8.0",
+    "@types/write-file-atomic": "4.0.3",
     "@vitejs/plugin-react": "6.3.1",
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
@@ -142,7 +146,6 @@
     "react-i18next": "18.0.3",
     "react-router": "8.5.4",
     "rimraf": "6.1.4",
-    "semver": "7.8.6",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "catalog:",
