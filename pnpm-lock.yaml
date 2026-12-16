@@ -220,6 +220,9 @@ importers:
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11(supports-color@7.2.0)
+      semver:
+        specifier: 7.8.6
+        version: 7.8.6
       write-file-atomic:
         specifier: 8.0.0
         version: 8.0.0
@@ -386,9 +389,6 @@ importers:
       rimraf:
         specifier: 6.1.4
         version: 6.1.4
-      semver:
-        specifier: 7.8.6
-        version: 7.8.6
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
