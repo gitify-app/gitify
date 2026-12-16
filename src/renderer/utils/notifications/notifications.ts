@@ -6,7 +6,6 @@ import type {
   AccountNotifications,
   GitifySubject,
   RawGitifyNotification,
-  ReviewRequestType,
 } from '../../types';
 
 import { determineFailureType, isFetchFailure, NotificationPageError } from '../api/errors';
@@ -41,19 +40,8 @@ export function getUnreadNotificationCount(accountNotifications: AccountNotifica
 }
 
 /**
- * Keep the review-request classification a notification arrived with.
- *
- * Enrichment derives the classification from the review requests that are open
- * on the pull request right now. That list empties once a teammate reviews, or
- * once team auto-assignment replaces the team, so the notification falls
- * through to `other` and a "Direct + Other" filter shows it again. Nothing on
- * the pull request records what the notification was by then, so carry the
- * classification the notification already had rather than deriving it again
- * from state that has moved.
- *
- * @param previous - The notifications from the previous fetch, when there is one.
- * @param next - The notifications from the fetch that just finished.
- * @returns The fresh notifications, keeping any classification they arrived with.
+ * A completed review disappears from the open requests on the PR. Keep its
+ * last known type only while the same thread still reports a review request.
  */
 export function carryForwardReviewRequestTypes(
   previous: AccountNotifications[] | undefined,
@@ -63,39 +51,44 @@ export function carryForwardReviewRequestTypes(
     return next;
   }
 
-  const arrivedWith = new Map<string, ReviewRequestType[]>();
+  const byAccount = new Map(previous.map((group) => [getAccountUUID(group.account), group]));
 
-  for (const account of previous) {
-    const accountUUID = getAccountUUID(account.account);
-    for (const notification of account.notifications) {
-      const reviewRequested = notification.subject?.reviewRequested;
-      if (reviewRequested?.length) {
-        arrivedWith.set(`${accountUUID}:${notification.id}`, reviewRequested);
+  return next.map((group) => {
+    const prior = byAccount.get(getAccountUUID(group.account));
+    if (!prior) {
+      return group;
+    }
+
+    const requests = new Map(prior.reviewRequestsBeforeError);
+    for (const { id, reason, subject } of prior.notifications) {
+      if (reason.code === 'review_requested' && subject.reviewRequested?.length) {
+        requests.set(id, subject.reviewRequested);
       }
     }
-  }
 
-  if (arrivedWith.size === 0) {
-    return next;
-  }
+    if (!requests.size) {
+      return group;
+    }
 
-  return next.map((account) => {
-    const accountUUID = getAccountUUID(account.account);
+    // Only a successful list can tell us that a thread has disappeared.
+    if (group.error) {
+      return { ...group, reviewRequestsBeforeError: [...requests] };
+    }
 
     return {
-      ...account,
-      notifications: account.notifications.map((notification) => {
-        const reviewRequested = arrivedWith.get(`${accountUUID}:${notification.id}`);
-
-        // A classification the fresh fetch still reports wins over the old one.
-        if (!reviewRequested || notification.subject?.reviewRequested?.length) {
+      ...group,
+      notifications: group.notifications.map((notification) => {
+        const { id, reason, subject } = notification;
+        const reviewRequested = requests.get(id);
+        if (
+          reason.code !== 'review_requested' ||
+          subject.reviewRequested?.length ||
+          !reviewRequested
+        ) {
           return notification;
         }
 
-        return {
-          ...notification,
-          subject: { ...notification.subject, reviewRequested },
-        };
+        return { ...notification, subject: { ...subject, reviewRequested } };
       }),
     };
   });
