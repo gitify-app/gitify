@@ -14,6 +14,7 @@ import { Banner, Button, Heading, IconButton, Stack, Text } from '@primer/react'
 
 import { Constants } from '../../constants';
 
+import { useDeviceFlowClipboard } from '../../hooks/useDeviceFlowClipboard';
 import { useLogins } from '../../hooks/useLogins';
 
 import { Contents } from '../../components/layout/Contents';
@@ -28,7 +29,7 @@ import i18n from '../../i18n';
 import { getAlternateScopeNames, getRecommendedScopeNames } from '../../utils/auth/scopeNames';
 import { rendererLogError, toError } from '../../utils/core/logger';
 import { getAdapter } from '../../utils/forges/registry';
-import { copyToClipboard, openExternalLink } from '../../utils/system/comms';
+import { openExternalLink } from '../../utils/system/comms';
 
 interface LocationState {
   account?: Account;
@@ -44,6 +45,11 @@ interface GitHubDeviceFlowAuthorizeProps {
 }
 
 type ScopeChoice = 'public' | 'full';
+
+type DeviceFlowState =
+  | { phase: 'choosing' | 'starting' | 'waiting' | 'completing' | 'success' }
+  | { phase: 'failed'; message: string }
+  | { phase: 'expired'; message: string };
 
 export function GitHubDeviceFlowAuthorize({
   clientId,
@@ -64,14 +70,16 @@ export function GitHubDeviceFlowAuthorize({
   const { loginWithDeviceFlowStart, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete } =
     useLogins();
 
+  const { copy, copyStatus } = useDeviceFlowClipboard();
   const [session, setSession] = useState<DeviceFlowSession | null>(null);
-  const [isPolling, setIsPolling] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<DeviceFlowState>({ phase: 'choosing' });
   const [scopeChoice, setScopeChoice] = useState<ScopeChoice | null>(null);
 
   // Initialize device flow session, copy code, and open browser
   useEffect(() => {
+    let active = true;
     const initializeDeviceFlow = async () => {
+      setState({ phase: 'starting' });
       try {
         const scopes =
           scopeChoice === 'public' ? getAlternateScopeNames() : getRecommendedScopeNames();
@@ -82,29 +90,34 @@ export function GitHubDeviceFlowAuthorize({
           scopes,
           clientId,
         );
-        setSession(newSession);
-
-        // Auto-copy the user code to clipboard
-        await copyToClipboard(newSession.userCode);
-
-        // Auto-open the verification URL in the browser
+        if (!active) {
+          return;
+        }
+        void copy(newSession, 'code');
         openExternalLink(newSession.verificationUri as Link);
+        setSession(newSession);
+        setState({ phase: 'waiting' });
       } catch (err) {
         rendererLogError('LoginWithDeviceFlow', 'Failed to start device flow', toError(err));
-        setError(
-          getAdapter(forge).deviceFlow?.describeStartError?.(err, resolvedHostname, clientId) ??
+        setState({
+          phase: 'failed',
+          message:
+            getAdapter(forge).deviceFlow?.describeStartError?.(err, resolvedHostname, clientId) ??
             i18n.t(
               'login.device.start_failed',
               'Failed to start authentication. Please try again.',
             ),
-        );
+        });
       }
     };
 
     if (scopeChoice) {
       void initializeDeviceFlow();
     }
-  }, [loginWithDeviceFlowStart, resolvedHostname, clientId, scopeChoice, forge]);
+    return () => {
+      active = false;
+    };
+  }, [copy, loginWithDeviceFlowStart, resolvedHostname, clientId, scopeChoice, forge]);
 
   // Poll for device flow completion
   useEffect(() => {
@@ -116,14 +129,18 @@ export function GitHubDeviceFlowAuthorize({
     let timeoutId: NodeJS.Timeout | null = null;
 
     const startPolling = async () => {
-      setIsPolling(true);
+      let isCompleting = false;
 
       const poll = async (): Promise<void> => {
         if (!isActive || Date.now() >= session.expiresAt) {
           if (isActive) {
-            setError(
-              i18n.t('login.device.code_expired', 'Device code expired. Please start again.'),
-            );
+            setState({
+              phase: 'expired',
+              message: i18n.t(
+                'login.device.code_expired',
+                'Device code expired. Please start again.',
+              ),
+            });
           }
           return;
         }
@@ -131,7 +148,10 @@ export function GitHubDeviceFlowAuthorize({
         const token = await loginWithDeviceFlowPoll(forge, session);
 
         if (token && isActive) {
+          isCompleting = true;
+          setState({ phase: 'completing' });
           await loginWithDeviceFlowComplete(forge, token, session.hostname, clientId);
+          setState({ phase: 'success' });
           void navigate('/');
           return;
         }
@@ -147,12 +167,20 @@ export function GitHubDeviceFlowAuthorize({
         await poll();
       } catch (err) {
         if (isActive) {
-          rendererLogError('LoginWithDeviceFlow', 'Failed to poll device flow', toError(err));
-          setError(i18n.t('login.device.auth_failed', 'Authentication failed. Please try again.'));
-        }
-      } finally {
-        if (isActive) {
-          setIsPolling(false);
+          rendererLogError(
+            'LoginWithDeviceFlow',
+            isCompleting ? 'Failed to set up account' : 'Failed to poll device flow',
+            toError(err),
+          );
+          setState({
+            phase: 'failed',
+            message: isCompleting
+              ? i18n.t(
+                  'login.device.setup_failed',
+                  'Failed to set up your account. Please start again.',
+                )
+              : i18n.t('login.device.auth_failed', 'Authentication failed. Please try again.'),
+          });
         }
       }
     };
@@ -168,21 +196,9 @@ export function GitHubDeviceFlowAuthorize({
     // oxlint-disable-next-line react/exhaustive-deps -- navigate is stable
   }, [session, loginWithDeviceFlowPoll, loginWithDeviceFlowComplete, clientId, forge]);
 
-  const handleCopyUserCode = useCallback(async () => {
-    if (session?.userCode) {
-      await copyToClipboard(session.userCode);
-    }
-  }, [session?.userCode]);
-
   const handleOpenBrowser = useCallback(() => {
     if (session?.verificationUri) {
       openExternalLink(session.verificationUri as Link);
-    }
-  }, [session?.verificationUri]);
-
-  const handleCopyVerificationLink = useCallback(async () => {
-    if (session?.verificationUri) {
-      await copyToClipboard(session.verificationUri);
     }
   }, [session?.verificationUri]);
 
@@ -205,6 +221,7 @@ export function GitHubDeviceFlowAuthorize({
         <Stack align="center" direction="horizontal" gap="condensed">
           <Text
             as="div"
+            className="select-text"
             data-testid="device-user-code"
             style={{
               fontSize: '32px',
@@ -218,30 +235,46 @@ export function GitHubDeviceFlowAuthorize({
           <IconButton
             aria-label={t('login.device.copy_code', 'Copy device code')}
             icon={CopyIcon}
-            onClick={handleCopyUserCode}
+            onClick={() => void copy(session, 'code')}
             size="small"
             variant="invisible"
           />
         </Stack>
 
         <Stack direction="vertical" gap="condensed">
-          <Stack align="center" direction="horizontal" gap="condensed">
-            <CheckCircleFillIcon size={16} />
-            <Text size="small">{t('login.device.code_copied', 'Code copied to clipboard')}</Text>
-          </Stack>
+          {(copyStatus === 'code' || copyStatus === 'link') && (
+            <Stack align="center" direction="horizontal" gap="condensed">
+              <CheckCircleFillIcon size={16} />
+              <Text size="small">
+                {copyStatus === 'code'
+                  ? t('login.device.code_copied', 'Code copied to clipboard')
+                  : t('login.device.link_copied', 'Link copied to clipboard')}
+              </Text>
+            </Stack>
+          )}
+          {copyStatus === 'manual-code' && (
+            <Text size="small">
+              {t('login.device.enter_code', 'Enter the code above manually.')}
+            </Text>
+          )}
+          {copyStatus === 'manual-link' && (
+            <Text className="select-text break-all" size="small">
+              {session.verificationUri}
+            </Text>
+          )}
 
           <Stack align="center" direction="horizontal" gap="condensed">
             <GlobeIcon size={16} />
             <Text size="small">
-              {t('login.device.opened', 'Opened {{hostname}}', {
+              {t('login.device.continue_on', 'Continue on {{hostname}}', {
                 hostname:
                   session.hostname === Constants.GITHUB_HOSTNAME ? 'GitHub.com' : session.hostname,
               })}
             </Text>
           </Stack>
 
-          <Stack align="center" direction="horizontal" gap="condensed">
-            <SyncIcon className={isPolling ? 'animate-spin' : 'opacity-30'} size={16} />
+          <Stack align="center" direction="horizontal" gap="condensed" role="status">
+            <SyncIcon size={16} />
             <Text size="small">{t('login.device.waiting', 'Waiting for authorization...')}</Text>
           </Stack>
         </Stack>
@@ -344,27 +377,42 @@ export function GitHubDeviceFlowAuthorize({
     </Stack>
   );
 
-  const renderInitializingUI = () => (
-    <Stack align="center" direction="vertical" gap="normal">
-      <IconButton
-        aria-label={t('login.device.initializing', 'Initializing')}
-        className={'animate-spin'}
-        icon={SyncIcon}
-        size="large"
-        variant="invisible"
-      />
-      <Text>{t('login.device.initializing_authentication', 'Initializing authentication...')}</Text>
+  const renderProgressUI = (message: string) => (
+    <Stack
+      align="center"
+      className="min-h-full text-center"
+      direction="vertical"
+      gap="normal"
+      justify="center"
+      role="status"
+    >
+      <SyncIcon className="animate-spin motion-reduce:animate-none" size={32} />
+      <Text>{message}</Text>
     </Stack>
   );
 
-  let mainContent: ReactNode;
-  if (session) {
-    mainContent = renderSessionUI();
-  } else if (!scopeChoice) {
-    mainContent = renderScopeChoiceUI();
-  } else {
-    mainContent = renderInitializingUI();
+  let mainContent: ReactNode = null;
+  switch (state.phase) {
+    case 'choosing':
+      mainContent = renderScopeChoiceUI();
+      break;
+    case 'starting':
+      mainContent = renderProgressUI(
+        t('login.device.initializing_authentication', 'Initializing authentication...'),
+      );
+      break;
+    case 'waiting':
+      mainContent = renderSessionUI();
+      break;
+    case 'completing':
+      mainContent = renderProgressUI(t('login.device.completing', 'Setting up your account...'));
+      break;
+    default:
+      // Terminal states have no active authorization instructions or progress.
+      break;
   }
+
+  const error = state.phase === 'failed' || state.phase === 'expired' ? state.message : null;
 
   return (
     <Page testId="Login With Device Flow">
@@ -391,7 +439,7 @@ export function GitHubDeviceFlowAuthorize({
         {mainContent}
       </Contents>
 
-      {session ? (
+      {state.phase === 'waiting' && session ? (
         <Footer justify="space-between">
           <Button leadingVisual={GlobeIcon} onClick={handleOpenBrowser} variant="primary">
             {t('login.device.open', 'Open {{hostname}}', {
@@ -400,7 +448,11 @@ export function GitHubDeviceFlowAuthorize({
             })}
           </Button>
           <Stack direction="horizontal" gap="condensed">
-            <Button leadingVisual={LinkIcon} onClick={handleCopyVerificationLink} variant="default">
+            <Button
+              leadingVisual={LinkIcon}
+              onClick={() => void copy(session, 'link')}
+              variant="default"
+            >
               {t('login.device.copy_link', 'Copy link')}
             </Button>
             <Button data-testid="cancel-button" onClick={() => navigate(-1)} variant="default">
