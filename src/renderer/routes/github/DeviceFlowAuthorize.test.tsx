@@ -176,6 +176,23 @@ describe('renderer/routes/github/DeviceFlowAuthorize.tsx', () => {
     expect(screen.getByText('Code copied to clipboard')).toBeInTheDocument();
   });
 
+  it('exposes the link while copying and announces the result in place', async () => {
+    const pending = Promise.withResolvers<void>();
+    renderWithProviders(<GitHubDeviceFlowAuthorize />, {
+      loginWithDeviceFlowStart: vi.fn().mockResolvedValue(createSession()),
+    });
+    await click(screen.getByTestId('device-scope-full'));
+    copy.mockReturnValueOnce(pending.promise);
+    await click(screen.getByRole('button', { name: 'Copy link' }));
+    const link = screen.getByText('https://github.com/login/device');
+    const feedback = link.closest('[aria-live="polite"]');
+    expect(feedback).toBeInTheDocument();
+    expect(link).toHaveClass('select-text');
+    await act(async () => pending.resolve());
+    expect(feedback).toHaveTextContent('Link copied to clipboard');
+    expect(link).not.toBeInTheDocument();
+  });
+
   it('starts polling without waiting for a stalled clipboard write', async () => {
     const pending = Promise.withResolvers<void>();
     copy.mockReturnValueOnce(pending.promise);

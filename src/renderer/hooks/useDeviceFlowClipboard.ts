@@ -15,7 +15,8 @@ export function useDeviceFlowClipboard() {
   const copy = useCallback(async (session: DeviceFlowSession, target: CopyTarget) => {
     // A late auto-copy must not replace feedback from a manual copy or a retry.
     const request = ++latest.current;
-    setCopyStatus(null);
+    // The code is already visible. Expose the link even if the write never settles.
+    setCopyStatus(target === 'link' ? 'manual-link' : null);
     let status: CopyStatus;
     try {
       await copyToClipboard(target === 'code' ? session.userCode : session.verificationUri);

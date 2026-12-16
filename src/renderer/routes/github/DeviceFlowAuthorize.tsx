@@ -116,26 +116,28 @@ export function GitHubDeviceFlowAuthorize({
         </Stack>
 
         <Stack direction="vertical" gap="condensed">
-          {(copyStatus === 'code' || copyStatus === 'link') && (
-            <Stack align="center" direction="horizontal" gap="condensed">
-              <CheckCircleFillIcon size={16} />
+          <div aria-live="polite" aria-atomic="true">
+            {(copyStatus === 'code' || copyStatus === 'link') && (
+              <Stack align="center" direction="horizontal" gap="condensed">
+                <CheckCircleFillIcon size={16} />
+                <Text size="small">
+                  {copyStatus === 'code'
+                    ? t('login.device.code_copied', 'Code copied to clipboard')
+                    : t('login.device.link_copied', 'Link copied to clipboard')}
+                </Text>
+              </Stack>
+            )}
+            {copyStatus === 'manual-code' && (
               <Text size="small">
-                {copyStatus === 'code'
-                  ? t('login.device.code_copied', 'Code copied to clipboard')
-                  : t('login.device.link_copied', 'Link copied to clipboard')}
+                {t('login.device.enter_code', 'Enter the code above manually.')}
               </Text>
-            </Stack>
-          )}
-          {copyStatus === 'manual-code' && (
-            <Text size="small">
-              {t('login.device.enter_code', 'Enter the code above manually.')}
-            </Text>
-          )}
-          {copyStatus === 'manual-link' && (
-            <Text className="select-text break-all" size="small">
-              {session.verificationUri}
-            </Text>
-          )}
+            )}
+            {copyStatus === 'manual-link' && (
+              <Text className="select-text break-all" size="small">
+                {session.verificationUri}
+              </Text>
+            )}
+          </div>
 
           <Stack align="center" direction="horizontal" gap="condensed">
             <GlobeIcon size={16} />
