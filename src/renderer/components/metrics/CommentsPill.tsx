@@ -4,7 +4,6 @@ import { CommentIcon } from '@primer/octicons-react';
 
 import { IconColor } from '../../types';
 
-import { formatMetricDescription } from '../../utils/notifications/formatters';
 import { MetricPill } from './MetricPill';
 
 export interface CommentsPillProps {
@@ -17,7 +16,10 @@ export function CommentsPill({ commentCount }: Readonly<CommentsPillProps>) {
     return null;
   }
 
-  const description = formatMetricDescription(commentCount, t('metrics.comment', 'comment'));
+  const description =
+    commentCount === 1
+      ? t('metrics.comments_one', '{{count}} comment', { count: commentCount })
+      : t('metrics.comments_other', '{{count}} comments', { count: commentCount });
 
   return (
     <MetricPill

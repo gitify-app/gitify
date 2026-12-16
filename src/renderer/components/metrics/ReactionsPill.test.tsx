@@ -1,3 +1,5 @@
+import userEvent from '@testing-library/user-event';
+
 import { renderWithProviders } from '../../__helpers__/test-utils';
 
 import { ReactionsPill, type ReactionsPillProps } from './ReactionsPill';
@@ -11,7 +13,7 @@ describe('renderer/components/metrics/ReactionsPill.tsx', () => {
     expect(tree.container).toMatchSnapshot();
   });
 
-  it('renders when one reaction', () => {
+  it('renders when one reaction', async () => {
     const props: ReactionsPillProps = {
       reactionGroups: [
         {
@@ -25,9 +27,13 @@ describe('renderer/components/metrics/ReactionsPill.tsx', () => {
     const tree = renderWithProviders(<ReactionsPill {...props} />);
 
     expect(tree.container).toMatchSnapshot();
+
+    await userEvent.hover(tree.getByRole('button'));
+
+    expect(tree.getByRole('tooltip')).toHaveTextContent('🚀 1');
   });
 
-  it('renders when multiple reactions', () => {
+  it('renders when multiple reactions', async () => {
     const props: ReactionsPillProps = {
       reactionGroups: [
         { content: 'THUMBS_UP', reactors: { totalCount: 1 } },
@@ -45,5 +51,10 @@ describe('renderer/components/metrics/ReactionsPill.tsx', () => {
     const tree = renderWithProviders(<ReactionsPill {...props} />);
 
     expect(tree.container).toMatchSnapshot();
+
+    await userEvent.hover(tree.getByRole('button'));
+
+    expect(tree.getByRole('tooltip')).toHaveTextContent('👍 1');
+    expect(tree.getByRole('tooltip')).toHaveTextContent('❤️ 21');
   });
 });

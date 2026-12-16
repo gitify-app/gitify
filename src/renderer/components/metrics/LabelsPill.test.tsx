@@ -1,3 +1,5 @@
+import userEvent from '@testing-library/user-event';
+
 import { renderWithProviders } from '../../__helpers__/test-utils';
 
 import { LabelsPill, type LabelsPillProps } from './LabelsPill';
@@ -11,7 +13,7 @@ describe('renderer/components/metrics/LabelsPill.tsx', () => {
     expect(tree.container).toMatchSnapshot();
   });
 
-  it('renders with labels', () => {
+  it('renders with labels', async () => {
     const props: LabelsPillProps = {
       labels: [
         { name: 'enhancement', color: 'a2eeef' },
@@ -22,6 +24,11 @@ describe('renderer/components/metrics/LabelsPill.tsx', () => {
     const tree = renderWithProviders(<LabelsPill {...props} />);
 
     expect(tree.container).toMatchSnapshot();
+
+    await userEvent.hover(tree.getByRole('button'));
+
+    expect(tree.getByRole('tooltip')).toHaveTextContent('enhancement');
+    expect(tree.getByRole('tooltip')).toHaveTextContent('good-first-issue');
   });
 
   it('reports the total label count when the fetched list is capped', () => {
@@ -38,7 +45,7 @@ describe('renderer/components/metrics/LabelsPill.tsx', () => {
     expect(tree.getByRole('button', { name: /30 labels/ })).toBeInTheDocument();
   });
 
-  it('renders field tokens when there are no labels', () => {
+  it('renders field tokens when there are no labels', async () => {
     const props: LabelsPillProps = {
       labels: [],
       issueFields: [{ name: 'Priority', value: 'High', fillColor: '#cf222e' }],
@@ -46,11 +53,13 @@ describe('renderer/components/metrics/LabelsPill.tsx', () => {
 
     const tree = renderWithProviders(<LabelsPill {...props} />);
 
+    await userEvent.hover(tree.getByRole('button'));
+
     expect(tree.getByText('Priority: High')).toBeInTheDocument();
-    expect(tree.container.innerHTML).toContain('--label-r: 207');
+    expect(tree.baseElement.innerHTML).toContain('--label-r: 207');
   });
 
-  it('renders field tokens prepended before labels', () => {
+  it('renders field tokens prepended before labels', async () => {
     const props: LabelsPillProps = {
       labels: [{ name: 'enhancement', color: 'a2eeef' }],
       issueFields: [
@@ -60,7 +69,10 @@ describe('renderer/components/metrics/LabelsPill.tsx', () => {
     };
 
     const tree = renderWithProviders(<LabelsPill {...props} />);
-    const textContent = tree.container.textContent!;
+
+    await userEvent.hover(tree.getByRole('button'));
+
+    const textContent = tree.getByRole('tooltip').textContent!;
 
     expect(textContent).toContain('Priority: High');
     expect(textContent).toContain('Effort: 5');

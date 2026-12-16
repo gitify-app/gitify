@@ -1,3 +1,5 @@
+import type { GitHubCliIdentity } from '../../shared/events';
+
 import type {
   Account,
   AccountUUID,
@@ -6,6 +8,7 @@ import type {
   Forge,
   GitifyError,
   Hostname,
+  IssueStatusFilterValue,
   KeyboardAcceleratorShortcut,
   ReasonFilterValue,
   ReviewRequestTypeFilterValue,
@@ -15,7 +18,7 @@ import type {
   Token,
   UserTypeFilterValue,
 } from '../types';
-import type { AuthMethod } from '../utils/auth/types';
+import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 
 // ============================================================================
 // Accounts Store Types
@@ -34,6 +37,8 @@ export interface AccountsState {
 export interface AccountsActions {
   /**
    * Creates a new account, or updates it if it already exists (re-authentication).
+   * Optional cancellation/deadline guards preparation and the synchronous commit.
+   * `onCommit` runs after persistence; cancellation afterward does not roll back.
    */
   createAccount: (
     method: AuthMethod,
@@ -42,6 +47,8 @@ export interface AccountsActions {
     forge?: Forge,
     username?: string,
     clientId?: ClientID,
+    cliIdentity?: GitHubCliIdentity,
+    options?: AccountCreationOptions,
   ) => Promise<void>;
 
   /**
@@ -126,6 +133,11 @@ export interface FiltersState {
    * The states to filter notifications by.
    */
   states: FilterStateType[];
+
+  /**
+   * The issue statuses to filter notifications by.
+   */
+  issueStatuses: IssueStatusFilterValue[];
 
   /**
    * The reasons to filter notifications by.
@@ -318,6 +330,11 @@ export interface PowerStateStore {
    * `false` while the system is locked or suspended, `true` otherwise.
    */
   isActive: boolean;
+
+  /** Shared by the polling host and readers until notifications settle or time out. */
+  recoveringSince?: number;
+  /** Resume and unlock can arrive separately, even after the fetch has settled. */
+  lastWakeAt?: number;
 
   setActive: (active: boolean) => void;
 }

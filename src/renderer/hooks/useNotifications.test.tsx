@@ -1,7 +1,12 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
-import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  focusManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 
 import {
   mockGitHubCloudAccount,
@@ -30,7 +35,8 @@ import {
   useSettingsStore,
 } from '../stores';
 
-import type { AccountNotifications, Percentage } from '../types';
+import type { AccountNotifications, Percentage, Reason, ReviewRequestType, Status } from '../types';
+import { IconColor } from '../types';
 
 import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
@@ -66,11 +72,12 @@ vi.mock('../utils/notifications/notifications', async () => {
 const getAllNotificationsMock = vi.mocked(notificationsUtils.getAllNotifications);
 const refreshEnrichmentCacheMock = vi.mocked(notificationsUtils.refreshEnrichmentCache);
 
-const createWrapper = () => {
+const createWrapper = (retry: number | false = false) => {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
-        retry: false,
+        retry,
+        retryDelay: 0,
         refetchOnWindowFocus: false,
         refetchInterval: false,
       },
@@ -157,6 +164,43 @@ describe('renderer/hooks/useNotifications.ts', () => {
       expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
     });
 
+    it('updates the tray and inbox from cache when an issue status is selected or cleared', async () => {
+      getAllNotificationsMock.mockResolvedValue([
+        {
+          ...mockSingleAccountNotifications[0],
+          notifications: [
+            mockGitifyNotification,
+            {
+              ...mockGitifyNotification,
+              id: 'completed-issue',
+              subject: {
+                ...mockGitifyNotification.subject,
+                state: 'CLOSED',
+                issueStatus: { kind: 'done', name: 'Done', color: IconColor.PURPLE },
+              },
+            },
+          ],
+        },
+      ]);
+
+      const { result } = renderHook(
+        () => ({ host: useNotificationsHost(), inbox: useNotifications() }),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.host.notificationCount).toBe(2));
+
+      act(() => useFiltersStore.getState().updateFilter('issueStatuses', 'done', true));
+      expect(result.current.host.notificationCount).toBe(1);
+      expect(result.current.inbox.notifications[0].notifications).toMatchObject([
+        { id: 'completed-issue' },
+      ]);
+
+      act(() => useFiltersStore.getState().updateFilter('issueStatuses', 'done', false));
+      expect(result.current.host.notificationCount).toBe(2);
+      expect(result.current.inbox.notificationCount).toBe(2);
+      expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
+    });
+
     it('sets error status and global error when all accounts share the same error', async () => {
       const erroredNotifications: AccountNotifications[] = [
         {
@@ -206,6 +250,152 @@ describe('renderer/hooks/useNotifications.ts', () => {
 
       expect(result.current.globalError).toBeUndefined();
     });
+  });
+
+  describe('notification connectivity', () => {
+    const cachedFailure: AccountNotifications[] = [
+      {
+        account: mockGitHubCloudAccount,
+        notifications: [],
+        error: getErrorDetails('NETWORK'),
+      },
+    ];
+
+    afterEach(() => {
+      onlineManager.setOnline(true);
+      focusManager.setFocused(undefined);
+    });
+
+    it('does not report offline when a retry waits for a hidden window', async () => {
+      onlineManager.setOnline(true);
+      focusManager.setFocused(false);
+      getAllNotificationsMock
+        .mockRejectedValueOnce(new Error('first attempt failed'))
+        .mockResolvedValueOnce(mockSingleAccountNotifications);
+
+      const { result } = renderHook(() => useNotifications(), { wrapper: createWrapper(1) });
+
+      await waitFor(() => expect(result.current.status).toBe('paused'));
+      expect(result.current.globalError).toBeUndefined();
+      expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
+
+      act(() => focusManager.setFocused(true));
+
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      expect(getAllNotificationsMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      { pauseBeforeReconnect: true, fails: false },
+      { pauseBeforeReconnect: false, fails: true },
+    ])(
+      'hides stale failures during reconnect ($pauseBeforeReconnect paused, $fails fails)',
+      async ({ pauseBeforeReconnect, fails }) => {
+        onlineManager.setOnline(true);
+        getAllNotificationsMock.mockResolvedValueOnce(cachedFailure);
+        const renders: Status[] = [];
+        const { result } = renderHook(
+          () => {
+            const state = useNotificationsHost();
+            renders.push(state.status);
+            return state;
+          },
+          { wrapper: createWrapper() },
+        );
+
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.globalError?.type).toBe('NETWORK');
+
+        act(() => onlineManager.setOnline(false));
+        expect(result.current.status).toBe('offline');
+        if (pauseBeforeReconnect) {
+          act(() => void result.current.refetchNotifications());
+        }
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
+
+        const { promise, resolve } = Promise.withResolvers<AccountNotifications[]>();
+        getAllNotificationsMock.mockReturnValueOnce(promise);
+        renders.length = 0;
+        act(() => onlineManager.setOnline(true));
+
+        await waitFor(() => expect(result.current.isFetching).toBe(true));
+        expect(result.current.status).toBe('loading');
+        expect(result.current.globalError).toBeUndefined();
+        expect(renders).not.toContain('error');
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(2);
+
+        await act(async () => {
+          resolve(fails ? cachedFailure : mockSingleAccountNotifications);
+        });
+        await waitFor(() => {
+          expect(result.current.status).toBe(fails ? 'error' : 'success');
+        });
+        expect(result.current.globalError?.type).toBe(fails ? 'NETWORK' : undefined);
+      },
+    );
+
+    it.each([
+      { outcome: 'account failure', retryFails: false },
+      { outcome: 'request rejection', retryFails: true },
+      { outcome: 'success', retryFails: false },
+    ])(
+      'handles $outcome from a poll already in flight at reconnect',
+      async ({ outcome, retryFails }) => {
+        const shouldRetry = outcome !== 'success';
+        onlineManager.setOnline(true);
+        getAllNotificationsMock.mockResolvedValueOnce(cachedFailure);
+        const renders: Status[] = [];
+        const { result } = renderHook(
+          () => {
+            const state = useNotificationsHost();
+            renders.push(state.status);
+            return state;
+          },
+          { wrapper: createWrapper() },
+        );
+        await waitFor(() => expect(result.current.status).toBe('error'));
+
+        const poll = Promise.withResolvers<AccountNotifications[]>();
+        const retry = Promise.withResolvers<AccountNotifications[]>();
+        getAllNotificationsMock
+          .mockReturnValueOnce(poll.promise)
+          .mockReturnValueOnce(retry.promise);
+        act(() => void result.current.refetchNotifications());
+        await waitFor(() => expect(result.current.isFetching).toBe(true));
+
+        act(() => onlineManager.setOnline(false));
+        expect(result.current.status).toBe('offline');
+        renders.length = 0;
+        await act(async () => onlineManager.setOnline(true));
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(2);
+
+        await act(async () => {
+          if (outcome === 'request rejection') {
+            poll.reject(new Error('request dropped during outage'));
+          } else {
+            poll.resolve(
+              outcome === 'success'
+                ? mockSingleAccountNotifications
+                : [{ ...cachedFailure[0], transportFailure: true }],
+            );
+          }
+        });
+
+        await waitFor(() =>
+          expect(result.current.status).toBe(shouldRetry ? 'loading' : 'success'),
+        );
+        expect(result.current.isFetching).toBe(shouldRetry);
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(shouldRetry ? 3 : 2);
+        expect(result.current.globalError).toBeUndefined();
+        expect(renders).not.toContain('error');
+
+        await act(async () =>
+          retry.resolve(retryFails ? cachedFailure : mockSingleAccountNotifications),
+        );
+        await waitFor(() => expect(result.current.status).toBe(retryFails ? 'error' : 'success'));
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(shouldRetry ? 3 : 2);
+      },
+    );
   });
 
   describe('account set changes', () => {
@@ -1188,6 +1378,99 @@ describe('renderer/hooks/useNotifications.ts', () => {
       renderHook(() => useNotificationsHost(), { wrapper });
 
       expect(vi.mocked(window.gitify.onSystemWake)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('review request classification', () => {
+    const thread = (
+      types: ReviewRequestType[],
+      code: Reason = 'review_requested',
+    ): AccountNotifications[] => [
+      {
+        account: mockGitHubCloudAccount,
+        error: null,
+        notifications: [
+          {
+            ...mockGitifyNotification,
+            reason: { ...mockGitifyNotification.reason, code },
+            subject: {
+              ...mockGitifyNotification.subject,
+              type: 'PullRequest',
+              reviewRequested: types,
+            },
+          },
+        ],
+      },
+    ];
+
+    beforeEach(() => {
+      useSettingsStore.setState({ detailedNotifications: true });
+      useFiltersStore.setState({ reviewRequestTypes: ['direct', 'other'] });
+      getAllNotificationsMock.mockResolvedValueOnce(thread(['team']));
+    });
+
+    it.each([
+      { reason: 'review_requested', types: [], visible: false },
+      { reason: 'review_requested', types: ['direct'], visible: true },
+      { reason: 'mention', types: [], visible: true },
+      { reason: 'comment', types: [], visible: true },
+    ] as const)(
+      'filters a later $reason with requests $types on the same thread',
+      async ({ reason, types, visible }) => {
+        const { result } = renderNotificationsHook();
+        await waitFor(() => expect(result.current.status).toBe('success'));
+        expect(result.current.hasNotifications).toBe(false);
+
+        const next = thread([...types], reason);
+        next[0].notifications[0].updatedAt = '2026-12-16T00:00:00Z';
+        getAllNotificationsMock.mockResolvedValueOnce(next);
+        await act(async () => {
+          await result.current.refetchNotifications();
+        });
+
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(2);
+        await waitFor(() => expect(result.current.hasNotifications).toBe(visible));
+        act(() => useFiltersStore.getState().reset());
+        await waitFor(() =>
+          expect(result.current.notifications[0].notifications[0].updatedAt).toBe(
+            '2026-12-16T00:00:00Z',
+          ),
+        );
+        expect(result.current.notifications[0].notifications[0].subject.reviewRequested).toEqual(
+          visible ? types : ['team'],
+        );
+      },
+    );
+
+    it('keeps a team request hidden across failed polls without displaying stale data', async () => {
+      const failed = [
+        { account: mockGitHubCloudAccount, notifications: [], error: getErrorDetails('NETWORK') },
+      ];
+      getAllNotificationsMock
+        .mockResolvedValueOnce(failed)
+        .mockResolvedValueOnce(failed)
+        .mockResolvedValueOnce(thread([]));
+      const { result } = renderNotificationsHook();
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      expect(result.current.hasNotifications).toBe(false);
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await act(async () => {
+          await result.current.refetchNotifications();
+        });
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.notifications[0].notifications).toEqual([]);
+      }
+
+      await act(async () => {
+        await result.current.refetchNotifications();
+      });
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      expect(result.current.hasNotifications).toBe(false);
+      act(() => {
+        useFiltersStore.setState({ reviewRequestTypes: ['team'] });
+      });
+      expect(result.current.notificationCount).toBe(1);
     });
   });
 });
