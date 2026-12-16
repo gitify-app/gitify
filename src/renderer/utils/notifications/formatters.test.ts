@@ -2,15 +2,16 @@ import { mockPartialGitifyNotification } from '../../__mocks__/notifications-moc
 
 import { IconColor } from '../../types';
 
+import i18n from '../../i18n';
 import {
   formatForDisplay,
-  formatMetricDescription,
   formatCommitSha,
   formatNotificationIdentifier,
   formatNotificationTitle,
   formatNotificationType,
   formatProperCase,
 } from './formatters';
+import { getReasonDetails } from './reason';
 
 describe('renderer/utils/notifications/formatters.ts', () => {
   it('formatProperCase', () => {
@@ -36,6 +37,22 @@ describe('renderer/utils/notifications/formatters.ts', () => {
       });
 
       expect(formatNotificationType(notification)).toBe('Open Pull Request');
+    });
+
+    it('translates only the current type, state, and reason for each row', () => {
+      const notification = mockPartialGitifyNotification({
+        title: 'Sample',
+        type: 'Issue',
+        state: 'OPEN',
+      });
+      const translate = vi.spyOn(i18n, 't');
+      try {
+        expect(formatNotificationType(notification)).toBe('Open Issue');
+        expect(getReasonDetails('mention').title).toBe('Mentioned');
+        expect(translate).toHaveBeenCalledTimes(5);
+      } finally {
+        translate.mockRestore();
+      }
     });
 
     it('handles missing state (null) gracefully', () => {
@@ -183,28 +200,6 @@ describe('renderer/utils/notifications/formatters.ts', () => {
 
       expect(formatNotificationTitle(release)).toBe('Release 0.0.1');
       expect(formatNotificationTitle(commit)).toBe('Fix the thing');
-    });
-  });
-
-  describe('formatMetricDescription', () => {
-    it('return empty if no count', () => {
-      expect(formatMetricDescription(null as unknown as number, 'bee')).toBe('');
-    });
-
-    it('return singular if count is 1', () => {
-      expect(formatMetricDescription(1, 'bee')).toBe('1 bee');
-    });
-
-    it('return pluralized if count is more than 1', () => {
-      expect(formatMetricDescription(2, 'bee')).toBe('2 bees');
-    });
-
-    it('return with custom formatter', () => {
-      expect(
-        formatMetricDescription(2, 'bee', (_count, noun) => {
-          return `Hi ${noun}`;
-        }),
-      ).toBe('Hi bees');
     });
   });
 });
