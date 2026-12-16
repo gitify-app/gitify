@@ -1,9 +1,10 @@
+import { useTranslation } from 'react-i18next';
+
 import { SmileyIcon } from '@primer/octicons-react';
 import { IssueLabelToken, LabelGroup } from '@primer/react';
 
 import { type GitifyReactionGroup, IconColor } from '../../types';
 
-import { formatMetricDescription } from '../../utils/notifications/formatters';
 import { MetricPill } from './MetricPill';
 
 export interface ReactionsPillProps {
@@ -23,6 +24,7 @@ const reactionEmojiMap: Record<string, string> = {
 };
 
 export function ReactionsPill({ reactionsCount, reactionGroups }: Readonly<ReactionsPillProps>) {
+  const { t } = useTranslation();
   if (!reactionsCount) {
     return null;
   }
@@ -49,9 +51,19 @@ export function ReactionsPill({ reactionsCount, reactionGroups }: Readonly<React
     </LabelGroup>
   );
 
-  const reactionsDescription = `${formatMetricDescription(reactionsCount, 'reaction')}: ${visibleReactionGroups
+  const reactions = visibleReactionGroups
     .map((rg) => `${reactionEmojiMap[rg.content]} ${rg.reactors.totalCount}`)
-    .join(', ')}`;
+    .join(', ');
+  const reactionsDescription =
+    reactionsCount === 1
+      ? t('metrics.reactions_one', '{{count}} reaction: {{reactions}}', {
+          count: reactionsCount,
+          reactions,
+        })
+      : t('metrics.reactions_other', '{{count}} reactions: {{reactions}}', {
+          count: reactionsCount,
+          reactions,
+        });
 
   return (
     <MetricPill

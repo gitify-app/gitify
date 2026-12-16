@@ -16,7 +16,12 @@ import type {
   Token,
   UserType,
 } from '../../types';
-import type { AuthMethod, DeviceFlowSession, PlatformType } from '../auth/types';
+import type {
+  AuthMethod,
+  AuthOperationOptions,
+  DeviceFlowSession,
+  PlatformType,
+} from '../auth/types';
 
 /**
  * Capability flags exposed by a forge adapter.
@@ -211,7 +216,7 @@ export interface ForgeAccountAdapter {
   formatNotificationUser(user: GitifyNotificationUser): string;
 
   /** Fetch the authenticated user (used during login & on refresh). */
-  fetchAuthenticatedUser(): Promise<RefreshAccountData>;
+  fetchAuthenticatedUser(options?: AuthOperationOptions): Promise<RefreshAccountData>;
 
   /**
    * Optional lifecycle hook called when the account's token rotates. Forges
@@ -282,7 +287,10 @@ export interface ForgeAccountOperations {
     unsubscribeThread(account: Account): boolean;
   };
   formatNotificationUser(account: Account, user: GitifyNotificationUser): string;
-  fetchAuthenticatedUser(account: Account): Promise<RefreshAccountData>;
+  fetchAuthenticatedUser(
+    account: Account,
+    options?: AuthOperationOptions,
+  ): Promise<RefreshAccountData>;
   onAccountTokenChange?(account: Account): void;
   listNotifications(account: Account): Promise<RawGitifyNotification[]>;
   markThreadAsRead(account: Account, threadId: string): Promise<void>;
@@ -330,9 +338,14 @@ export interface DeviceFlowSupport {
    * `clientId` authorizes the user's own OAuth app instead of Gitify's
    * preconfigured one; when omitted the forge's built-in app is used.
    */
-  start(hostname?: Hostname, scopes?: string[], clientId?: ClientID): Promise<DeviceFlowSession>;
+  start(
+    hostname?: Hostname,
+    scopes?: string[],
+    clientId?: ClientID,
+    options?: AuthOperationOptions,
+  ): Promise<DeviceFlowSession>;
   /** Poll for completion; resolves to a token when granted. */
-  poll(session: DeviceFlowSession): Promise<Token | null>;
+  poll(session: DeviceFlowSession, options?: AuthOperationOptions): Promise<Token | null>;
   /**
    * Describe a start failure in user-facing terms, or return `undefined` when
    * the caller should report a generic failure instead.

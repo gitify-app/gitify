@@ -3,12 +3,35 @@ import type { INativeNotificationPayload } from '../../../shared/events';
 import {
   getNativeNotificationId,
   NATIVE_NOTIFICATION_SUMMARY_ID,
+  NATIVE_NOTIFICATION_TEST_ID,
 } from '../../../shared/nativeNotifications';
+
+import useSettingsStore from '../../stores/useSettingsStore';
 
 import type { GitifyNotification } from '../../types';
 
 import i18n from '../../i18n';
 import { getAccountUUID } from '../auth/utils';
+import { getReasonDetails } from '../notifications/reason';
+import { raiseSoundNotification } from './audio';
+
+/**
+ * Sends a desktop notification without creating a notification thread, with
+ * the notification sound when it is enabled, at the configured volume.
+ */
+export function sendTestNotification(): void {
+  window.gitify.nativeNotifications.show({
+    id: NATIVE_NOTIFICATION_TEST_ID,
+    title: i18n.t('native.test_title', 'Gitify test notification'),
+    body: i18n.t('native.test_body', 'Desktop notifications from Gitify appear here.'),
+  });
+
+  const { playSound, notificationVolume } = useSettingsStore.getState();
+
+  if (playSound) {
+    void raiseSoundNotification(notificationVolume);
+  }
+}
 
 /**
  * Build the structured payload for one notification.
@@ -21,7 +44,9 @@ export function buildNativeNotificationPayload(
 ): INativeNotificationPayload {
   const accountUUID = getAccountUUID(notification.account);
   const actor = notification.subject.user?.login ?? notification.subject.author?.login;
-  const context = [notification.reason.title, actor ? `@${actor}` : ''].filter(Boolean).join(' · ');
+  const context = [getReasonDetails(notification.reason.code).title, actor ? `@${actor}` : '']
+    .filter(Boolean)
+    .join(' · ');
   const identifier = notification.display.identifier;
   const body =
     identifier && !notification.display.title.includes(identifier)

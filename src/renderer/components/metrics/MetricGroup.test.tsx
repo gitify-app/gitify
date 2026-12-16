@@ -6,6 +6,7 @@ import { mockSettings } from '../../__mocks__/state-mocks';
 
 import { IconColor, type Link } from '../../types';
 
+import i18n from '../../i18n';
 import { MetricGroup, type MetricGroupProps } from './MetricGroup';
 
 describe('renderer/components/metrics/MetricGroup.tsx', () => {
@@ -226,5 +227,37 @@ describe('renderer/components/metrics/MetricGroup.tsx', () => {
     });
 
     expect(tree.queryByText('Priority: High')).not.toBeInTheDocument();
+  });
+
+  it('uses Chinese metric phrases and preserves label names', async () => {
+    await i18n.changeLanguage('zh-Hans');
+    const notification = {
+      ...mockGitifyNotification,
+      subject: {
+        ...mockGitifyNotification.subject,
+        labels: [
+          { name: 'UI', color: 'a2eeef' },
+          { name: 'docs', color: 'a2eeef' },
+        ],
+        reactionsCount: 2,
+        reactionGroups: [{ content: 'ROCKET' as const, reactors: { totalCount: 2 } }],
+        commentCount: 2,
+        linkedIssues: [1, 2].map((number) => ({
+          number,
+          url: `https://example.com/${number}` as Link,
+        })),
+      },
+    };
+    const tree = renderWithProviders(<MetricGroup notification={notification} />, {
+      settings: { ...mockSettings, showPills: true },
+    });
+    for (const name of [
+      '2 个标签：UI, docs',
+      '2 个表情回应：🚀 2',
+      '2 条评论',
+      '关联 Issue：#1, #2',
+    ]) {
+      expect(tree.getByRole('button', { name })).toBeInTheDocument();
+    }
   });
 });

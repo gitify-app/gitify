@@ -3,6 +3,7 @@ import useSettingsStore from '../../../stores/useSettingsStore';
 import type { Account, Hostname } from '../../../types';
 import type { GiteaNotificationThread, GiteaUser } from './types';
 
+import { rethrowListError } from '../../api/errors';
 import { decryptValue } from '../../system/comms';
 import { mergeHeaders } from '../headers';
 import { getGiteaOrigin } from './auth';
@@ -79,7 +80,7 @@ export async function listGiteaNotifications(account: Account): Promise<GiteaNot
     const batch = await giteaRequest<GiteaNotificationThread[]>(
       account,
       `notifications?${query}&page=${String(page)}`,
-    );
+    ).catch((error: unknown) => rethrowListError(error, page > 1));
     if (!batch.length) {
       break;
     }

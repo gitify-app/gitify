@@ -35,7 +35,8 @@ import {
   useSettingsStore,
 } from '../stores';
 
-import type { AccountNotifications, Percentage, Status } from '../types';
+import type { AccountNotifications, Percentage, Reason, ReviewRequestType, Status } from '../types';
+import { IconColor } from '../types';
 
 import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
@@ -160,6 +161,43 @@ describe('renderer/hooks/useNotifications.ts', () => {
       });
       await waitFor(() => expect(result.current.notificationCount).toBe(2));
 
+      expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('updates the tray and inbox from cache when an issue status is selected or cleared', async () => {
+      getAllNotificationsMock.mockResolvedValue([
+        {
+          ...mockSingleAccountNotifications[0],
+          notifications: [
+            mockGitifyNotification,
+            {
+              ...mockGitifyNotification,
+              id: 'completed-issue',
+              subject: {
+                ...mockGitifyNotification.subject,
+                state: 'CLOSED',
+                issueStatus: { kind: 'done', name: 'Done', color: IconColor.PURPLE },
+              },
+            },
+          ],
+        },
+      ]);
+
+      const { result } = renderHook(
+        () => ({ host: useNotificationsHost(), inbox: useNotifications() }),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.host.notificationCount).toBe(2));
+
+      act(() => useFiltersStore.getState().updateFilter('issueStatuses', 'done', true));
+      expect(result.current.host.notificationCount).toBe(1);
+      expect(result.current.inbox.notifications[0].notifications).toMatchObject([
+        { id: 'completed-issue' },
+      ]);
+
+      act(() => useFiltersStore.getState().updateFilter('issueStatuses', 'done', false));
+      expect(result.current.host.notificationCount).toBe(2);
+      expect(result.current.inbox.notificationCount).toBe(2);
       expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
     });
 
@@ -335,7 +373,11 @@ describe('renderer/hooks/useNotifications.ts', () => {
           if (outcome === 'request rejection') {
             poll.reject(new Error('request dropped during outage'));
           } else {
-            poll.resolve(outcome === 'success' ? mockSingleAccountNotifications : cachedFailure);
+            poll.resolve(
+              outcome === 'success'
+                ? mockSingleAccountNotifications
+                : [{ ...cachedFailure[0], transportFailure: true }],
+            );
           }
         });
 
@@ -1336,6 +1378,99 @@ describe('renderer/hooks/useNotifications.ts', () => {
       renderHook(() => useNotificationsHost(), { wrapper });
 
       expect(vi.mocked(window.gitify.onSystemWake)).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('review request classification', () => {
+    const thread = (
+      types: ReviewRequestType[],
+      code: Reason = 'review_requested',
+    ): AccountNotifications[] => [
+      {
+        account: mockGitHubCloudAccount,
+        error: null,
+        notifications: [
+          {
+            ...mockGitifyNotification,
+            reason: { ...mockGitifyNotification.reason, code },
+            subject: {
+              ...mockGitifyNotification.subject,
+              type: 'PullRequest',
+              reviewRequested: types,
+            },
+          },
+        ],
+      },
+    ];
+
+    beforeEach(() => {
+      useSettingsStore.setState({ detailedNotifications: true });
+      useFiltersStore.setState({ reviewRequestTypes: ['direct', 'other'] });
+      getAllNotificationsMock.mockResolvedValueOnce(thread(['team']));
+    });
+
+    it.each([
+      { reason: 'review_requested', types: [], visible: false },
+      { reason: 'review_requested', types: ['direct'], visible: true },
+      { reason: 'mention', types: [], visible: true },
+      { reason: 'comment', types: [], visible: true },
+    ] as const)(
+      'filters a later $reason with requests $types on the same thread',
+      async ({ reason, types, visible }) => {
+        const { result } = renderNotificationsHook();
+        await waitFor(() => expect(result.current.status).toBe('success'));
+        expect(result.current.hasNotifications).toBe(false);
+
+        const next = thread([...types], reason);
+        next[0].notifications[0].updatedAt = '2026-12-16T00:00:00Z';
+        getAllNotificationsMock.mockResolvedValueOnce(next);
+        await act(async () => {
+          await result.current.refetchNotifications();
+        });
+
+        expect(getAllNotificationsMock).toHaveBeenCalledTimes(2);
+        await waitFor(() => expect(result.current.hasNotifications).toBe(visible));
+        act(() => useFiltersStore.getState().reset());
+        await waitFor(() =>
+          expect(result.current.notifications[0].notifications[0].updatedAt).toBe(
+            '2026-12-16T00:00:00Z',
+          ),
+        );
+        expect(result.current.notifications[0].notifications[0].subject.reviewRequested).toEqual(
+          visible ? types : ['team'],
+        );
+      },
+    );
+
+    it('keeps a team request hidden across failed polls without displaying stale data', async () => {
+      const failed = [
+        { account: mockGitHubCloudAccount, notifications: [], error: getErrorDetails('NETWORK') },
+      ];
+      getAllNotificationsMock
+        .mockResolvedValueOnce(failed)
+        .mockResolvedValueOnce(failed)
+        .mockResolvedValueOnce(thread([]));
+      const { result } = renderNotificationsHook();
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      expect(result.current.hasNotifications).toBe(false);
+
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await act(async () => {
+          await result.current.refetchNotifications();
+        });
+        await waitFor(() => expect(result.current.status).toBe('error'));
+        expect(result.current.notifications[0].notifications).toEqual([]);
+      }
+
+      await act(async () => {
+        await result.current.refetchNotifications();
+      });
+      await waitFor(() => expect(result.current.status).toBe('success'));
+      expect(result.current.hasNotifications).toBe(false);
+      act(() => {
+        useFiltersStore.setState({ reviewRequestTypes: ['team'] });
+      });
+      expect(result.current.notificationCount).toBe(1);
     });
   });
 });

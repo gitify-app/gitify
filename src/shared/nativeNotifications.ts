@@ -3,6 +3,9 @@
  */
 export const NATIVE_NOTIFICATION_SUMMARY_ID = 'summary';
 
+/** Repeated tests share one slot in the main process. */
+export const NATIVE_NOTIFICATION_TEST_ID = 'test';
+
 /**
  * Build the operating-system notification identity for a notification.
  *

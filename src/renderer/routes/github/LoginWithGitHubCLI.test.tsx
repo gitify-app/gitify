@@ -10,6 +10,7 @@ import {
 
 import type { IGitHubCliAccountsResult } from '../../../shared/events';
 
+import i18n from '../../i18n';
 import * as logger from '../../utils/core/logger';
 import { GitHubLoginWithCLIRoute } from './LoginWithGitHubCLI';
 
@@ -38,6 +39,20 @@ describe('renderer/routes/github/LoginWithGitHubCLI.tsx', () => {
     await waitForLoginReady();
 
     expect(tree.container).toMatchSnapshot();
+  });
+
+  it('explains both accepted scopes in Chinese without exposing markup', async () => {
+    await i18n.changeLanguage('zh-Hans');
+    stubAccounts({
+      accounts: [
+        { identity: ACTIVE_OCTOCAT, active: true },
+        { identity: { kind: 'account', login: 'mona' }, active: false },
+      ],
+    });
+    renderWithProviders(<GitHubLoginWithCLIRoute />);
+    expect(await screen.findByText('octocat（当前账户）')).toBeInTheDocument();
+    expect(screen.getByText(/“repo”或“notifications”/)).toBeInTheDocument();
+    expect(screen.queryByText(/<\/?[0-9]+>/)).not.toBeInTheDocument();
   });
 
   it('logs in against github.com with the offered identity', async () => {

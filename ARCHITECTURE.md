@@ -73,6 +73,7 @@ App-level side effects are owned by a single host. `GlobalEffects` mounts exactl
 - **Hidden or unfocused window:** polling continues; `refetchIntervalInBackground` keeps the timers running.
 - **Offline:** notification and account queries pause (`networkMode: 'online'`), and the notifications screen shows the offline state; on reconnect they resume, and the online state is re-probed on wake.
 - **Locked or suspended:** `SYSTEM_SLEEP` disables the query intervals; `SYSTEM_WAKE` re-enables them and triggers an immediate refetch of the notification and account queries (`cancelRefetch: false`) before the normal intervals resume.
+- **Wake or reconnect** gives notifications 30 seconds to recover. If every account loses its connection, the host polls every five seconds within that window. Any HTTP response or successful account ends fast polling. The inbox and tray share the same deadline for showing a persistent failure.
 
 Consumers read the shared query cache and stores, and **do not register their own** polling, alerts, wake, or focus listeners. This keeps background work (for example, firing one poll per interval) from multiplying with the number of mounted components. When you add a new background effect, add it to the host, not to a leaf component.
 
