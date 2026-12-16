@@ -31,9 +31,11 @@ function flatten(value, prefix = '', entries = {}) {
 
 for (const localePath of localePaths) {
   const source = flatten(JSON.parse(await readFile(localePath, 'utf8')));
+  const namespace = basename(localePath) === 'native.json' ? 'native' : 'translation';
   const issues = [];
   for (const [key, value] of Object.entries(source)) {
-    if (!value.trim() || value === key) {
+    const text = value.trim();
+    if (!text || text === key || text === `${namespace}:${key}`) {
       issues.push(`${key}: missing English default`);
     }
   }
