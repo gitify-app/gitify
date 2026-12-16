@@ -36,6 +36,7 @@ import {
 } from '../stores';
 
 import type { AccountNotifications, Percentage, Reason, ReviewRequestType, Status } from '../types';
+import { IconColor } from '../types';
 
 import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
@@ -160,6 +161,43 @@ describe('renderer/hooks/useNotifications.ts', () => {
       });
       await waitFor(() => expect(result.current.notificationCount).toBe(2));
 
+      expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('updates the tray and inbox from cache when an issue status is selected or cleared', async () => {
+      getAllNotificationsMock.mockResolvedValue([
+        {
+          ...mockSingleAccountNotifications[0],
+          notifications: [
+            mockGitifyNotification,
+            {
+              ...mockGitifyNotification,
+              id: 'completed-issue',
+              subject: {
+                ...mockGitifyNotification.subject,
+                state: 'CLOSED',
+                issueStatus: { kind: 'done', name: 'Done', color: IconColor.PURPLE },
+              },
+            },
+          ],
+        },
+      ]);
+
+      const { result } = renderHook(
+        () => ({ host: useNotificationsHost(), inbox: useNotifications() }),
+        { wrapper: createWrapper() },
+      );
+      await waitFor(() => expect(result.current.host.notificationCount).toBe(2));
+
+      act(() => useFiltersStore.getState().updateFilter('issueStatuses', 'done', true));
+      expect(result.current.host.notificationCount).toBe(1);
+      expect(result.current.inbox.notifications[0].notifications).toMatchObject([
+        { id: 'completed-issue' },
+      ]);
+
+      act(() => useFiltersStore.getState().updateFilter('issueStatuses', 'done', false));
+      expect(result.current.host.notificationCount).toBe(2);
+      expect(result.current.inbox.notificationCount).toBe(2);
       expect(getAllNotificationsMock).toHaveBeenCalledTimes(1);
     });
 
