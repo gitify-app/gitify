@@ -89,9 +89,13 @@ export class NativeNotificationService {
       }
     };
 
-    // Real threads stay addressable for removal on read even after a toast times out.
     if (isTest) {
-      notification.on('close', releaseTest);
+      notification.on('close', ({ reason }) => {
+        // A timed-out Windows toast can still be dismissed from Action Center.
+        if (reason !== 'timedOut') {
+          releaseTest();
+        }
+      });
     }
 
     notification.on('failed', (_event, error) => {

@@ -149,10 +149,25 @@ describe('main/notifications.ts', () => {
     expect(NotificationMock.remove).toHaveBeenCalledWith(first.id);
     expect(thread.close).not.toHaveBeenCalled();
 
-    first.emit('close');
+    first.emit('close', {});
     service.destroy();
     expect(second.close).toHaveBeenCalledOnce();
     expect(thread.close).toHaveBeenCalledOnce();
+  });
+
+  it('removes timed-out Windows samples from Action Center on replacement and quit', () => {
+    const service = new NativeNotificationService(makeMenubar().mb, 'win32');
+    const sample = { id: 'test', title: 'Test', body: 'Sample' };
+    service.show(sample);
+    const [first] = NotificationMock.instances;
+    first.emit('close', { reason: 'timedOut' });
+
+    service.show(sample);
+    expect(first.close).toHaveBeenCalledOnce();
+    const second = NotificationMock.instances[1];
+    second.emit('close', { reason: 'timedOut' });
+    service.destroy();
+    expect(second.close).toHaveBeenCalledOnce();
   });
 
   it.each(['close', 'failed'])('releases the test banner on %s', (event) => {
