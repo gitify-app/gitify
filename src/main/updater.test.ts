@@ -127,6 +127,7 @@ describe('main/updater.ts', () => {
     await updater.setAutomaticUpdatesEnabled(true);
     emit('download-progress', { percent: 37.25 });
     expect(menubar.tray.setToolTip).toHaveBeenLastCalledWith('Gitify\nDownloading update: 37.25%');
+    vi.mocked(menubar.tray.setToolTip).mockClear();
     await i18n.changeLanguage('en');
     expect(menubar.tray.setToolTip).toHaveBeenLastCalledWith('Gitify\nDownloading update: 37.25%');
     emit('update-downloaded', { version: '1.2.3' });
