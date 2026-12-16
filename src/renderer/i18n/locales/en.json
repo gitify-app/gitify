@@ -375,7 +375,10 @@
     "user_threads": "{{user}}: {{resolved}}/{{total}} resolved"
   },
   "native": {
-    "summary_body_other": "You have {{count}} notifications"
+    "send_test": "Send test notification",
+    "summary_body_other": "You have {{count}} notifications",
+    "test_body": "Desktop notifications from Gitify appear here.",
+    "test_title": "Gitify test notification"
   },
   "notification_state": {
     "ACTION_REQUIRED": "Action Required",
@@ -493,6 +496,8 @@
       "show_desktop_help": "Display native operating system notifications for new unread notifications.",
       "show_updates": "Show app update notifications",
       "show_updates_help": "Show a notification when a {{appName}} update is ready. Updates are still checked and shown in the menu bar.",
+      "test_desktop": "Test desktop notifications",
+      "test_desktop_help": "Send a sample desktop notification to see how alerts appear on this device. The notification sound plays too when it is enabled.",
       "title": "Alerts",
       "volume": "Notification volume",
       "volume_down": "Volume down",

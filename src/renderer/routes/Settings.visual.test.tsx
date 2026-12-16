@@ -61,6 +61,27 @@ async function openDesignHelp(theme: Theme, designLanguage: DesignLanguage) {
 }
 
 describe('renderer/routes/Settings visual regression', () => {
+  it('sends a localized test banner with desktop alerts and sound disabled', async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en');
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC, {
+      showNotifications: false,
+      playSound: false,
+    });
+    await page.getByTestId('settings-language').selectOptions('zh-Hans');
+    await page.getByRole('button', { name: '发送测试通知' }).click();
+
+    expect(window.gitify.nativeNotifications.show).toHaveBeenCalledExactlyOnceWith({
+      id: 'test',
+      title: 'Gitify 测试通知',
+      body: 'Gitify 的桌面通知会显示在这里。',
+    });
+    expect(window.gitify.notificationSoundPath).not.toHaveBeenCalled();
+  });
+
   it('switches the settings screen to Simplified Chinese and back', async ({ onTestFinished }) => {
     onTestFinished(async () => {
       await i18n.changeLanguage('en');

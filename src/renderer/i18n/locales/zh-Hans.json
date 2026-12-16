@@ -375,7 +375,10 @@
     "user_threads": "{{user}}：已解决 {{resolved}}/{{total}} 项"
   },
   "native": {
-    "summary_body_other": "您有 {{count}} 条通知"
+    "send_test": "发送测试通知",
+    "summary_body_other": "您有 {{count}} 条通知",
+    "test_body": "Gitify 的桌面通知会显示在这里。",
+    "test_title": "Gitify 测试通知"
   },
   "notification_state": {
     "ACTION_REQUIRED": "需要操作",
@@ -493,6 +496,8 @@
       "show_desktop_help": "有新的未读通知时显示系统原生通知。",
       "show_updates": "显示应用更新通知",
       "show_updates_help": "{{appName}} 更新准备就绪时显示通知。关闭后仍会检查更新并在菜单栏中显示状态。",
+      "test_desktop": "测试桌面通知",
+      "test_desktop_help": "发送一条示例桌面通知，查看通知在此设备上的显示效果。如果已启用通知声音，还会播放提示音。",
       "title": "提醒",
       "volume": "通知音量",
       "volume_down": "降低音量",
