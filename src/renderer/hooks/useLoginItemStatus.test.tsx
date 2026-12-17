@@ -67,6 +67,57 @@ describe('renderer/hooks/useLoginItemStatus.ts', () => {
     expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it('keeps the confirmation check when focus returns before the OS applies a change', async () => {
+    vi.useFakeTimers();
+    try {
+      const get = vi
+        .mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValue({ openAtLogin: false });
+      const { result } = renderHook(() => useLoginItemStatus());
+      await act(async () => result.current.update(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+        window.dispatchEvent(new Event('focus'));
+        await vi.advanceTimersByTimeAsync(100);
+        get.mockResolvedValue({ openAtLogin: true });
+        await vi.advanceTimersByTimeAsync(60);
+      });
+      expect(result.current.enabled).toBe(true);
+      expect(result.current.failed).toBe(false);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['focus', 'retry'])(
+    'keeps the approval action through %s until the OS confirms',
+    async (via) => {
+      const get = vi
+        .mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValueOnce({ openAtLogin: false })
+        .mockResolvedValue({ openAtLogin: false, status: 'requires-approval' });
+      if (via === 'retry') {
+        get.mockRejectedValueOnce(new Error()).mockRejectedValueOnce(new Error());
+      }
+      const { result } = renderHook(() => useLoginItemStatus());
+      await waitFor(() => expect(result.current.item?.openAtLogin).toBe(false));
+      await act(async () => result.current.update(true));
+      const focus = () =>
+        act(async () => {
+          window.dispatchEvent(new Event('focus'));
+        });
+      await (via === 'retry' ? act(async () => result.current.refresh()) : focus());
+      expect(result.current.failed).toBe(true);
+      get.mockResolvedValueOnce({ openAtLogin: true, status: 'enabled' });
+      await focus();
+      expect(result.current.failed).toBe(false);
+      await focus();
+      expect(result.current.failed).toBe(false);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+    },
+  );
+
   it('keeps the previous state until the OS confirms a write, even across a focus refresh', async () => {
     const slow = Promise.withResolvers<{ openAtLogin: boolean }>();
     vi.mocked(window.gitify.getLoginItemSettings)

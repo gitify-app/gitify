@@ -252,6 +252,22 @@ describe('main/handlers/system.ts', () => {
     });
   });
 
+  it.each([
+    [true, false, 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension'],
+    [false, true, 'ms-settings:startupapps'],
+  ] as const)('opens only the native login settings page %s %s', async (mac, windows, url) => {
+    vi.mocked(isMacOS).mockReturnValue(mac);
+    vi.mocked(isWindows).mockReturnValue(windows);
+    registerSystemHandlers(menubar);
+    const open = handleMock.mock.calls.find(
+      ([event]) => event === EVENTS.OPEN_LOGIN_ITEM_SETTINGS,
+    )![1];
+    expect(await open({}, 'ignored')).toBe(true);
+    expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(url);
+    vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('unavailable'));
+    expect(await open()).toBe(false);
+  });
+
   describe('GET_LOGIN_ITEM_SETTINGS', () => {
     function getLoginItemHandler() {
       registerSystemHandlers(menubar);

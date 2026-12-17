@@ -138,6 +138,22 @@ export function registerSystemHandlers(mb: Menubar): void {
     };
   });
 
+  // Only the main process selects a native settings URL. External links stay HTTP(S)-only.
+  handleMainEvent(EVENTS.OPEN_LOGIN_ITEM_SETTINGS, async () => {
+    if (isDevMode() || !(isMacOS() || isWindows())) {
+      return false;
+    }
+    const url = isMacOS()
+      ? 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension'
+      : 'ms-settings:startupapps';
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
   /**
    * Toggle whether the window stays open when it loses focus.
    */

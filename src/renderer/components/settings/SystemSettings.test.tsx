@@ -319,11 +319,26 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
       await act(async () => {
         renderWithProviders(<SystemSettings />);
       });
-      expect(screen.getByRole('button', { name: 'Launch at startup' })).toHaveAttribute(
-        'aria-pressed',
-        String(checked),
-      );
+      const toggle = screen.getByRole('button', { name: 'Launch at startup' });
+      expect(toggle).toHaveAttribute('aria-pressed', String(checked));
+      expect(toggle).not.toHaveAccessibleDescription();
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
       expect(window.gitify.setAutoLaunch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { openAtLogin: false, status: 'not-found' },
+      { openAtLogin: true, executableWillLaunchAtLogin: false },
+    ] as const)('enables a missing or disabled entry in one click %o', async (initial) => {
+      vi.mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValueOnce(initial)
+        .mockResolvedValueOnce({ openAtLogin: true });
+      renderWithProviders(<SystemSettings />);
+      const toggle = await screen.findByRole('button', { name: 'Launch at startup' });
+      await userEvent.click(toggle);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
     });
 
     it('checks the OS after a change without touching preferences', async () => {
@@ -341,7 +356,7 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
       expect(updateSettingSpy).not.toHaveBeenCalled();
     });
 
-    it('explains a separate Windows startup entry when disabling has no effect', async () => {
+    it('offers system settings only if a separate Windows entry keeps launching the app', async () => {
       vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue({
         openAtLogin: false,
         executableWillLaunchAtLogin: true,
@@ -353,7 +368,29 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
       await userEvent.click(toggle);
       expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(false);
       expect(toggle).toHaveAttribute('aria-pressed', 'true');
-      expect(toggle).toHaveAccessibleDescription(/Windows Settings/);
+      await userEvent.click(await screen.findByRole('button', { name: 'Open System Settings' }));
+      expect(window.gitify.openLoginItemSettings).toHaveBeenCalledOnce();
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue({ openAtLogin: false });
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledOnce();
+    });
+
+    it('gives a manual fallback only if opening Login Items fails', async () => {
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue({
+        openAtLogin: false,
+        status: 'requires-approval',
+      });
+      vi.mocked(window.gitify.openLoginItemSettings).mockResolvedValue(false);
+      renderWithProviders(<SystemSettings />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Launch at startup' }));
+      const open = screen.getByRole('button', { name: 'Open System Settings' });
+      expect(open).toHaveAccessibleDescription('Couldn’t change startup settings.');
+      await userEvent.click(open);
+      expect(screen.getByRole('alert')).toHaveTextContent('Check Login Items in System Settings.');
     });
 
     it('offers a fresh read when both OS checks fail', async () => {
@@ -370,6 +407,7 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
         window.dispatchEvent(new Event('focus'));
       });
       expect(status).toHaveTextContent('Couldn’t check your startup settings.');
+      expect(status).toHaveClass('sr-only');
       get.mockResolvedValue({ openAtLogin: true });
       await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(screen.getByRole('status')).toBe(status);

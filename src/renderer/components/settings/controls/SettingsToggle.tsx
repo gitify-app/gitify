@@ -10,6 +10,7 @@ import { HelpPopover } from '../../primitives/HelpPopover';
 export interface SettingsToggleProps {
   name: string;
   label: string;
+  action?: ReactNode;
   caption?: ReactNode;
   tooltip?: ReactNode;
   checked: boolean;
@@ -21,6 +22,7 @@ export interface SettingsToggleProps {
 export function SettingsToggle({
   name,
   label,
+  action,
   caption,
   tooltip,
   checked,
@@ -41,7 +43,7 @@ export function SettingsToggle({
   return (
     <div className={cn('flex items-start justify-between gap-3', disabled && 'opacity-60')}>
       <div className="min-w-0">
-        <div className="flex items-center gap-1">
+        <div className={cn('flex items-center gap-1', action && 'flex-wrap')}>
           <span className="sr-only" id={labelId}>
             {label}
           </span>
@@ -60,6 +62,7 @@ export function SettingsToggle({
             {label}
           </button>
           {tooltip && <HelpPopover content={tooltip} label={label} name={`tooltip-${name}`} />}
+          {action}
         </div>
 
         {caption && (

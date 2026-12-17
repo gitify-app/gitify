@@ -29,6 +29,7 @@ export const EVENTS = {
   UPDATE_KEYBOARD_SHORTCUT: `${P}update-keyboard-shortcut`,
   UPDATE_AUTO_LAUNCH: `${P}update-auto-launch`,
   GET_LOGIN_ITEM_SETTINGS: `${P}get-login-item-settings`,
+  OPEN_LOGIN_ITEM_SETTINGS: `${P}open-login-item-settings`,
   UPDATE_KEEP_WINDOW_ON_BLUR: `${P}update-keep-window-on-blur`,
   UPDATE_PREFERENCES: `${P}update-preferences`,
   UPDATE_MANAGER: `${P}update-manager`,
@@ -269,6 +270,7 @@ export type EventContracts = AssertEventCoverage<{
     request: undefined;
     response: ILoginItemSettings | null;
   };
+  [EVENTS.OPEN_LOGIN_ITEM_SETTINGS]: { request: undefined; response: boolean };
   [EVENTS.UPDATE_KEEP_WINDOW_ON_BLUR]: {
     request: boolean;
     response: undefined;

@@ -157,10 +157,18 @@ describe('renderer/routes/Settings visual regression', () => {
       status: 'requires-approval',
     });
     await userEvent.keyboard(' ');
-    await waitFor(() =>
-      expect(toggle.element()).toHaveAccessibleDescription(/Allow Gitify in System Settings/),
-    );
+    const open = page.getByRole('button', { name: 'Open System Settings' });
+    await waitFor(() => expect(open.element()).toBeVisible());
+    expect(toggle.element()).not.toHaveAccessibleDescription();
     expect(toggle.element()).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(open.element()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(bridge.openLoginItemSettings).toHaveBeenCalledOnce();
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    expect(document.body.textContent).not.toContain('Open System Settings');
+    expect(bridge.setAutoLaunch).toHaveBeenCalledTimes(2);
     expect(bridge.configuration.update).not.toHaveBeenCalled();
   });
 

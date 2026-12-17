@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { DeviceDesktopIcon, PencilIcon, SyncIcon } from '@primer/octicons-react';
@@ -127,71 +127,65 @@ function AutomaticUpdatesChoice() {
   );
 }
 
-function LaunchAtStartup() {
+function OpenLoginItems({ description }: Readonly<{ description: string }>) {
   const { t } = useTranslation();
-  const { item, pending, update, refresh } = useLoginItemStatus();
-  const label = t('settings.system.open_at_startup', 'Launch at startup');
-  const errorId = useId();
-  let control: ReactNode;
-  if (item === undefined) {
-    control = (
-      <SettingsRow name="openAtStartup" label={label}>
-        <Button aria-describedby={errorId} size="small" disabled={pending} onClick={refresh}>
-          {t('settings.system.login_item_retry', 'Retry')}
-        </Button>
-      </SettingsRow>
-    );
-  } else if (item) {
-    const enabled = item.status
-      ? item.status === 'enabled'
-      : (item.executableWillLaunchAtLogin ?? item.openAtLogin);
-
-    let caption: string | undefined;
-    if (item.status === 'requires-approval') {
-      caption = t(
-        'settings.system.login_item_requires_approval',
-        'Allow {{appName}} in System Settings → General → Login Items.',
-        { appName: APPLICATION.NAME },
-      );
-    } else if (item.status === 'not-found') {
-      caption = t(
-        'settings.system.login_item_not_found',
-        'macOS couldn’t find the login item. Turn on Launch at startup to register it again.',
-      );
-    } else if (
-      item.executableWillLaunchAtLogin !== undefined &&
-      item.openAtLogin !== item.executableWillLaunchAtLogin
-    ) {
-      caption = t(
-        'settings.system.login_item_windows',
-        'Manage {{appName}} in Windows Settings → Apps → Startup.',
-        { appName: APPLICATION.NAME },
-      );
-    }
-
-    control = (
-      <SettingsToggle
-        caption={caption}
-        checked={enabled}
-        disabled={pending}
-        label={label}
-        name="openAtStartup"
-        onChange={update}
-        tooltip={t(
-          'settings.system.open_at_startup_help',
-          'Launch {{appName}} automatically at startup.',
-          { appName: APPLICATION.NAME },
-        )}
-      />
+  const [unavailable, setUnavailable] = useState(false);
+  if (unavailable) {
+    return (
+      <span className="text-sm" role="alert">
+        {window.gitify.platform.isMacOS()
+          ? t('settings.system.login_item_mac', 'Check Login Items in System Settings.')
+          : t('settings.system.login_item_windows', 'Check Startup apps in Windows Settings.')}
+      </span>
     );
   }
+  return (
+    <Button
+      aria-describedby={description}
+      size="small"
+      onClick={async () => {
+        const opened = await window.gitify.openLoginItemSettings().catch(() => false);
+        setUnavailable(!opened);
+      }}
+    >
+      {t('settings.system.login_item_open', 'Open System Settings')}
+    </Button>
+  );
+}
 
+function LaunchAtStartup() {
+  const { t } = useTranslation();
+  const { item, enabled, pending, failed, update, refresh } = useLoginItemStatus();
+  const label = t('settings.system.open_at_startup', 'Launch at startup');
+  const statusId = useId();
   return (
     <div className={item === null ? 'contents' : undefined}>
-      {control}
-      <div className="text-sm text-gitify-icon-muted" id={errorId} role="status">
+      {item === undefined && (
+        <SettingsRow name="openAtStartup" label={label}>
+          <Button aria-describedby={statusId} size="small" disabled={pending} onClick={refresh}>
+            {t('settings.system.login_item_retry', 'Retry')}
+          </Button>
+        </SettingsRow>
+      )}
+      {item && (
+        <SettingsToggle
+          action={failed && <OpenLoginItems description={statusId} />}
+          checked={enabled}
+          disabled={pending}
+          label={label}
+          name="openAtStartup"
+          onChange={update}
+          tooltip={t(
+            'settings.system.open_at_startup_help',
+            'Launch {{appName}} automatically at startup.',
+            { appName: APPLICATION.NAME },
+          )}
+        />
+      )}
+      <div className="sr-only" id={statusId} role="status">
         {item === undefined &&
           t('settings.system.login_item_unavailable', 'Couldn’t check your startup settings.')}
+        {failed && t('settings.system.login_item_failed', 'Couldn’t change startup settings.')}
       </div>
     </div>
   );
