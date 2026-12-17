@@ -45,7 +45,7 @@ vi.mock('@legendapp/list/react', () => ({
   },
 }));
 
-function renderPinnedRepository() {
+function renderRepository(stickyRepositoryHeaders = true) {
   const header = document.createElement('div');
   const stopSize = vi.fn();
   const stopPosition = vi.fn();
@@ -68,7 +68,7 @@ function renderPinnedRepository() {
     <NotificationList accountNotifications={mockMultipleAccountNotifications} showAccountHeader />,
     {
       accounts: [mockGitHubCloudAccount, mockGitHubEnterpriseServerAccount],
-      settings: { groupBy: GroupBy.REPOSITORY },
+      settings: { groupBy: GroupBy.REPOSITORY, stickyRepositoryHeaders },
     },
   );
   return { header, layout, stopSize, stopPosition, unmount };
@@ -81,7 +81,7 @@ describe('renderer/components/notifications/NotificationList.tsx', () => {
     });
 
     it('updates the pinned boundary as the next account moves and releases it on unmount', () => {
-      const { header, layout, stopSize, stopPosition, unmount } = renderPinnedRepository();
+      const { header, layout, stopSize, stopPosition, unmount } = renderRepository();
       const nextAccount = `account-${getAccountUUID(mockGitHubEnterpriseServerAccount)}`;
       expect(layout.listenToPosition).toHaveBeenCalledExactlyOnceWith(
         nextAccount,
@@ -108,9 +108,17 @@ describe('renderer/components/notifications/NotificationList.tsx', () => {
       expect(header.style.marginBlockEnd).toBe('');
     });
 
+    it('collapses an unpinned repository without tracking boundaries or moving the list', async () => {
+      renderRepository(false);
+      await userEvent.click(screen.getAllByTestId('repository-toggle')[0]);
+      expect(screen.getAllByTestId('notification-row')).toHaveLength(2);
+      expect(list.getState).not.toHaveBeenCalled();
+      expect(list.scrollToIndex).not.toHaveBeenCalled();
+    });
+
     it('scrolls back to a pinned header only when collapsing its scrolled rows', async () => {
       const user = userEvent.setup();
-      const { layout } = renderPinnedRepository();
+      const { layout } = renderRepository();
       const toggle = screen.getAllByTestId('repository-toggle')[0];
       await user.click(toggle);
       expect(list.scrollToIndex).toHaveBeenCalledExactlyOnceWith({ index: 1, animated: false });

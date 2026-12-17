@@ -134,6 +134,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
     ['Fetch read and done notifications', 'fetchReadNotifications'],
     ['Mark as done on open', 'markAsDoneOnOpen'],
     ['Mark as done on unsubscribe', 'markAsDoneOnUnsubscribe'],
+    ['Sticky repository headers', 'stickyRepositoryHeaders'],
     ['Show account header', 'showAccountHeader'],
     ['Show full notification title', 'wrapNotificationTitle'],
     ['Delay notification removal', 'delayNotificationState'],
@@ -148,6 +149,16 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
 
     expect(toggleSettingSpy).toHaveBeenCalledTimes(1);
     expect(toggleSettingSpy).toHaveBeenCalledWith(setting);
+  });
+
+  it('keeps the sticky header preference when switching grouping modes', async () => {
+    renderWithProviders(<InboxSettings />);
+    const option = { name: 'Sticky repository headers' };
+    await userEvent.click(screen.getByRole('button', option));
+    await userEvent.click(screen.getByRole('button', { name: 'Date' }));
+    expect(screen.queryByRole('button', option)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Repository' }));
+    expect(screen.getByRole('button', option)).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('reactively hides the account header switch when a second account is added', async () => {

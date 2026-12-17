@@ -616,6 +616,8 @@
       "show_metrics_help": "显示以下通知统计信息：",
       "show_reference": "显示引用标识",
       "show_reference_help": "有引用标识时，显示以下类型的标识：",
+      "sticky_repository_headers": "固定仓库标题栏",
+      "sticky_repository_headers_help": "滚动收件箱时，将当前仓库的标题栏固定在顶部。",
       "title": "收件箱",
       "wrap_notification_title": "显示完整通知标题",
       "wrap_notification_title_help": "将较长的通知标题换行显示，而不截断。"

@@ -17,6 +17,7 @@ function makeContext(overrides: Partial<BuildItemsContext> = {}): BuildItemsCont
     animatingNotifications: new Set<string>(),
     animatingRepositories: new Map<string, ReadonlySet<string>>(),
     groupBy: GroupBy.REPOSITORY,
+    stickyRepositoryHeaders: true,
     ...overrides,
   };
 }

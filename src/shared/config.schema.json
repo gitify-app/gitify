@@ -73,6 +73,11 @@
           "default": "REPOSITORY",
           "description": "Group notifications by repository or show them chronologically."
         },
+        "stickyRepositoryHeaders": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep the current repository header visible while scrolling notifications grouped by repository."
+        },
         "fetchInterval": {
           "type": "integer",
           "minimum": 60000,

@@ -20,23 +20,57 @@ import { AccountHeader } from './AccountHeader';
 import { NotificationRow } from './NotificationRow';
 import { RepositoryHeader, type RepositoryHeaderProps } from './RepositoryHeader';
 
-interface StickyRepositoryHeaderProps extends RepositoryHeaderProps {
+interface RepositoryListHeaderProps extends RepositoryHeaderProps {
   listRef: RefObject<LegendListRef | null>;
+  repoKey: string;
+  sticky: boolean;
   index: number;
   items: ListItem[];
 }
 
-function StickyRepositoryHeader({
+// Changing pinning replaces the virtualized header. Restore the same action
+// after React commits the replacement, without pulling a scrolled-away row back.
+function preserveHeaderFocus(header: HTMLDivElement | null) {
+  if (!header) {
+    return;
+  }
+  return () => {
+    const active = document.activeElement;
+    if (!active?.ariaLabel || !header.contains(active)) {
+      return;
+    }
+    queueMicrotask(() => {
+      const replacement = document.getElementById(header.id);
+      if (!replacement || document.activeElement !== document.body) {
+        return;
+      }
+      const { x, y, width, height } = replacement.getBoundingClientRect();
+      if (replacement.contains(document.elementFromPoint(x + width / 2, y + height / 2))) {
+        Array.from(replacement.querySelectorAll('button'))
+          .find((button) => button.ariaLabel === active.ariaLabel)
+          ?.focus({ preventScroll: true });
+      }
+    });
+  };
+}
+
+function RepositoryListHeader({
   listRef,
+  repoKey,
+  sticky,
   index,
   items,
   onToggle,
   ...props
-}: Readonly<StickyRepositoryHeaderProps>) {
+}: Readonly<RepositoryListHeaderProps>) {
   const rowCount = props.isCollapsed ? 0 : props.repoNotifications.length;
   const nextKey = items[index + 1 + rowCount]?.key;
 
   useEffect(() => {
+    if (!sticky) {
+      return;
+    }
+
     const list = listRef.current;
     const state = list?.getState();
     const header = state?.elementAtIndex(index);
@@ -61,7 +95,7 @@ function StickyRepositoryHeader({
       unsubscribePosition();
       header.style.marginBlockEnd = '';
     };
-  }, [index, listRef, nextKey]);
+  }, [index, listRef, nextKey, sticky]);
 
   const toggle = () => {
     const list = listRef.current;
@@ -80,8 +114,12 @@ function StickyRepositoryHeader({
   };
 
   return (
-    <div className="gitify-repository-header bg-gitify-background">
-      <RepositoryHeader {...props} onToggle={toggle} />
+    <div
+      className={sticky ? 'gitify-repository-header bg-gitify-background' : undefined}
+      id={`repository-header-${repoKey}`}
+      ref={preserveHeaderFocus}
+    >
+      <RepositoryHeader {...props} onToggle={sticky ? toggle : onToggle} />
     </div>
   );
 }
@@ -100,6 +138,7 @@ export function NotificationList({
   showAccountHeader,
 }: Readonly<NotificationListProps>) {
   const groupBy = useSettingsStore((s) => s.groupBy);
+  const stickyRepositoryHeaders = useSettingsStore((s) => s.stickyRepositoryHeaders);
   const listRef = useRef<LegendListRef>(null);
   const hasMultipleAccounts = useAccountsStore((s) => s.hasMultipleAccounts());
 
@@ -183,6 +222,7 @@ export function NotificationList({
       animatingNotifications,
       animatingRepositories,
       groupBy,
+      stickyRepositoryHeaders,
     };
 
     return accountNotifications.flatMap((item) => buildAccountItems(item, context));
@@ -195,17 +235,22 @@ export function NotificationList({
     groupBy,
     hasMultipleAccounts,
     showAccountHeader,
+    stickyRepositoryHeaders,
   ]);
 
   const stickyHeaderIndices = useMemo(() => {
     const indices: number[] = [];
+    if (!stickyRepositoryHeaders) {
+      return indices;
+    }
+
     items.forEach((item, index) => {
       if (item.kind === 'repository') {
         indices.push(index);
       }
     });
     return indices;
-  }, [items]);
+  }, [items, stickyRepositoryHeaders]);
 
   return (
     <div className="grow min-h-0 overflow-hidden">
@@ -234,7 +279,7 @@ export function NotificationList({
             {item.kind === 'all-read' && <AllRead fullHeight={false} />}
 
             {item.kind === 'repository' && (
-              <StickyRepositoryHeader
+              <RepositoryListHeader
                 index={index}
                 isAnimatingExit={item.isAnimatingExit}
                 isCollapsed={collapsedRepositories.has(item.repoKey)}
@@ -244,8 +289,10 @@ export function NotificationList({
                   setRepositoryAnimatingExit(item.repoKey, item.notifications, animate)
                 }
                 onToggle={() => toggleCollapsedRepository(item.repoKey)}
+                repoKey={item.repoKey}
                 repoName={item.repoName}
                 repoNotifications={item.notifications}
+                sticky={stickyRepositoryHeaders}
               />
             )}
 

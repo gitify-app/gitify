@@ -39,6 +39,7 @@ export interface BuildItemsContext {
   animatingNotifications: ReadonlySet<string>;
   animatingRepositories: ReadonlyMap<string, ReadonlySet<string>>;
   groupBy: GroupBy;
+  stickyRepositoryHeaders: boolean;
 }
 
 function getNotificationExitKey(accountUUID: string, notification: GitifyNotification): string {
@@ -82,7 +83,11 @@ export function buildRepositoryItems(
       animatingRepository !== undefined || repoNotifications.every(isNotificationExiting);
 
     items.push({
-      key: `repository-${repoKey}`,
+      // LegendList assigns sticky containers by key. Replace only the header
+      // when a live config edit changes how it scrolls.
+      key: context.stickyRepositoryHeaders
+        ? `repository-${repoKey}`
+        : `inline-repository-${repoKey}`,
       kind: 'repository',
       repoKey,
       repoName,

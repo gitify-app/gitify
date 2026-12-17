@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
 
-import { page } from 'vite-plus/test/browser';
+import { page, userEvent } from 'vite-plus/test/browser';
 
 import { renderRoute, scrollToTestId } from '../__helpers__/visual-utils';
 import {
@@ -120,6 +120,31 @@ describe('renderer/routes/Settings visual regression', () => {
       expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.SYSTEM);
       expect(useFiltersStore.getState().reasons).toEqual([]);
     });
+  });
+
+  it('saves sticky repository headers and restores the default when the setting is removed', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify.configuration, true);
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    onTestFinished(() => connection.dispose());
+    await connection.ready;
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    const config = { settings: { stickyRepositoryHeaders: false } };
+    bridge.update.mockResolvedValueOnce({ ...snapshot, revision: 2, config });
+
+    await scrollToTestId('switch-stickyRepositoryHeaders');
+    const toggle = page.getByRole('button', { name: 'Sticky repository headers' });
+    expect(toggle.element()).toHaveAttribute('aria-pressed', 'true');
+    (toggle.element() as HTMLElement).focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    expect(bridge.update).toHaveBeenCalledExactlyOnceWith(config, { settings: {} });
+
+    bridge.onChange.mock.calls[0][0]({ ...snapshot, revision: 3 });
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    expect(bridge.update).toHaveBeenCalledOnce();
   });
 
   it('sends a localized test banner with desktop alerts and sound disabled', async ({
