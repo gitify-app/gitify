@@ -1,5 +1,73 @@
 # Changelog
 
+## [8.4.0](https://github.com/gitify-app/gitify/compare/v8.3.0...v8.4.0) (2026-12-17)
+
+
+### 🚀 Features
+
+* add i18n support for native application UI ([#3652](https://github.com/gitify-app/gitify/issues/3652)) ([701c16b](https://github.com/gitify-app/gitify/commit/701c16bbb1ad889f5f60e6d5a65384033191f089))
+* add Simplified Chinese translation ([#3619](https://github.com/gitify-app/gitify/issues/3619)) ([8f05f5d](https://github.com/gitify-app/gitify/commit/8f05f5d1846e363cf69b2df32a1c10d932d245cd))
+* centralize application language in main ([#3653](https://github.com/gitify-app/gitify/issues/3653)) ([9f3178c](https://github.com/gitify-app/gitify/commit/9f3178c68b90932bbd7fbf4b4f74c71276ec8497))
+* copy notification links without opening or marking them read ([#3814](https://github.com/gitify-app/gitify/issues/3814)) ([055b3cb](https://github.com/gitify-app/gitify/commit/055b3cb5941defaa274ca16458bb18aaf3cce3af))
+* define and validate portable Gitify configuration ([#3809](https://github.com/gitify-app/gitify/issues/3809)) ([3898ece](https://github.com/gitify-app/gitify/commit/3898ece6f989c591948a8a77834b0912b2250372))
+* explain when GitHub organization SSO limits notifications ([#3817](https://github.com/gitify-app/gitify/issues/3817)) ([0bd88a9](https://github.com/gitify-app/gitify/commit/0bd88a9faa6e01b2ce6109b1e0438d8827fd7812))
+* **inbox:** make sticky repository headers optional ([#3828](https://github.com/gitify-app/gitify/issues/3828)) ([e3c7751](https://github.com/gitify-app/gitify/commit/e3c7751a024251d6eb960fd1504b4d48a752ae0d))
+* **issues:** surface GitHub issue statuses ([#3737](https://github.com/gitify-app/gitify/issues/3737)) ([9e94cfd](https://github.com/gitify-app/gitify/commit/9e94cfda31b0a886e795fa91365ce7c8d88d6d9e))
+* keep repository headers visible while scrolling the inbox ([#3816](https://github.com/gitify-app/gitify/issues/3816)) ([ae05dfc](https://github.com/gitify-app/gitify/commit/ae05dfc78328c620421298c32afbbc961e27c5f2))
+* load Gitify settings and filters from the configuration file ([#3810](https://github.com/gitify-app/gitify/issues/3810)) ([2b71886](https://github.com/gitify-app/gitify/commit/2b7188632ac7273012c4b6b754ae533140689d60))
+* manage portable configuration in Settings and document agent edits ([#3811](https://github.com/gitify-app/gitify/issues/3811)) ([eb78b3c](https://github.com/gitify-app/gitify/commit/eb78b3c14b9346cdf3bb89b4d0874e12859f5a81))
+* **settings:** add a test desktop notification button ([#3764](https://github.com/gitify-app/gitify/issues/3764)) ([a8aa053](https://github.com/gitify-app/gitify/commit/a8aa0538c8c94085abbd7dca8a4cd5789ebf9004))
+* **settings:** support launch at startup on Linux ([#3833](https://github.com/gitify-app/gitify/issues/3833)) ([3e9982e](https://github.com/gitify-app/gitify/commit/3e9982e43dd6258771eb310a9831a648716a9726))
+* **settings:** sync Launch at startup with the operating system ([#3588](https://github.com/gitify-app/gitify/issues/3588)) ([334cb9a](https://github.com/gitify-app/gitify/commit/334cb9a547c3dace3dad38fcefa30cb40f1357e5))
+* show GitHub organization SSO guidance for missing notifications ([0bd88a9](https://github.com/gitify-app/gitify/commit/0bd88a9faa6e01b2ce6109b1e0438d8827fd7812))
+
+
+### 🐛 Bug Fixes
+
+* **auth:** bound and cancel device authorization attempts ([#3804](https://github.com/gitify-app/gitify/issues/3804)) ([2bc08d9](https://github.com/gitify-app/gitify/commit/2bc08d9d591b237b8086d34af7f785803ed86849))
+* **auth:** stop indefinite progress animations and clarify login states ([#3803](https://github.com/gitify-app/gitify/issues/3803)) ([c24588d](https://github.com/gitify-app/gitify/commit/c24588d1af820e6f82a1218d8d2d338e5bc5e501))
+* complete renderer localization coverage ([#3651](https://github.com/gitify-app/gitify/issues/3651)) ([bcd09a4](https://github.com/gitify-app/gitify/commit/bcd09a43a40d1890fd4ee7a29f23a0fbac487574))
+* **config:** detect external edits during watcher startup ([#3827](https://github.com/gitify-app/gitify/issues/3827)) ([f91550d](https://github.com/gitify-app/gitify/commit/f91550d57679dadc02b08bac6abd416980d1a008))
+* **config:** remove unknown keys on the next save and protect newer files ([#3832](https://github.com/gitify-app/gitify/issues/3832)) ([a444681](https://github.com/gitify-app/gitify/commit/a44468143c8e58f4f080bfb06fdb45fb29f2626e))
+* **deps:** repair stale i18next lockfile references ([#3826](https://github.com/gitify-app/gitify/issues/3826)) ([93d5258](https://github.com/gitify-app/gitify/commit/93d52587ea73a0e3bb8d863673ad764e3a33bc52))
+* keep the review-request classification a notification arrived with ([#3807](https://github.com/gitify-app/gitify/issues/3807)) ([b40760b](https://github.com/gitify-app/gitify/commit/b40760b18b2985a867eb68a9fdd3f1792b74a2ea))
+* **notifications:** explain GitHub IP allowlist denials ([#3834](https://github.com/gitify-app/gitify/issues/3834)) ([8e4e673](https://github.com/gitify-app/gitify/commit/8e4e6730957af6c900481143512ba30f34a83884))
+* retry notification fetches when the network returns after wake ([#3808](https://github.com/gitify-app/gitify/issues/3808)) ([5f6f25d](https://github.com/gitify-app/gitify/commit/5f6f25d87ffb592372b50557c786b7906b0209e0))
+* **security:** validate external links in the main process ([#3755](https://github.com/gitify-app/gitify/issues/3755)) ([5fd9286](https://github.com/gitify-app/gitify/commit/5fd9286f9241fafc84ab05231b18a71d83b2a72e))
+* separate notification reasons from the last update time ([#3815](https://github.com/gitify-app/gitify/issues/3815)) ([50ea87f](https://github.com/gitify-app/gitify/commit/50ea87f8a121c0eba40408346f6856d3eac63714))
+* show update download status in tray menu ([#3735](https://github.com/gitify-app/gitify/issues/3735)) ([b1d3b76](https://github.com/gitify-app/gitify/commit/b1d3b7629fb4e32a5e1ad65188dd795e4cf54a69))
+* synchronize window state with menubar lifecycle ([#3650](https://github.com/gitify-app/gitify/issues/3650)) ([de19b00](https://github.com/gitify-app/gitify/commit/de19b0074bc3e77393c6562748917619e272c14a))
+
+
+### 🧼 Code Refactoring
+
+* **config:** define portable settings and filters with Zod 4 ([#3831](https://github.com/gitify-app/gitify/issues/3831)) ([3f3b193](https://github.com/gitify-app/gitify/commit/3f3b193021616010faeabadf4cc828845c4ad84a))
+
+
+### 🤖 Continuous Integration
+
+* run verified actionlint releases without Docker Hub ([#3812](https://github.com/gitify-app/gitify/issues/3812)) ([d13cebc](https://github.com/gitify-app/gitify/commit/d13cebc72a5cd0fcd50266b61955642994233298))
+* use self-repository references for reusable workflows ([#3733](https://github.com/gitify-app/gitify/issues/3733)) ([e382d54](https://github.com/gitify-app/gitify/commit/e382d54659387d579458a45daa7e97ddca115866))
+
+
+### 📦 Dependency Updates (Core)
+
+* **deps-core:** update @octokit/graphql to v9.0.6 ([#3752](https://github.com/gitify-app/gitify/issues/3752)) ([af54283](https://github.com/gitify-app/gitify/commit/af542836f377b1770588076874b397bc14a26e97))
+* **deps-core:** update @octokit/openapi-types to v30 ([#3780](https://github.com/gitify-app/gitify/issues/3780)) ([e692d6a](https://github.com/gitify-app/gitify/commit/e692d6a9623df497b8febd05e223a2d1b2b0b07d))
+* **deps-core:** update @octokit/request to v10.0.19 ([#3766](https://github.com/gitify-app/gitify/issues/3766)) ([8709b74](https://github.com/gitify-app/gitify/commit/8709b74b1ef6510029dcc0b72c27faa1a8aee358))
+* **deps-core:** update @octokit/types to v19 ([#3781](https://github.com/gitify-app/gitify/issues/3781)) ([41afd24](https://github.com/gitify-app/gitify/commit/41afd245787797644d4a122da1f94807a40f703d))
+* **deps-core:** update @primer/css to v22.3.4 ([#3785](https://github.com/gitify-app/gitify/issues/3785)) ([2fbe0d8](https://github.com/gitify-app/gitify/commit/2fbe0d8a59e9a12985779ef0689313ad23b80b91))
+* **deps-core:** update @primer/octicons-react to v19.43.0 ([#3744](https://github.com/gitify-app/gitify/issues/3744)) ([cb2d68f](https://github.com/gitify-app/gitify/commit/cb2d68fc2382b70e0b6c7b4943c62688040d6011))
+* **deps-core:** update @primer/octicons-react to v19.43.1 ([#3786](https://github.com/gitify-app/gitify/issues/3786)) ([b769f50](https://github.com/gitify-app/gitify/commit/b769f50e62aa53af2cd00c1c561b1fe8d99a7eb6))
+* **deps-core:** update @primer/react to v38.47.0 ([#3745](https://github.com/gitify-app/gitify/issues/3745)) ([c606154](https://github.com/gitify-app/gitify/commit/c606154e0b639b9f1dc9740d2174249002d15863))
+* **deps-core:** update @primer/react to v38.48.0 ([#3774](https://github.com/gitify-app/gitify/issues/3774)) ([1edd5fb](https://github.com/gitify-app/gitify/commit/1edd5fb9d53be1dbd92940b78eba9ea0f10f727d))
+* **deps-core:** update @primer/react to v38.49.0 ([#3795](https://github.com/gitify-app/gitify/issues/3795)) ([ec3a909](https://github.com/gitify-app/gitify/commit/ec3a909f290d5120499cad1f733ee64a3da6408b))
+* **deps-core:** update Electron to 45.8.1 and refresh dependencies ([#3835](https://github.com/gitify-app/gitify/issues/3835)) ([a0a5625](https://github.com/gitify-app/gitify/commit/a0a5625bfb5b803513c3d037bb89637ca57640ec))
+* **deps-core:** update electron to v45.5.0 ([#3746](https://github.com/gitify-app/gitify/issues/3746)) ([f1a6316](https://github.com/gitify-app/gitify/commit/f1a6316129487997c7ba484a8773d701525e57ae))
+* **deps-core:** update electron to v45.6.1 ([#3775](https://github.com/gitify-app/gitify/issues/3775)) ([288b6ed](https://github.com/gitify-app/gitify/commit/288b6eda9255845b2c3b58196b39927ee070818c))
+* **deps-core:** update electron to v45.7.0 ([#3796](https://github.com/gitify-app/gitify/issues/3796)) ([31ad178](https://github.com/gitify-app/gitify/commit/31ad17874d74ca9f24806ecbc1a1e2ec44362a27))
+* **deps-core:** update electron-menubar to v11.1.4 ([#3799](https://github.com/gitify-app/gitify/issues/3799)) ([3d33ea2](https://github.com/gitify-app/gitify/commit/3d33ea2e32b4dcb534ad141ef339396afba4dba3))
+
 ## [8.3.0](https://github.com/gitify-app/gitify/compare/v8.2.0...v8.3.0) (2026-11-25)
 
 
