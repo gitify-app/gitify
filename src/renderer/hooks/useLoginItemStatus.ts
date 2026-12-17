@@ -27,7 +27,7 @@ export function useLoginItemStatus() {
     let confirmAt = 0;
     let latest = 0;
     let timer: ReturnType<typeof setTimeout>;
-    function read(retry: boolean) {
+    function read(retry = true) {
       clearTimeout(timer);
       const current = ++latest;
       function finish(next: LoginItem) {
@@ -43,10 +43,14 @@ export function useLoginItemStatus() {
         }
         // Keep a blocked request through focus and Retry, but never repeat the write.
         const mismatch = !!next && target !== undefined && isEnabled(next) !== target;
-        // A focus refresh must neither cancel nor postpone the confirmation check.
+        // Focus and read retries share the original deadline. The delayed check
+        // gets its own retry but must never schedule another confirmation.
         const remaining = confirmAt - performance.now();
-        if (retry && mismatch && remaining > 0 && next.status !== 'requires-approval') {
-          timer = setTimeout(() => read(false), remaining);
+        if (mismatch && remaining > 0 && next.status !== 'requires-approval') {
+          timer = setTimeout(() => {
+            confirmAt = 0;
+            read();
+          }, Math.ceil(remaining));
           return;
         }
         confirmAt = 0;
@@ -68,10 +72,10 @@ export function useLoginItemStatus() {
       }
       setFailed(false);
       setPending(true);
-      read(true);
+      read();
     };
-    const onFocus = () => read(true);
-    read(true);
+    const onFocus = () => read();
+    read();
     window.addEventListener('focus', onFocus);
     return () => {
       latest++;

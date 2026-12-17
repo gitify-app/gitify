@@ -67,6 +67,40 @@ describe('renderer/hooks/useLoginItemStatus.ts', () => {
     expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
   });
 
+  it.each(['initial', 'delayed'])(
+    'confirms a slow OS change even when the %s read fails once',
+    async (stage) => {
+      vi.useFakeTimers();
+      try {
+        const get = vi
+          .mocked(window.gitify.getLoginItemSettings)
+          .mockResolvedValueOnce({ openAtLogin: false });
+        const { result } = renderHook(() => useLoginItemStatus());
+        await act(async () => {
+          await Promise.resolve();
+        });
+        if (stage === 'initial') {
+          get.mockRejectedValueOnce(new Error('unavailable'));
+        }
+        get.mockResolvedValueOnce({ openAtLogin: false });
+        await act(async () => result.current.update(true));
+        expect(result.current.pending).toBe(true);
+        if (stage === 'delayed') {
+          get.mockRejectedValueOnce(new Error('unavailable'));
+        }
+        get.mockResolvedValueOnce({ openAtLogin: true });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(200);
+        });
+        expect(result.current).toMatchObject({ enabled: true, failed: false, pending: false });
+        expect(get).toHaveBeenCalledTimes(4);
+        expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('keeps the confirmation check when focus returns before the OS applies a change', async () => {
     vi.useFakeTimers();
     try {
