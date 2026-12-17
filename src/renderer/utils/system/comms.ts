@@ -100,13 +100,6 @@ export function hideWindow(): void {
   window.gitify.app.hide();
 }
 
-const autoLaunchRequests = new EventTarget();
-
-export function onAutoLaunchRequest(refresh: () => void) {
-  autoLaunchRequests.addEventListener('request', refresh);
-  return () => autoLaunchRequests.removeEventListener('request', refresh);
-}
-
 /**
  * Enables or disables auto-launch of the application on system startup.
  *
@@ -114,8 +107,6 @@ export function onAutoLaunchRequest(refresh: () => void) {
  */
 export function setAutoLaunch(value: boolean): void {
   window.gitify.setAutoLaunch(value);
-  // Queue the status read after this IPC message, including during startup recovery.
-  autoLaunchRequests.dispatchEvent(new Event('request'));
 }
 
 /**

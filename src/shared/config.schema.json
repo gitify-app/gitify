@@ -181,11 +181,6 @@
           "default": 20,
           "description": "Notification sound volume as a percentage."
         },
-        "openAtStartup": {
-          "type": "boolean",
-          "default": false,
-          "description": "Launch Gitify when you sign in to the operating system."
-        },
         "keepWindowOnBlur": {
           "type": "boolean",
           "default": false,

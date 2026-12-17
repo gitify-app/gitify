@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { DeviceDesktopIcon, PencilIcon, SyncIcon } from '@primer/octicons-react';
@@ -20,7 +20,7 @@ import { SectionHeading } from '../primitives/SectionHeading';
 
 import { type KeyboardAcceleratorShortcut, OpenPreference, toLink } from '../../types';
 
-import { openExternalLink, setAutoLaunch } from '../../utils/system/comms';
+import { openExternalLink } from '../../utils/system/comms';
 import {
   formatAcceleratorForDisplay,
   keyboardEventToAccelerator,
@@ -129,58 +129,71 @@ function AutomaticUpdatesChoice() {
 
 function LaunchAtStartup() {
   const { t } = useTranslation();
-  const preference = useSettingsStore((s) => s.openAtStartup);
-  const toggleSetting = useSettingsStore((s) => s.toggleSetting);
-  const pending = useConfigurationStore(
-    (s) =>
-      s.snapshot !== null && (s.snapshot.config.settings?.openAtStartup ?? false) !== preference,
-  );
-  const item = useLoginItemStatus();
-  const enabled = item?.status
-    ? item.status === 'enabled'
-    : (item?.executableWillLaunchAtLogin ?? item?.openAtLogin ?? preference);
+  const { item, pending, update, refresh } = useLoginItemStatus();
+  const label = t('settings.system.open_at_startup', 'Launch at startup');
+  const errorId = useId();
+  let control: ReactNode;
+  if (item === undefined) {
+    control = (
+      <SettingsRow name="openAtStartup" label={label}>
+        <Button aria-describedby={errorId} size="small" disabled={pending} onClick={refresh}>
+          {t('settings.system.login_item_retry', 'Retry')}
+        </Button>
+      </SettingsRow>
+    );
+  } else if (item) {
+    const enabled = item.status
+      ? item.status === 'enabled'
+      : (item.executableWillLaunchAtLogin ?? item.openAtLogin);
 
-  let caption: string | undefined;
-  if (item?.status === 'requires-approval') {
-    caption = t(
-      'settings.system.login_item_requires_approval',
-      'Allow {{appName}} in System Settings → General → Login Items.',
-      { appName: APPLICATION.NAME },
-    );
-  } else if (item?.status === 'not-found') {
-    caption = t(
-      'settings.system.login_item_not_found',
-      'macOS couldn’t find the login item. Turn on Launch at startup to register it again.',
-    );
-  } else if (item?.openAtLogin && item.executableWillLaunchAtLogin === false) {
-    caption = t(
-      'settings.system.login_item_windows_disabled',
-      'Enable {{appName}} in Windows Settings → Apps → Startup.',
-      { appName: APPLICATION.NAME },
+    let caption: string | undefined;
+    if (item.status === 'requires-approval') {
+      caption = t(
+        'settings.system.login_item_requires_approval',
+        'Allow {{appName}} in System Settings → General → Login Items.',
+        { appName: APPLICATION.NAME },
+      );
+    } else if (item.status === 'not-found') {
+      caption = t(
+        'settings.system.login_item_not_found',
+        'macOS couldn’t find the login item. Turn on Launch at startup to register it again.',
+      );
+    } else if (
+      item.executableWillLaunchAtLogin !== undefined &&
+      item.openAtLogin !== item.executableWillLaunchAtLogin
+    ) {
+      caption = t(
+        'settings.system.login_item_windows',
+        'Manage {{appName}} in Windows Settings → Apps → Startup.',
+        { appName: APPLICATION.NAME },
+      );
+    }
+
+    control = (
+      <SettingsToggle
+        caption={caption}
+        checked={enabled}
+        disabled={pending}
+        label={label}
+        name="openAtStartup"
+        onChange={update}
+        tooltip={t(
+          'settings.system.open_at_startup_help',
+          'Launch {{appName}} automatically at startup.',
+          { appName: APPLICATION.NAME },
+        )}
+      />
     );
   }
 
   return (
-    <SettingsToggle
-      caption={caption}
-      checked={enabled}
-      disabled={pending}
-      label={t('settings.system.open_at_startup', 'Launch at startup')}
-      name="openAtStartup"
-      onChange={(next) => {
-        if (preference === next) {
-          // The OS changed outside Gitify. Reapply without rewriting the file.
-          setAutoLaunch(next);
-        } else {
-          toggleSetting('openAtStartup');
-        }
-      }}
-      tooltip={t(
-        'settings.system.open_at_startup_help',
-        'Launch {{appName}} automatically at startup.',
-        { appName: APPLICATION.NAME },
-      )}
-    />
+    <div className={item === null ? 'contents' : undefined}>
+      {control}
+      <div className="text-sm text-gitify-icon-muted" id={errorId} role="status">
+        {item === undefined &&
+          t('settings.system.login_item_unavailable', 'Couldn’t check your startup settings.')}
+      </div>
+    </div>
   );
 }
 
@@ -209,6 +222,8 @@ export function SystemSettings() {
   const shortcutRowRef = useRef<HTMLDivElement>(null);
   const isMac = window.gitify.platform.isMacOS();
   const isLinux = window.gitify.platform.isLinux();
+  const readOnly = useConfigurationStore((s) => s.snapshot?.readOnly);
+
   useEffect(() => {
     if (!recordingShortcut) {
       return;
@@ -283,7 +298,7 @@ export function SystemSettings() {
         {t('settings.system.title', 'System')}
       </SectionHeading>
 
-      <SettingsList>
+      <fieldset className="settings-list" disabled={readOnly}>
         <SettingsChoice
           label={t('settings.system.link_focus', 'Link focus')}
           name="openLinks"
@@ -484,8 +499,6 @@ export function SystemSettings() {
           )}
         />
 
-        {!isLinux && <LaunchAtStartup />}
-
         <SettingsToggle
           checked={useX11Backend}
           label={t('settings.system.use_x11_backend', 'Use X11 backend (restart required)')}
@@ -498,8 +511,12 @@ export function SystemSettings() {
           )}
           visible={isLinux}
         />
-
-        <AutomaticUpdatesChoice />
+      </fieldset>
+      <SettingsList>
+        {!isLinux && <LaunchAtStartup />}
+        <fieldset disabled={readOnly}>
+          <AutomaticUpdatesChoice />
+        </fieldset>
       </SettingsList>
 
       {isLinux && (

@@ -19,7 +19,7 @@ export function SettingsReset({ disabled = false }: Readonly<{ disabled?: boolea
       title: t('settings.reset.confirm_title', 'Reset settings?'),
       content: t(
         'settings.reset.confirm_content',
-        'Please confirm that you want to reset all settings to the {{appName}} defaults',
+        'This restores {{appName}} defaults. Your startup choice, language, and filters stay the same.',
         { appName: APPLICATION.NAME },
       ),
 

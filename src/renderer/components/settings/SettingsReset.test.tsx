@@ -33,6 +33,7 @@ describe('renderer/components/settings/SettingsReset.tsx', () => {
     await userEvent.click(screen.getByText('Reset'));
 
     expect(resetSpy).toHaveBeenCalled();
+    expect(window.gitify.setAutoLaunch).not.toHaveBeenCalled();
     expect(rendererLogInfoSpy).toHaveBeenCalled();
   });
 

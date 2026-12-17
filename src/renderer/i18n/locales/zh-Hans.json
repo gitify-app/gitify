@@ -637,7 +637,7 @@
     },
     "reset": {
       "confirm": "重置",
-      "confirm_content": "请确认是否将所有设置恢复为 {{appName}} 默认值",
+      "confirm_content": "这会恢复 {{appName}} 的默认设置。开机启动选项、语言和筛选条件保持不变。",
       "confirm_title": "重置设置？",
       "title": "重置设置"
     },
@@ -670,7 +670,9 @@
       "link_focus": "链接焦点",
       "login_item_not_found": "macOS 找不到登录项。请开启“开机启动”以重新注册。",
       "login_item_requires_approval": "请在“系统设置 → 通用 → 登录项”中允许 {{appName}} 在登录时启动。",
-      "login_item_windows_disabled": "请在 Windows 的“设置 → 应用 → 启动”中启用 {{appName}}。",
+      "login_item_retry": "重试",
+      "login_item_unavailable": "无法检查启动设置。",
+      "login_item_windows": "请在 Windows 的“设置 → 应用 → 启动”中管理 {{appName}}。",
       "open_at_startup": "开机启动",
       "open_at_startup_help": "开机时自动启动 {{appName}}。",
       "open_links_background": "后台",

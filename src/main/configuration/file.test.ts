@@ -42,7 +42,7 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
   const file = new ConfigurationFile(filename);
   expect(
     file.initialize({
-      settings: { theme: Theme.DARK },
+      settings: { theme: Theme.DARK, openAtStartup: true },
       filters: { accounts: ['private'] },
     } as never).error,
   ).toBeNull();
@@ -58,6 +58,23 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
   expect(file.initialize({ settings: { theme: Theme.DARK } }).error).toBe('missing');
   expect(fs.existsSync(filename)).toBe(false);
 });
+
+it.each([true, false])(
+  'ignores a legacy startup value of %s until the next save',
+  (openAtStartup) => {
+    const source = JSON.stringify({ settings: { openAtStartup, playSound: false } });
+    fs.writeFileSync(filename, source);
+    const file = new ConfigurationFile(filename);
+    expect(file.current.error).toBeNull();
+    expect(file.current.config.settings).toEqual({ playSound: false });
+    expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+    expect(file.update({ settings: { theme: Theme.DARK } }).error).toBeNull();
+    expect(JSON.parse(fs.readFileSync(filename, 'utf8')).settings).toEqual({
+      playSound: false,
+      theme: Theme.DARK,
+    });
+  },
+);
 
 it('never rewrites managed files on startup and refuses stale writes', () => {
   const original = '{"settings":{"playSound":false}}';

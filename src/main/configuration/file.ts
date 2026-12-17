@@ -37,10 +37,7 @@ export function configurationPath(
   return path.join(directory, packaged ? name : name + '-dev', 'config.json');
 }
 
-type FileState = Pick<
-  ConfigSnapshot,
-  'config' | 'error' | 'detail' | 'readOnly' | 'migratedLoginItem'
->;
+type FileState = Pick<ConfigSnapshot, 'config' | 'error' | 'detail' | 'readOnly'>;
 
 // Include file identity for atomic replacement and symlink target changes.
 function fileStamp(stat: fs.BigIntStats): string {
@@ -144,7 +141,13 @@ export class ConfigurationFile {
     }
     let config: unknown;
     try {
-      config = JSON.parse(source);
+      const parsed = JSON.parse(source);
+      // Preview builds stored this device-only preference. Leave the file
+      // untouched until the next save and validate all other keys as usual.
+      if (typeof parsed?.settings?.openAtStartup === 'boolean') {
+        delete parsed.settings.openAtStartup;
+      }
+      config = parsed;
     } catch {
       return this.fail('invalid', 'Invalid JSON');
     }
@@ -167,11 +170,7 @@ export class ConfigurationFile {
     }
     const config: ConfigDocument = { $schema: this.schemaUrl, ...sanitizeLegacy(legacy) };
     this.state = { config, readOnly: false, error: null };
-    const result = this.save(config);
-    if (!result.error && config.settings?.openAtStartup !== undefined) {
-      return { ...result, migratedLoginItem: true };
-    }
-    return result;
+    return this.save(config);
   }
 
   update(patch: ConfigPatch, previous: ConfigPatch = this.state.config): FileState {

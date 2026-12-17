@@ -100,7 +100,7 @@ export function registerSystemHandlers(mb: Menubar): void {
   });
 
   /**
-   * Update the application's auto-launch setting based on the provided configuration.
+   * Change the OS login item only when the user toggles it in Settings.
    *
    * Skipped in development: the unsigned dev Electron binary cannot register as a
    * macOS login item, so calling this would only emit a Chromium error log.

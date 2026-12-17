@@ -2,34 +2,62 @@ import { useEffect, useState } from 'react';
 
 import type { ILoginItemSettings } from '../../shared/events';
 
-import { onAutoLaunchRequest } from '../utils/system/comms';
+import { setAutoLaunch } from '../utils/system/comms';
 
-// Refresh after the config bridge commits a change, after an explicit retry,
-// and on return from System Settings. Only the newest read can update the UI.
-export function useLoginItemStatus(): ILoginItemSettings | null {
-  const [settings, setSettings] = useState<ILoginItemSettings | null>(null);
+const READ_TIMEOUT_MS = 2000;
+
+// null means unsupported or still loading. undefined means both reads failed.
+type LoginItem = ILoginItemSettings | null | undefined;
+
+export function useLoginItemStatus() {
+  const [item, setItem] = useState<LoginItem>(null);
+  const [request, setRequest] = useState(0);
+  const [pending, setPending] = useState(false);
+
   useEffect(() => {
     let latest = 0;
-    async function read() {
+    let timer: ReturnType<typeof setTimeout>;
+    function read(retry: boolean) {
+      clearTimeout(timer);
       const current = ++latest;
-      try {
-        const next = await window.gitify.getLoginItemSettings();
-        if (current === latest) {
-          setSettings(next);
+      function finish(next: LoginItem) {
+        if (current !== latest) {
+          return;
         }
-      } catch {
-        // Keep the last known state until the next focus refresh.
+        // A late IPC reply must not overwrite a newer read or a timeout.
+        latest++;
+        clearTimeout(timer);
+        if (next === undefined && retry) {
+          read(false);
+          return;
+        }
+        setItem(next);
+        setPending(false);
       }
+      timer = setTimeout(() => finish(undefined), READ_TIMEOUT_MS);
+      void window.gitify.getLoginItemSettings().then(finish, () => finish(undefined));
     }
-    void read();
-    const unsubscribe = onAutoLaunchRequest(read);
-    window.addEventListener('focus', read);
+
+    const onFocus = () => read(true);
+    read(true);
+    window.addEventListener('focus', onFocus);
     return () => {
       latest++;
-      unsubscribe();
-      window.removeEventListener('focus', read);
+      clearTimeout(timer);
+      window.removeEventListener('focus', onFocus);
     };
-  }, []);
+  }, [request]);
 
-  return settings;
+  function refresh() {
+    setPending(true);
+    setRequest((previous) => previous + 1);
+  }
+
+  function update(enabled: boolean) {
+    // The OS may require approval. Retry only the read, never the write.
+    setAutoLaunch(enabled);
+    refresh();
+  }
+
+  return { item, pending, update, refresh };
 }

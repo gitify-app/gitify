@@ -45,6 +45,7 @@ describe('renderer configuration', () => {
       Constants.STORAGE.SETTINGS,
       {
         theme: Theme.DARK,
+        openAtStartup: true,
         playSound: true,
         automaticUpdates: 'disabled',
         account: 'unrelated',
@@ -122,13 +123,13 @@ describe('renderer configuration', () => {
 
   it('enables startup effects when another writer creates a valid file during initialization', async () => {
     bridge().initialize.mockResolvedValueOnce({
-      ...snapshot(1, { settings: { openAtStartup: true } }),
+      ...snapshot(1, { settings: { playSound: false } }),
       error: 'changed',
     });
     connection = connectConfiguration();
     await connection.ready;
     expect(useConfigurationStore.getState().hasValidConfig).toBe(true);
-    expect(useSettingsStore.getState().openAtStartup).toBe(true);
+    expect(useSettingsStore.getState().playSound).toBe(false);
     expect(bridge().update).not.toHaveBeenCalled();
   });
 

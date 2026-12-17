@@ -149,7 +149,6 @@ export interface SystemSettingsState {
   showNotifications: boolean;
   playSound: boolean;
   notificationVolume: Percentage;
-  openAtStartup: boolean;
   keepWindowOnBlur: boolean;
   automaticUpdates: AutomaticUpdates;
   showUpdateNotifications: boolean;

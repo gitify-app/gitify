@@ -11,7 +11,9 @@ describe('renderer/hooks/useLoginItemStatus.ts', () => {
 
     const { result } = renderHook(() => useLoginItemStatus());
 
-    await waitFor(() => expect(result.current).toEqual({ openAtLogin: true, status: 'enabled' }));
+    await waitFor(() =>
+      expect(result.current.item).toEqual({ openAtLogin: true, status: 'enabled' }),
+    );
   });
 
   it('re-reads the status when the window regains focus', async () => {
@@ -22,7 +24,7 @@ describe('renderer/hooks/useLoginItemStatus.ts', () => {
     });
 
     const { result } = renderHook(() => useLoginItemStatus());
-    await waitFor(() => expect(result.current?.status).toBe('requires-approval'));
+    await waitFor(() => expect(result.current.item?.status).toBe('requires-approval'));
 
     getLoginItemSettings.mockResolvedValueOnce({
       openAtLogin: true,
@@ -33,7 +35,7 @@ describe('renderer/hooks/useLoginItemStatus.ts', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
-    await waitFor(() => expect(result.current?.status).toBe('enabled'));
+    await waitFor(() => expect(result.current.item?.status).toBe('enabled'));
     expect(getLoginItemSettings).toHaveBeenCalledTimes(2);
   });
 
@@ -46,41 +48,78 @@ describe('renderer/hooks/useLoginItemStatus.ts', () => {
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
-    expect(result.current?.status).toBe('enabled');
+    expect(result.current.item?.status).toBe('enabled');
     await act(async () => {
       slow.resolve({ openAtLogin: false });
     });
-    expect(result.current?.status).toBe('enabled');
+    expect(result.current.item?.status).toBe('enabled');
   });
 
-  it('retains the last good read during a failure and ignores a pending read after unmount', async () => {
-    const pending = Promise.withResolvers<{ openAtLogin: boolean }>();
-    const get = vi
-      .mocked(window.gitify.getLoginItemSettings)
-      .mockResolvedValueOnce({ openAtLogin: true })
+  it('retries a failed confirmation without repeating the write', async () => {
+    vi.mocked(window.gitify.getLoginItemSettings)
+      .mockResolvedValueOnce({ openAtLogin: false })
       .mockRejectedValueOnce(new Error('unavailable'))
-      .mockReturnValueOnce(pending.promise);
-    const { result, unmount } = renderHook(() => useLoginItemStatus());
-    await waitFor(() => expect(result.current?.openAtLogin).toBe(true));
+      .mockResolvedValueOnce({ openAtLogin: true });
+    const { result } = renderHook(() => useLoginItemStatus());
+    await waitFor(() => expect(result.current.item?.openAtLogin).toBe(false));
+    await act(async () => result.current.update(true));
+    expect(result.current.item?.openAtLogin).toBe(true);
+    expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
+  it('keeps the previous state until the OS confirms a write, even across a focus refresh', async () => {
+    const slow = Promise.withResolvers<{ openAtLogin: boolean }>();
+    vi.mocked(window.gitify.getLoginItemSettings)
+      .mockResolvedValueOnce({ openAtLogin: false })
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce({ openAtLogin: true });
+    const { result } = renderHook(() => useLoginItemStatus());
+    await waitFor(() => expect(result.current.item?.openAtLogin).toBe(false));
+    act(() => result.current.update(true));
+    expect(result.current.pending).toBe(true);
+    expect(result.current.item?.openAtLogin).toBe(false);
     await act(async () => {
       window.dispatchEvent(new Event('focus'));
     });
-    expect(result.current?.openAtLogin).toBe(true);
-    act(() => {
-      window.dispatchEvent(new Event('focus'));
+    expect(result.current.pending).toBe(false);
+    await act(async () => {
+      slow.resolve({ openAtLogin: false });
     });
-    unmount();
-    pending.resolve({ openAtLogin: false });
-    window.dispatchEvent(new Event('focus'));
-    expect(get).toHaveBeenCalledTimes(3);
+    expect(result.current.item?.openAtLogin).toBe(true);
   });
 
-  it('returns null when the status read fails', async () => {
-    vi.mocked(window.gitify.getLoginItemSettings).mockRejectedValue(new Error('unavailable'));
-
-    const { result } = renderHook(() => useLoginItemStatus());
-
-    await waitFor(() => expect(window.gitify.getLoginItemSettings).toHaveBeenCalled());
-    expect(result.current).toBeNull();
+  it('bounds hung reads and ignores late replies after retry or unmount', async () => {
+    vi.useFakeTimers();
+    try {
+      const slow = Promise.withResolvers<{ openAtLogin: boolean }>();
+      const get = vi
+        .mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValueOnce({ openAtLogin: false })
+        .mockReturnValue(slow.promise);
+      const { result, unmount } = renderHook(() => useLoginItemStatus());
+      await act(async () => {
+        await Promise.resolve();
+      });
+      await act(async () => result.current.update(true));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4000);
+      });
+      expect(result.current.pending).toBe(false);
+      expect(result.current.item).toBeUndefined();
+      get.mockResolvedValueOnce({ openAtLogin: true });
+      await act(async () => result.current.refresh());
+      await act(async () => slow.resolve({ openAtLogin: false }));
+      expect(result.current.item?.openAtLogin).toBe(true);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledOnce();
+      get.mockReturnValueOnce(new Promise(() => {}));
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      unmount();
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(get).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

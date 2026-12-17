@@ -33,7 +33,7 @@ export const useConfigurationStore = create<ConfigurationStore>()(() => ({
 }));
 
 // A conflicting write returns the validated document that won on disk.
-export function isValidConfigSnapshot(snapshot: ConfigSnapshot): boolean {
+function isValidConfigSnapshot(snapshot: ConfigSnapshot): boolean {
   return snapshot.error === null || snapshot.error === 'changed';
 }
 

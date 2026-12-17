@@ -17,8 +17,6 @@ export interface ConfigSnapshot {
   revision: number;
   readOnly: boolean;
   preserveLegacy?: boolean;
-  /** A legacy login preference already applied on this device. */
-  migratedLoginItem?: boolean;
   error: 'invalid' | 'unreadable' | 'missing' | 'changed' | 'write' | 'unavailable' | null;
   detail?: string;
   language: Language;

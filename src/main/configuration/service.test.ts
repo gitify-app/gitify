@@ -47,14 +47,6 @@ it('migrates early native preferences alongside legacy renderer data and resets 
   expect(restarted.initialize({}).config.settings).toBeUndefined();
 });
 
-it('distinguishes a migrated login preference from an existing file', () => {
-  const legacy = { settings: { openAtStartup: true } };
-  const first = new ConfigurationService(new ConfigurationFile(filename), false);
-  expect(first.initialize(legacy).migratedLoginItem).toBe(true);
-  const next = new ConfigurationService(new ConfigurationFile(filename), false);
-  expect(next.initialize(legacy).migratedLoginItem).toBeFalsy();
-});
-
 it('does not seed a custom profile with preferences from this machine', () => {
   fs.writeFileSync(path.join(directory, 'UseX11Backend'), '');
   const service = new ConfigurationService(new ConfigurationFile(filename), true);

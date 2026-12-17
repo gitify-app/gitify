@@ -62,7 +62,6 @@ const mockSystemSettings: SystemSettingsState = {
   showNotifications: true,
   playSound: true,
   notificationVolume: 20 as Percentage,
-  openAtStartup: false,
   keepWindowOnBlur: false,
   automaticUpdates: 'default',
   showUpdateNotifications: true,

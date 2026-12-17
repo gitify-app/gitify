@@ -637,7 +637,7 @@
     },
     "reset": {
       "confirm": "Reset",
-      "confirm_content": "Please confirm that you want to reset all settings to the {{appName}} defaults",
+      "confirm_content": "This restores {{appName}} defaults. Your startup choice, language, and filters stay the same.",
       "confirm_title": "Reset settings?",
       "title": "Reset Settings"
     },
@@ -670,7 +670,9 @@
       "link_focus": "Link focus",
       "login_item_not_found": "macOS couldn’t find the login item. Turn on Launch at startup to register it again.",
       "login_item_requires_approval": "Allow {{appName}} in System Settings → General → Login Items.",
-      "login_item_windows_disabled": "Enable {{appName}} in Windows Settings → Apps → Startup.",
+      "login_item_retry": "Retry",
+      "login_item_unavailable": "Couldn’t check your startup settings.",
+      "login_item_windows": "Manage {{appName}} in Windows Settings → Apps → Startup.",
       "open_at_startup": "Launch at startup",
       "open_at_startup_help": "Launch {{appName}} automatically at startup.",
       "open_links_background": "Background",

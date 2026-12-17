@@ -29,8 +29,6 @@ describe('renderer/stores/subscriptions.ts', () => {
   afterEach(() => {
     cleanup?.();
     cleanup = null;
-    useConfigurationStore.setState({ snapshot: null });
-    localStorage.clear();
   });
 
   it('applies startup values on initialization', () => {
@@ -53,91 +51,9 @@ describe('renderer/stores/subscriptions.ts', () => {
     expect(window.gitify.zoom.setLevel).toHaveBeenCalled();
   });
 
-  it('applies new file values once and respects OS changes across restarts', async () => {
-    const initial = await window.gitify.configuration.initialize({});
-    const publish = (value?: boolean) =>
-      useConfigurationStore.setState({
-        snapshot: {
-          ...initial,
-          config: { settings: value === undefined ? {} : { openAtStartup: value } },
-        },
-      });
-    publish(true);
-    cleanup = initializeStoreSubscriptions();
-    expect(setAutoLaunchSpy).toHaveBeenCalledExactlyOnceWith(true);
-    cleanup();
-    cleanup = initializeStoreSubscriptions();
-    publish(true);
-    expect(setAutoLaunchSpy).toHaveBeenCalledOnce();
-    cleanup();
-    publish(false);
-    cleanup = initializeStoreSubscriptions();
-    expect(setAutoLaunchSpy).toHaveBeenNthCalledWith(2, false);
-    publish(true);
-    expect(setAutoLaunchSpy).toHaveBeenNthCalledWith(3, true);
-    publish();
-    expect(setAutoLaunchSpy).toHaveBeenNthCalledWith(4, false);
-  });
-
-  it('keeps the existing OS choice when legacy startup settings migrate', async () => {
-    const snapshot = await window.gitify.configuration.initialize({});
-    const config = { settings: { openAtStartup: true } };
-    useConfigurationStore.setState({ snapshot: { ...snapshot, config, migratedLoginItem: true } });
-    cleanup = initializeStoreSubscriptions();
-    cleanup();
-    useConfigurationStore.setState({ snapshot: { ...snapshot, config } });
-    cleanup = initializeStoreSubscriptions();
-    expect(setAutoLaunchSpy).not.toHaveBeenCalled();
-  });
-
-  it('uses the validated disk value after a conflicting save', async () => {
-    const snapshot = await window.gitify.configuration.initialize({});
-    useConfigurationStore.setState({ snapshot });
-    cleanup = initializeStoreSubscriptions();
-    useConfigurationStore.setState({
-      snapshot: { ...snapshot, error: 'changed', config: { settings: { openAtStartup: true } } },
-    });
-    expect(setAutoLaunchSpy).toHaveBeenCalledExactlyOnceWith(true);
-  });
-
-  it('ignores invalid snapshots and applies an explicit false even if the default is false', async () => {
-    const snapshot = await window.gitify.configuration.initialize({});
-    useConfigurationStore.setState({ snapshot });
-    cleanup = initializeStoreSubscriptions();
-    const config = { settings: { openAtStartup: false } };
-    useConfigurationStore.setState({ snapshot: { ...snapshot, error: 'invalid', config } });
-    expect(setAutoLaunchSpy).not.toHaveBeenCalled();
-    useConfigurationStore.setState({ snapshot: { ...snapshot, config } });
-    expect(setAutoLaunchSpy).toHaveBeenCalledExactlyOnceWith(false);
-  });
-
-  it('preserves OS state when storage is blocked and still applies later changes once', async () => {
-    const snapshot = await window.gitify.configuration.initialize({});
-    useConfigurationStore.setState({ snapshot });
-    const fail = () => {
-      throw new Error('blocked');
-    };
-    const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementationOnce(fail);
-    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(fail);
-    try {
-      cleanup = initializeStoreSubscriptions();
-      expect(setAutoLaunchSpy).not.toHaveBeenCalled();
-      const config = { settings: { openAtStartup: true } };
-      useConfigurationStore.setState({ snapshot: { ...snapshot, config } });
-      useConfigurationStore.setState({ snapshot: { ...snapshot, config } });
-      expect(setAutoLaunchSpy).toHaveBeenCalledExactlyOnceWith(true);
-    } finally {
-      get.mockRestore();
-      set.mockRestore();
-    }
-  });
-
   it('propagates settings changes to the main process', () => {
     cleanup = initializeStoreSubscriptions();
     vi.clearAllMocks();
-
-    useSettingsStore.getState().updateSetting('openAtStartup', true);
-    expect(setAutoLaunchSpy).not.toHaveBeenCalled();
 
     useSettingsStore.getState().updateSetting('keepWindowOnBlur', true);
     expect(setKeepWindowOnBlurSpy).toHaveBeenCalledWith(true);
@@ -288,18 +204,15 @@ describe('renderer/stores/subscriptions.ts', () => {
     expect(useSettingsStore.getState().zoomPercentage).toBe(100);
   });
 
-  it('stops reacting to changes after cleanup', async () => {
+  it('stops reacting to changes after cleanup', () => {
     cleanup = initializeStoreSubscriptions();
     cleanup();
     cleanup = null;
     vi.clearAllMocks();
 
-    const snapshot = await window.gitify.configuration.initialize({});
-    useConfigurationStore.setState({
-      snapshot: { ...snapshot, config: { settings: { openAtStartup: true } } },
-    });
+    useSettingsStore.getState().updateSetting('keepWindowOnBlur', true);
     window.dispatchEvent(new Event('resize'));
 
-    expect(setAutoLaunchSpy).not.toHaveBeenCalled();
+    expect(setKeepWindowOnBlurSpy).not.toHaveBeenCalled();
   });
 });

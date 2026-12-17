@@ -7,7 +7,6 @@
 
 import { getAccountUUID } from '../utils/auth/utils';
 import {
-  setAutoLaunch,
   setKeepWindowOnBlur,
   setUpdatePreferences,
   setTrayIconAppearance,
@@ -20,48 +19,7 @@ import {
   zoomPercentageToLevel,
 } from '../utils/ui/zoom';
 import { useAccountsStore, useFiltersStore, useSettingsStore } from './';
-import { isValidConfigSnapshot, useConfigurationStore } from './configuration';
-
-// Only a new config value should change the OS registration. Remember the
-// last request per file on this device so a restart respects OS-side changes.
-function subscribeToLoginItem() {
-  let previous: string | null = null;
-  let initialized = false;
-
-  function apply() {
-    const { snapshot } = useConfigurationStore.getState();
-    if (!snapshot || !isValidConfigSnapshot(snapshot)) {
-      return;
-    }
-    const key = `gitify-login-item:${snapshot.path}`;
-    const requested = snapshot.config.settings?.openAtStartup;
-    const value = requested === undefined ? 'default' : String(requested);
-    if (!initialized) {
-      initialized = true;
-      try {
-        previous = localStorage.getItem(key);
-      } catch {
-        // With no reliable history, leave the OS alone until the next edit.
-        previous = value;
-      }
-    }
-    if (previous === value) {
-      return;
-    }
-    if (!snapshot.migratedLoginItem && (requested !== undefined || previous !== null)) {
-      setAutoLaunch(requested ?? false);
-    }
-    previous = value;
-    try {
-      localStorage.setItem(key, value);
-    } catch {
-      // The in-memory value still prevents duplicate writes this session.
-    }
-  }
-
-  apply();
-  return useConfigurationStore.subscribe(apply);
-}
+import { useConfigurationStore } from './configuration';
 
 /**
  * Initialize all store side-effect subscriptions and startup values for main.
@@ -78,9 +36,6 @@ export function initializeStoreSubscriptions(): () => void {
   // ========================================================================
   // Startup Initialization
   // ========================================================================
-  if (!window.gitify.platform.isLinux()) {
-    unsubscribers.push(subscribeToLoginItem());
-  }
   setKeepWindowOnBlur(useSettingsStore.getState().keepWindowOnBlur);
   const applyUpdatePreferences = () => {
     const { automaticUpdates, showUpdateNotifications } = useSettingsStore.getState();
