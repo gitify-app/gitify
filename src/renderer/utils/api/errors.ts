@@ -91,10 +91,6 @@ export function determineFailureType(
     ) {
       return getErrorDetails('RATE_LIMITED');
     }
-
-    if (IP_ALLOWLIST_DENIAL.test(errorMessages)) {
-      return getErrorDetails('IP_ALLOWLIST');
-    }
   }
 
   return getErrorDetails('UNKNOWN');
