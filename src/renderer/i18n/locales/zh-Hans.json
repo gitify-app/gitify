@@ -539,6 +539,25 @@
       "zoom_percentage": "缩放百分比",
       "zoom_reset": "重置缩放"
     },
+    "config": {
+      "changed": "文件已在磁盘上更改。请检查最新值，然后重试。",
+      "cleared": "配置已恢复为默认值。",
+      "invalid": "请修复配置文件以继续保存更改。",
+      "missing": "请恢复缺失的配置文件以继续保存更改。",
+      "open": "打开文件",
+      "open_error": "无法打开文件。请复制路径并使用文本编辑器打开。",
+      "read_only": "此配置文件为只读。请在源文件中修改。",
+      "reload": "重新加载",
+      "reloaded": "已重新加载配置。",
+      "reset": "重置文件",
+      "reset_content": "这将移除文件中保存的所有设置、语言偏好和筛选条件。此设备上的账户和账户筛选条件将会保留。",
+      "reset_title": "重置配置文件？",
+      "reveal": "在文件夹中显示",
+      "title": "配置文件",
+      "unavailable": "配置不可用。请尝试在设置中重新加载。",
+      "unreadable": "请检查 Gitify 是否有权读取配置文件。",
+      "write": "Gitify 无法保存更改。请检查文件权限和可用空间。"
+    },
     "footer": {
       "accounts": "账户",
       "quit": "退出 {{appName}}",

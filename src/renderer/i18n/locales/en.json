@@ -539,6 +539,25 @@
       "zoom_percentage": "Zoom percentage",
       "zoom_reset": "Reset zoom"
     },
+    "config": {
+      "changed": "The file changed on disk. Check the latest values and try your edit again.",
+      "cleared": "Configuration reset to defaults.",
+      "invalid": "Fix the configuration file to resume saving changes.",
+      "missing": "Restore the missing configuration file to resume saving changes.",
+      "open": "Open file",
+      "open_error": "Couldn’t open the file. Copy the path and open it in a text editor.",
+      "read_only": "This configuration file is read-only. Edit it at its source.",
+      "reload": "Reload",
+      "reloaded": "Configuration reloaded.",
+      "reset": "Reset file",
+      "reset_content": "This removes all saved settings, language and filters from the file. Accounts and account filters stay on this device.",
+      "reset_title": "Reset the configuration file?",
+      "reveal": "Show in folder",
+      "title": "Configuration file",
+      "unavailable": "Configuration is unavailable. Try reloading it in Settings.",
+      "unreadable": "Check that Gitify can read the configuration file.",
+      "write": "Gitify couldn’t save your changes. Check file permissions and free space."
+    },
     "footer": {
       "accounts": "Accounts",
       "quit": "Quit {{appName}}",

@@ -55,6 +55,8 @@ Gitify uses a forge adapter pattern so notifications can come from any compatibl
 2. **Install** and launch the app for your platform.
 3. **Authenticate** with one or many supported accounts and start receiving notifications.
 
+[Configure Gitify with a JSON file](CONFIGURATION.md) to sync preferences and filters across devices or edit them with a script or agent.
+
 #### 🍺 Homebrew
 
 [Homebrew][brew] users can install via the following cask:
