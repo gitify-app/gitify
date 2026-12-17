@@ -1,6 +1,6 @@
 import { act, waitFor } from '@testing-library/react';
 
-import { cdp, page } from 'vite-plus/test/browser';
+import { cdp, page, userEvent } from 'vite-plus/test/browser';
 
 import {
   getMockedNotificationsState,
@@ -50,7 +50,7 @@ async function renderList(
 ) {
   const tree = renderRoute(<NotificationsRoute />, {
     theme: Theme.LIGHT,
-    designLanguage: DesignLanguage.CLASSIC,
+    designLanguage: settings.designLanguage ?? DesignLanguage.CLASSIC,
     accounts: accounts.map((entry) => entry.account),
     settings: { groupBy: GroupBy.REPOSITORY, ...settings },
     notifications: accounts,
@@ -71,6 +71,15 @@ function scrollContainer() {
     throw new Error('Notification scroll container is missing');
   }
   return element;
+}
+
+function repositoryHeader(repo: number) {
+  const button = page.getByRole('button', { name: `Open repository owner/repo-${repo}` });
+  return button.element().parentElement!;
+}
+
+function repositoryBounds(repo: number) {
+  return repositoryHeader(repo).getBoundingClientRect();
 }
 
 async function scrollToEnd() {
@@ -142,18 +151,107 @@ describe('notification list in a browser', () => {
     },
   );
 
+  it('pins the repository header until the next repository pushes it away', async () => {
+    await renderList([...fixture(8), ...fixture(120).slice(100)]);
+    const list = scrollContainer();
+    const top = list.getBoundingClientRect().top;
+    await act(async () => {
+      list.scrollTop = list.clientHeight / 2;
+    });
+    await waitFor(() => expect(repositoryBounds(0).top).toBeCloseTo(top, 0));
+
+    await act(async () => {
+      list.scrollTop += repositoryBounds(1).top - top - repositoryBounds(0).height / 2;
+    });
+    await waitFor(() => {
+      expect(repositoryBounds(0).top).toBeLessThan(top);
+      expect(repositoryBounds(0).bottom).toBeCloseTo(repositoryBounds(1).top, 0);
+    });
+
+    await scrollToEnd();
+    await waitFor(() => expect(repositoryBounds(1).top).toBeCloseTo(top, 0));
+    await scrollToStart();
+    await waitFor(() => expect(repositoryBounds(0).top).toBeCloseTo(top, 0));
+  });
+
+  it('keeps focus when collapsing a pinned repository from the keyboard', async () => {
+    await renderList(fixture(200));
+    const list = scrollContainer();
+    const toggle = page.getByTestId('repository-toggle').first().element() as HTMLElement;
+    await act(async () => {
+      list.scrollTop = list.clientHeight * 2;
+    });
+    await waitFor(() => expect(document.getElementById('notification-0')).toBeNull());
+    toggle.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(toggle).toHaveFocus();
+      expect(repositoryBounds(0).top).toBeCloseTo(list.getBoundingClientRect().top, 0);
+      expect(repositoryBounds(0).bottom).toBeCloseTo(repositoryBounds(1).top, 0);
+    });
+  });
+
+  it('covers scrolling rows behind a pinned read repository on vibrant glass', async () => {
+    await renderList(
+      fixture(100).map((row) => ({ ...row, unread: false })),
+      {
+        designLanguage: DesignLanguage.GLASS,
+      },
+    );
+    // The test bridge runs on Linux. Simulate the class applied once macOS
+    // vibrancy is active, which makes the usual window background transparent.
+    document.documentElement.classList.add('gitify-vibrant');
+    try {
+      const list = scrollContainer();
+      const header = list.querySelector<HTMLElement>('.gitify-repository-header')!;
+      expect(getComputedStyle(header).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+      await act(async () => {
+        list.scrollTop = list.clientHeight;
+      });
+      await waitFor(() => expect(getComputedStyle(header).backgroundColor).toMatch(/^rgb\(/));
+    } finally {
+      document.documentElement.classList.remove('gitify-vibrant');
+    }
+  });
+
+  it('releases the pinned repository at the next account header', async () => {
+    const second = mockGitHubEnterpriseServerAccount;
+    const notifications = fixture(120)
+      .slice(100)
+      .map((row) => ({ ...row, account: second }));
+    await renderList([], {}, [
+      { account, notifications: fixture(8), error: null },
+      { account: second, notifications, error: null },
+    ]);
+    const list = scrollContainer();
+    const top = list.getBoundingClientRect().top;
+    const accountBounds = () =>
+      page.getByTestId('account-profile').last().element().parentElement!.getBoundingClientRect();
+    await act(async () => {
+      list.scrollTop = list.clientHeight / 2;
+    });
+    await waitFor(() => expect(repositoryBounds(1).top).toBeGreaterThan(top));
+    await act(async () => {
+      list.scrollTop += accountBounds().top - top;
+    });
+    await waitFor(() => {
+      expect(accountBounds().top).toBeCloseTo(top, 0);
+      expect(repositoryBounds(0).bottom).toBeCloseTo(top, 0);
+    });
+  });
+
   it('keeps repository collapse state when its header unmounts', async () => {
     await renderList(fixture(300));
-    await page.getByTestId('repository-toggle').first().click();
+    const toggle = () => page.elementLocator(repositoryHeader(0)).getByTestId('repository-toggle');
+    await toggle().click();
     await waitFor(() => expect(document.getElementById('notification-0')).toBeNull());
     await scrollToEnd();
     await waitFor(() => expect(document.getElementById('notification-299')).not.toBeNull());
     await scrollToStart();
-    await waitFor(() =>
-      expect(document.querySelector('[data-testid="repository-toggle"]')).not.toBeNull(),
-    );
+    await waitFor(() => expect(toggle().element()).toHaveAttribute('aria-expanded', 'false'));
     expect(document.getElementById('notification-0')).toBeNull();
-    await page.getByTestId('repository-toggle').first().click();
+    await toggle().click();
     await waitFor(() => expect(document.getElementById('notification-0')).not.toBeNull());
   });
 

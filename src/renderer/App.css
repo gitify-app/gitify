@@ -523,6 +523,18 @@
   background-color: transparent;
 }
 
+/* Keep native glass at rest. Once the virtualized header sticks, cover the
+ * notifications scrolling underneath, including behind dimmed read groups. */
+.gitify-vibrant :has(> .gitify-repository-header) {
+  container-type: scroll-state;
+}
+
+@container scroll-state(stuck: top) {
+  .gitify-vibrant .gitify-repository-header {
+    background-color: light-dark(var(--bgColor-default), var(--bgColor-muted));
+  }
+}
+
 /* Accessibility degradation: solid, legible surfaces under the OS Reduce
  * Transparency / Increase Contrast settings. The vibrancy base needs no fallback
  * here: useAppearance withholds `.gitify-vibrant` under reduced transparency. */
