@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { LegendList } from '@legendapp/list/react';
+import { LegendList, type LegendListRef } from '@legendapp/list/react';
 
 import { useAccountsStore, useSettingsStore } from '../../stores';
 
@@ -12,12 +12,79 @@ import {
   type BuildItemsContext,
   getItemKey,
   getItemType,
+  type ListItem,
 } from '../../utils/notifications/listItems';
 import { AllRead } from '../AllRead';
 import { Oops } from '../Oops';
 import { AccountHeader } from './AccountHeader';
 import { NotificationRow } from './NotificationRow';
-import { RepositoryHeader } from './RepositoryHeader';
+import { RepositoryHeader, type RepositoryHeaderProps } from './RepositoryHeader';
+
+interface StickyRepositoryHeaderProps extends RepositoryHeaderProps {
+  listRef: RefObject<LegendListRef | null>;
+  index: number;
+  items: ListItem[];
+}
+
+function StickyRepositoryHeader({
+  listRef,
+  index,
+  items,
+  onToggle,
+  ...props
+}: Readonly<StickyRepositoryHeaderProps>) {
+  const rowCount = props.isCollapsed ? 0 : props.repoNotifications.length;
+  const nextKey = items[index + 1 + rowCount]?.key;
+
+  useEffect(() => {
+    const list = listRef.current;
+    const state = list?.getState();
+    const header = state?.elementAtIndex(index);
+    if (!list || !state || !nextKey || !(header instanceof HTMLElement)) {
+      return;
+    }
+
+    // LegendList pins to the entire list on web. A sticky box's end margin
+    // limits its travel, so end it at the next repository or account instead.
+    const updateBoundary = () => {
+      const layout = list.getState();
+      const end = layout.positionByKey(nextKey);
+      if (end !== undefined) {
+        header.style.marginBlockEnd = `${layout.contentLength - end}px`;
+      }
+    };
+    updateBoundary();
+    const unsubscribeSize = state.listen('totalSize', updateBoundary);
+    const unsubscribePosition = state.listenToPosition(nextKey, updateBoundary);
+    return () => {
+      unsubscribeSize();
+      unsubscribePosition();
+      header.style.marginBlockEnd = '';
+    };
+  }, [index, listRef, nextKey]);
+
+  const toggle = () => {
+    const list = listRef.current;
+    const layout = list?.getState();
+    // Keep the focused toggle in view when the rows under a pinned header disappear.
+    if (
+      list &&
+      layout &&
+      !props.isCollapsed &&
+      layout.activeStickyIndex === index &&
+      layout.scroll > layout.positionAtIndex(index)
+    ) {
+      void list.scrollToIndex({ index, animated: false });
+    }
+    onToggle();
+  };
+
+  return (
+    <div className="gitify-repository-header bg-gitify-background">
+      <RepositoryHeader {...props} onToggle={toggle} />
+    </div>
+  );
+}
 
 export interface NotificationListProps {
   accountNotifications: AccountNotifications[];
@@ -33,6 +100,7 @@ export function NotificationList({
   showAccountHeader,
 }: Readonly<NotificationListProps>) {
   const groupBy = useSettingsStore((s) => s.groupBy);
+  const listRef = useRef<LegendListRef>(null);
   const hasMultipleAccounts = useAccountsStore((s) => s.hasMultipleAccounts());
 
   const [animatingNotifications, setAnimatingNotifications] = useState<ReadonlySet<string>>(
@@ -129,6 +197,16 @@ export function NotificationList({
     showAccountHeader,
   ]);
 
+  const stickyHeaderIndices = useMemo(() => {
+    const indices: number[] = [];
+    items.forEach((item, index) => {
+      if (item.kind === 'repository') {
+        indices.push(index);
+      }
+    });
+    return indices;
+  }, [items]);
+
   return (
     <div className="grow min-h-0 overflow-hidden">
       <LegendList
@@ -137,7 +215,9 @@ export function NotificationList({
         estimatedItemSize={58}
         getItemType={getItemType}
         keyExtractor={getItemKey}
-        renderItem={({ item }) => (
+        recycleItems={false}
+        ref={listRef}
+        renderItem={({ item, index }) => (
           <>
             {item.kind === 'account' && (
               <AccountHeader
@@ -154,9 +234,12 @@ export function NotificationList({
             {item.kind === 'all-read' && <AllRead fullHeight={false} />}
 
             {item.kind === 'repository' && (
-              <RepositoryHeader
+              <StickyRepositoryHeader
+                index={index}
                 isAnimatingExit={item.isAnimatingExit}
                 isCollapsed={collapsedRepositories.has(item.repoKey)}
+                items={items}
+                listRef={listRef}
                 onAnimateExit={(animate) =>
                   setRepositoryAnimatingExit(item.repoKey, item.notifications, animate)
                 }
@@ -180,7 +263,12 @@ export function NotificationList({
             )}
           </>
         )}
-        style={{ height: '100%', overflowX: 'hidden' }}
+        stickyHeaderIndices={stickyHeaderIndices}
+        style={{
+          height: '100%',
+          overflowX: 'hidden',
+          scrollPaddingTop: stickyHeaderIndices.length ? 32 : 0,
+        }}
       />
     </div>
   );
