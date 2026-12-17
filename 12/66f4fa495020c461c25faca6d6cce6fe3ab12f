@@ -1,0 +1,29 @@
+.github/workflows/actions.lock
+  s_4ddf9442f87d4c::t_f7d0425fb367a7 11,15,21,29-30,79-81,84-86
+.github/workflows/build.yml
+  s_4ddf9442f87d4c::t_7e632fd74e754c 58
+.github/workflows/lint.yml
+  s_4ddf9442f87d4c::t_db1c65ebe4549d 22
+.github/workflows/publish.yml
+  s_4ddf9442f87d4c::t_55af0682dad2b6 99
+.github/workflows/test.yml
+  s_4ddf9442f87d4c::t_889dd7f26ee4ce 25,64,104,116
+package.json
+  s_4ddf9442f87d4c::t_2c453ba2425537 139,141,148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1266f4fa495020c461c25faca6d6cce6fe3ab12f",
+  "prompts": {},
+  "sessions": {
+    "s_4ddf9442f87d4c": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_d7d2ea0f9ffeyZmJBIy6dfE3MV",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
