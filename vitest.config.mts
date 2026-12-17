@@ -58,6 +58,11 @@ export default defineConfig({
         test: {
           name: 'happy-dom [preload, renderer]',
           environment: 'happy-dom',
+          // happy-dom rejects unfinished animations when Primer unmounts an overlay.
+          // Keep motion coverage in the Chromium project.
+          environmentOptions: {
+            happyDOM: { settings: { device: { prefersReducedMotion: 'reduce' } } },
+          },
           css: true,
           include: ['src/preload/**/*.test.{ts,tsx}', 'src/renderer/**/*.test.{ts,tsx}'],
           // Visual tests share the `.test.tsx` suffix but need a real browser.
