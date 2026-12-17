@@ -59,23 +59,6 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
   expect(fs.existsSync(filename)).toBe(false);
 });
 
-it.each([true, false])(
-  'ignores a legacy startup value of %s until the next save',
-  (openAtStartup) => {
-    const source = JSON.stringify({ settings: { openAtStartup, playSound: false } });
-    fs.writeFileSync(filename, source);
-    const file = new ConfigurationFile(filename);
-    expect(file.current.error).toBeNull();
-    expect(file.current.config.settings).toEqual({ playSound: false });
-    expect(fs.readFileSync(filename, 'utf8')).toBe(source);
-    expect(file.update({ settings: { theme: Theme.DARK } }).error).toBeNull();
-    expect(JSON.parse(fs.readFileSync(filename, 'utf8')).settings).toEqual({
-      playSound: false,
-      theme: Theme.DARK,
-    });
-  },
-);
-
 it('never rewrites managed files on startup and refuses stale writes', () => {
   const original = '{"settings":{"playSound":false}}';
   fs.writeFileSync(filename, original);
@@ -89,7 +72,7 @@ it('never rewrites managed files on startup and refuses stale writes', () => {
   expect(fs.readFileSync(filename, 'utf8')).not.toContain('private');
 });
 
-it.each(['{', '{"version":2}', '{"accounts":[]}'])(
+it.each(['{', '{"version":2}', '{"accounts":[]}', '{"settings":{"openAtStartup":true}}'])(
   'keeps the previous configuration on malformed or unsupported input %s',
   (source) => {
     const file = new ConfigurationFile(filename);

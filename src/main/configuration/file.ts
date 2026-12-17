@@ -141,13 +141,7 @@ export class ConfigurationFile {
     }
     let config: unknown;
     try {
-      const parsed = JSON.parse(source);
-      // Preview builds stored this device-only preference. Leave the file
-      // untouched until the next save and validate all other keys as usual.
-      if (typeof parsed?.settings?.openAtStartup === 'boolean') {
-        delete parsed.settings.openAtStartup;
-      }
-      config = parsed;
+      config = JSON.parse(source);
     } catch {
       return this.fail('invalid', 'Invalid JSON');
     }
