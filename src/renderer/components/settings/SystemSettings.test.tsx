@@ -427,12 +427,26 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
       expect(screen.queryByRole('button', { name: 'Launch at startup' })).not.toBeInTheDocument();
     });
 
-    it('hides the control on Linux', async () => {
+    it('reflects Linux autostart changes without opening Windows settings on failure', async () => {
       vi.mocked(window.gitify.platform.isLinux).mockReturnValue(true);
-      await act(async () => {
-        renderWithProviders(<SystemSettings />);
-      });
-      expect(screen.queryByRole('button', { name: 'Launch at startup' })).not.toBeInTheDocument();
+      const get = vi
+        .mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValue({ openAtLogin: false });
+      renderWithProviders(<SystemSettings />);
+      const toggle = await screen.findByRole('button', { name: 'Launch at startup' });
+      await userEvent.click(toggle);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+      await waitFor(() =>
+        expect(screen.getByRole('status')).toHaveTextContent('Couldn’t change startup settings.'),
+      );
+      expect(screen.getByRole('status')).not.toHaveClass('sr-only');
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
+
+      get.mockResolvedValue({ openAtLogin: true });
+      window.dispatchEvent(new Event('focus'));
+      await waitFor(() => expect(toggle).toHaveAttribute('aria-pressed', 'true'));
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledOnce();
     });
   });
 

@@ -1,3 +1,7 @@
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import { dialog, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
@@ -17,6 +21,7 @@ vi.mock('../shared/logger', async (importOriginal) => {
 });
 
 import { i18n } from './language';
+import { linuxAutostart } from './linux-autostart';
 import MenuBuilder from './menu';
 import AppUpdater from './updater';
 
@@ -26,7 +31,7 @@ type UpdateDownloadedEvent = {
   version?: string;
   releaseNotes?: string | null;
 };
-type ListenerArgs = UpdateDownloadedEvent | object | undefined;
+type ListenerArgs = UpdateDownloadedEvent | object | string | undefined;
 type Listener = (arg: ListenerArgs) => void;
 type ListenerMap = Record<string, Listener[]>;
 const listeners: ListenerMap = {};
@@ -120,6 +125,39 @@ describe('main/updater.ts', () => {
 
     menuBuilder = new TestMenuBuilder(menubar);
     updater = new AppUpdater(menubar, menuBuilder);
+  });
+
+  it('keeps an enabled startup entry through a versioned AppImage update', async ({
+    onTestFinished,
+  }) => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'gitify-update-'));
+    onTestFinished(async () => {
+      vi.unstubAllEnvs();
+      await rm(directory, { recursive: true, force: true });
+    });
+    const previous = path.join(directory, 'Gitify-8.3.0.AppImage');
+    const next = path.join(directory, 'Gitify-8.4.0.AppImage');
+    vi.stubEnv('APPIMAGE', previous);
+    vi.stubEnv('XDG_CONFIG_HOME', directory);
+    const file = path.join(directory, 'autostart', 'gitify.desktop');
+    const startup = (await linuxAutostart(process.execPath, process.execPath, {
+      APPIMAGE: previous,
+      XDG_CONFIG_HOME: directory,
+    }))!;
+    await updater.setAutomaticUpdatesEnabled(true);
+    await startup.set(true);
+    const original = await readFile(file, 'utf8');
+    emit('appimage-filename-updated', next);
+    expect(await readFile(file, 'utf8')).toBe(original.replace('8.3.0', '8.4.0'));
+    for (const untouched of [
+      original + 'Hidden=true\n',
+      original.replace('8.3.0', '8.2.0'),
+      original.replace('X-Gitify-Autostart=true', ''),
+    ]) {
+      await writeFile(file, untouched);
+      emit('appimage-filename-updated', next);
+      expect(await readFile(file, 'utf8')).toBe(untouched);
+    }
   });
 
   it('refreshes pending progress on language events without repeating an existing prompt', async () => {

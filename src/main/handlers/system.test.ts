@@ -3,10 +3,13 @@ import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
 import { logWarn } from '../../shared/logger';
-import { isMacOS, isWindows } from '../../shared/platform';
+import { isLinux, isMacOS, isWindows } from '../../shared/platform';
 
 import { applyKeepWindowOnBlur } from '../lifecycle/window';
+import { linuxAutostart } from '../linux-autostart';
 import { registerSystemHandlers } from './system';
+
+vi.mock('../linux-autostart', () => ({ linuxAutostart: vi.fn() }));
 
 vi.mock('../lifecycle/window', () => ({
   applyKeepWindowOnBlur: vi.fn(),
@@ -33,9 +36,13 @@ vi.mock('electron', () => ({
   } satisfies Pick<Electron.IpcMain, 'on' | 'handle'>,
   app: {
     isPackaged: true,
+    getAppPath: vi.fn(() => '/opt/Gitify/resources/app.asar'),
     setLoginItemSettings: vi.fn(),
     getLoginItemSettings: vi.fn(),
-  } satisfies Pick<Electron.App, 'isPackaged' | 'setLoginItemSettings' | 'getLoginItemSettings'>,
+  } satisfies Pick<
+    Electron.App,
+    'isPackaged' | 'getAppPath' | 'setLoginItemSettings' | 'getLoginItemSettings'
+  >,
   shell: {
     openExternal: vi.fn(async () => undefined),
   } satisfies Pick<Electron.Shell, 'openExternal'>,
@@ -55,6 +62,7 @@ describe('main/handlers/system.ts', () => {
     vi.clearAllMocks();
     setGlobalShortcutMock = vi.fn().mockReturnValue(true);
     vi.mocked(isMacOS).mockReturnValue(true);
+    vi.mocked(isLinux).mockReturnValue(false);
     vi.mocked(isWindows).mockReturnValue(false);
 
     menubar = {
@@ -266,6 +274,38 @@ describe('main/handlers/system.ts', () => {
     expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(url);
     vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('unavailable'));
     expect(await open()).toBe(false);
+  });
+
+  it('orders Linux confirmation reads after writes and recovers from refused writes', async () => {
+    vi.mocked(isMacOS).mockReturnValue(false);
+    vi.mocked(isLinux).mockReturnValue(true);
+    const pending = Promise.withResolvers<void>();
+    const set = vi
+      .fn()
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new Error('denied'));
+    const read = vi.fn().mockResolvedValue({ openAtLogin: true });
+    vi.mocked(linuxAutostart).mockResolvedValue({ read, set });
+    registerSystemHandlers(menubar);
+    const update = onMock.mock.calls.find(([event]) => event === EVENTS.UPDATE_AUTO_LAUNCH)![1];
+    const get = handleMock.mock.calls.find(
+      ([event]) => event === EVENTS.GET_LOGIN_ITEM_SETTINGS,
+    )![1];
+
+    update({}, { openAtLogin: true, path: 'ignored' });
+    const confirming = get();
+    await vi.waitFor(() => expect(set).toHaveBeenCalledExactlyOnceWith(true));
+    expect(read).not.toHaveBeenCalled();
+    pending.resolve();
+    expect(await confirming).toEqual({ openAtLogin: true });
+    update({}, { openAtLogin: false });
+    expect(await get()).toEqual({ openAtLogin: true });
+    expect(logWarn).toHaveBeenCalledOnce();
+    update({}, { openAtLogin: false });
+    await get();
+    expect(set).toHaveBeenCalledTimes(3);
+    expect(app.setLoginItemSettings).not.toHaveBeenCalled();
+    expect(app.getLoginItemSettings).not.toHaveBeenCalled();
   });
 
   describe('GET_LOGIN_ITEM_SETTINGS', () => {

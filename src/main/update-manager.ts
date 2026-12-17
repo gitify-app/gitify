@@ -51,7 +51,14 @@ async function runsOnSystemElectron({
   return relative.startsWith('..') || path.isAbsolute(relative);
 }
 
-async function detectLinuxUpdateManager(
+/**
+ * Identify Linux runtimes that require a launcher or package manager.
+ *
+ * @param installation - Paths and environment of the running Linux application.
+ * @returns The runtime manager, or null for a bundled, unsandboxed executable.
+ * @throws If the app or executable path cannot be resolved.
+ */
+export async function detectLinuxRuntime(
   installation: Pick<Installation, 'env' | 'executablePath' | 'appPath'>,
 ): Promise<UpdateManager | null> {
   const { env } = installation;
@@ -115,7 +122,7 @@ export async function detectUpdateManager(
   }
 
   if (platform === 'linux') {
-    return detectLinuxUpdateManager(installation);
+    return detectLinuxRuntime(installation);
   }
 
   if (platform === 'win32') {

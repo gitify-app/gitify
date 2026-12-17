@@ -101,7 +101,7 @@ export const api = {
   /**
    * Read the operating system's actual login-item state.
    *
-   * @returns The OS registration status, or null in development and on Linux.
+   * @returns The OS registration status, or null in development or on unsupported installations.
    */
   getLoginItemSettings: () => invokeMainEvent(EVENTS.GET_LOGIN_ITEM_SETTINGS),
   openLoginItemSettings: () => invokeMainEvent(EVENTS.OPEN_LOGIN_ITEM_SETTINGS),

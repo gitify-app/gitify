@@ -3,10 +3,11 @@ import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
 import { logInfo, logWarn } from '../../shared/logger';
-import { isMacOS, isWindows } from '../../shared/platform';
+import { isLinux, isMacOS, isWindows } from '../../shared/platform';
 
 import { handleMainEvent, onMainEvent, sendRendererEvent } from '../events';
 import { applyKeepWindowOnBlur, applyWindowVibrancy } from '../lifecycle/window';
+import { linuxAutostart } from '../linux-autostart';
 import { isDevMode, sanitizeExternalUrl } from '../utils';
 
 /**
@@ -99,6 +100,10 @@ export function registerSystemHandlers(mb: Menubar): void {
     });
   });
 
+  // The renderer sends a write and immediately requests confirmation. Wait for the
+  // Linux filesystem operation before reading, even if it failed.
+  let linuxWrite = Promise.resolve();
+
   /**
    * Change the OS login item only when the user toggles it in Settings.
    *
@@ -106,7 +111,19 @@ export function registerSystemHandlers(mb: Menubar): void {
    * macOS login item, so calling this would only emit a Chromium error log.
    */
   onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, payload) => {
-    if (isDevMode() || !(isMacOS() || isWindows()) || typeof payload?.openAtLogin !== 'boolean') {
+    if (isDevMode() || typeof payload?.openAtLogin !== 'boolean') {
+      return;
+    }
+    if (isLinux()) {
+      linuxWrite = linuxWrite
+        .then(async () => {
+          const startup = await linuxAutostart(app.getAppPath());
+          await startup?.set(payload.openAtLogin);
+        })
+        .catch(() => logWarn('main:login-item', 'Could not change the login item'));
+      return;
+    }
+    if (!(isMacOS() || isWindows())) {
       return;
     }
     try {
@@ -122,7 +139,16 @@ export function registerSystemHandlers(mb: Menubar): void {
    * An unsupported read is distinct from a disabled item.
    */
   handleMainEvent(EVENTS.GET_LOGIN_ITEM_SETTINGS, () => {
-    if (isDevMode() || !(isMacOS() || isWindows())) {
+    if (isDevMode()) {
+      return null;
+    }
+    if (isLinux()) {
+      return linuxWrite.then(async () => {
+        const startup = await linuxAutostart(app.getAppPath());
+        return startup ? startup.read() : null;
+      });
+    }
+    if (!(isMacOS() || isWindows())) {
       return null;
     }
 
