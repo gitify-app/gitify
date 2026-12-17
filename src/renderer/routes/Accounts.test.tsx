@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { navigateMock, renderWithProviders } from '../__helpers__/test-utils';
 import {
   mockGiteaAccount,
+  mockGitHubEnterpriseServerAccount,
   mockGitifyOAuthAppAccount,
   mockCustomOAuthAppAccount,
   mockPersonalAccessTokenAccount,
@@ -186,6 +187,27 @@ describe('renderer/routes/Accounts.tsx', () => {
 
   describe('Account interactions', () => {
     const openExternalLinkSpy = vi.spyOn(comms, 'openExternalLink').mockImplementation(vi.fn());
+
+    it('opens the affected account’s own token settings and drops stale SSO guidance on token replacement', async () => {
+      const account = mockGitHubEnterpriseServerAccount;
+      await act(async () => {
+        renderWithProviders(<AccountsRoute />, {
+          accounts: [mockPersonalAccessTokenAccount, account],
+          notifications: [{ account, notifications: [], error: null, ssoRequired: true }],
+        });
+      });
+
+      expect(screen.getByText(/select Configure SSO/)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /Open token settings/ }));
+      expect(openExternalLinkSpy).toHaveBeenCalledWith('https://github.gitify.io/settings/tokens');
+
+      await act(async () => {
+        useAccountsStore.setState({
+          accounts: [{ ...account, token: mockPersonalAccessTokenAccount.token }],
+        });
+      });
+      expect(screen.queryByText(/select Configure SSO/)).not.toBeInTheDocument();
+    });
 
     it('open profile in external browser', async () => {
       const openAccountProfileSpy = vi

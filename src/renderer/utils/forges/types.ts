@@ -229,7 +229,7 @@ export interface ForgeAccountAdapter {
    * `RawGitifyNotification[]`; `display` is populated later by the
    * orchestrator's `formatNotification` step.
    */
-  listNotifications(): Promise<RawGitifyNotification[]>;
+  listNotifications(onSsoRequired?: () => void): Promise<RawGitifyNotification[]>;
 
   markThreadAsRead(threadId: string): Promise<void>;
   markThreadAsDone(threadId: string): Promise<void>;
@@ -292,7 +292,7 @@ export interface ForgeAccountOperations {
     options?: AuthOperationOptions,
   ): Promise<RefreshAccountData>;
   onAccountTokenChange?(account: Account): void;
-  listNotifications(account: Account): Promise<RawGitifyNotification[]>;
+  listNotifications(account: Account, onSsoRequired?: () => void): Promise<RawGitifyNotification[]>;
   markThreadAsRead(account: Account, threadId: string): Promise<void>;
   markThreadAsDone(account: Account, threadId: string): Promise<void>;
   unsubscribeThread(account: Account, threadId: string): Promise<void>;

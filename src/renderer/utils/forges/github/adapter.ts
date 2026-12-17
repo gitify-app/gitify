@@ -68,8 +68,11 @@ async function fetchAuthenticatedUser(
   };
 }
 
-async function listNotifications(account: Account): Promise<RawGitifyNotification[]> {
-  const raw = await listNotificationsForAuthenticatedUser(account);
+async function listNotifications(
+  account: Account,
+  onSsoRequired?: () => void,
+): Promise<RawGitifyNotification[]> {
+  const raw = await listNotificationsForAuthenticatedUser(account, onSsoRequired);
   return transformNotifications(raw, account);
 }
 

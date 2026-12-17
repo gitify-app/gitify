@@ -187,6 +187,8 @@ export interface AccountNotifications {
   account: Account;
   notifications: GitifyNotification[];
   error: GitifyError | null;
+  /** The notification response reported missing SSO authorization for this token. */
+  ssoRequired?: boolean;
   /** A rejected fetch, distinct from an HTTP error response. */
   transportFailure?: boolean;
   /** Only on failed polls. Retain the last known review types without stale inbox rows. */
