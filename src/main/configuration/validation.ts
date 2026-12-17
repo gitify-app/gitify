@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { configSchema } from '../../shared/configSchema';
+import { configFileSchema, configSchema } from '../../shared/configSchema';
 import type { ConfigDocument, ConfigPatch } from '../../shared/configuration';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -65,18 +65,25 @@ export function validateConfig(value: unknown): asserts value is ConfigDocument 
     }
   }
 
-  if (configSchema.validate(value)) {
-    return;
+  if (!configSchema.validate(value)) {
+    parseConfig(value, configSchema);
   }
+}
 
-  if (isRecord(value.filters)) {
+export function parseConfigFile(value: unknown): ConfigDocument {
+  return parseConfig(value, configFileSchema);
+}
+
+function parseConfig(value: unknown, schema: typeof configSchema | typeof configFileSchema) {
+  if (isRecord(value) && isRecord(value.filters)) {
     validateFilterItems(value.filters);
   }
-  const result = configSchema.safeParse(value);
+  const result = schema.safeParse(value);
   if (!result.success) {
     const issue = result.error.issues[0];
     throw new Error(`/${issue.path.join('/')} ${describeIssue(issue)}`);
   }
+  return result.data;
 }
 
 /** Salvage supported preferences independently when importing older local storage. */
