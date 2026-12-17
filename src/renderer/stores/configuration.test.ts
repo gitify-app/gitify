@@ -311,6 +311,28 @@ describe('renderer configuration', () => {
     expect(useFiltersStore.getState().states).toEqual(['open']);
   });
 
+  it('clears stale schema advice when a reload fails and recovers on retry', async () => {
+    connection = connectConfiguration();
+    await connection.ready;
+    external({
+      ...snapshot(2),
+      readOnly: true,
+      newerSchema: true,
+      error: 'invalid',
+      detail: '/settings/theme',
+    });
+    bridge().reload.mockRejectedValueOnce(new Error('bridge unavailable'));
+    await useConfigurationStore.getState().reload();
+    const failed = useConfigurationStore.getState().snapshot;
+    expect(failed).toMatchObject({ readOnly: true, error: 'unavailable' });
+    expect(failed?.newerSchema).toBeUndefined();
+    expect(failed?.detail).toBeUndefined();
+
+    bridge().reload.mockResolvedValueOnce(snapshot(3));
+    await useConfigurationStore.getState().reload();
+    expect(useConfigurationStore.getState().snapshot).toEqual(snapshot(3));
+  });
+
   it('recovers from a failed write with reload and protects a read-only file', async () => {
     connection = connectConfiguration();
     await connection.ready;

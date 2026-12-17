@@ -247,6 +247,8 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
         ...latest,
         readOnly: true,
         error: 'unavailable',
+        newerSchema: undefined,
+        detail: undefined,
       });
     } finally {
       clearTimeout(timer);
