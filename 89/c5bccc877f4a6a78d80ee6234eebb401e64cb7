@@ -1,0 +1,16 @@
+src/main/configuration/file.test.ts
+  h_ac004aadb63da9 126,130,133-138,140-142,145
+src/main/configuration/file.ts
+  h_ac004aadb63da9 230-247,253-255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "89c5bccc877f4a6a78d80ee6234eebb401e64cb7",
+  "prompts": {},
+  "humans": {
+    "h_ac004aadb63da9": {
+      "author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
