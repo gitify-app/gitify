@@ -5,7 +5,7 @@ import { IssueRelatesToIcon } from '@primer/octicons-react';
 
 import { type GitifyLinkedIssue, IconColor } from '../../types';
 
-import { formatGitHubNumber, formatMetricDescription } from '../../utils/notifications/formatters';
+import { formatGitHubNumber } from '../../utils/notifications/formatters';
 import { openExternalLink } from '../../utils/system/comms';
 import { MetricPill } from './MetricPill';
 
@@ -19,15 +19,11 @@ export function LinkedIssuesPill({ linkedIssues }: Readonly<LinkedIssuesPillProp
     return null;
   }
 
-  const description = formatMetricDescription(
-    linkedIssues.length,
-    t('metrics.issue', 'issue'),
-    (_, noun) =>
-      t('metrics.linked_to', 'Linked {{noun}}: {{issues}}', {
-        noun,
-        issues: linkedIssues.map((issue) => formatGitHubNumber(issue.number)).join(', '),
-      }),
-  );
+  const issues = linkedIssues.map((issue) => formatGitHubNumber(issue.number)).join(', ');
+  const description =
+    linkedIssues.length === 1
+      ? t('metrics.linked_issues_one', 'Linked issue: {{issues}}', { issues })
+      : t('metrics.linked_issues_other', 'Linked issues: {{issues}}', { issues });
 
   const handleClick =
     linkedIssues.length === 1

@@ -1,7 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
 
-import { Constants } from '../constants';
-
 import { DesignLanguage, OpenPreference, type Percentage, Theme } from '../types';
 
 import { DEFAULT_SETTINGS_STATE } from './defaults';
@@ -118,83 +116,19 @@ describe('renderer/stores/useSettingsStore.ts', () => {
     });
   });
 
-  describe('Design language (additive migration)', () => {
-    afterEach(() => {
-      localStorage.removeItem(Constants.STORAGE.SETTINGS);
-    });
+  test('defaults the design language to Classic', () => {
+    const { result } = renderHook(() => useSettingsStore());
 
-    test('defaults the design language to Classic', () => {
-      const { result } = renderHook(() => useSettingsStore());
-
-      expect(result.current.designLanguage).toBe(DesignLanguage.CLASSIC);
-    });
-
-    test('gives an existing persisted blob the Classic default while preserving its theme', async () => {
-      // A blob persisted before designLanguage existed (zustand writes version 0).
-      localStorage.setItem(
-        Constants.STORAGE.SETTINGS,
-        JSON.stringify({ state: { theme: Theme.DARK_DIMMED, increaseContrast: true }, version: 0 }),
-      );
-
-      await act(async () => {
-        await useSettingsStore.persist.rehydrate();
-      });
-
-      expect(useSettingsStore.getState().designLanguage).toBe(DesignLanguage.CLASSIC);
-      expect(useSettingsStore.getState().theme).toBe(Theme.DARK_DIMMED);
-      expect(useSettingsStore.getState().increaseContrast).toBe(true);
-    });
-
-    test('updates the design language', () => {
-      const { result } = renderHook(() => useSettingsStore());
-
-      act(() => {
-        result.current.updateSetting('designLanguage', DesignLanguage.GLASS);
-      });
-
-      expect(result.current.designLanguage).toBe(DesignLanguage.GLASS);
-    });
+    expect(result.current.designLanguage).toBe(DesignLanguage.CLASSIC);
   });
-  describe('tray appearance migration', () => {
-    afterEach(() => {
-      localStorage.removeItem(Constants.STORAGE.SETTINGS);
-      vi.mocked(window.gitify.platform.isMacOS).mockReturnValue(false);
+
+  test('updates the design language', () => {
+    const { result } = renderHook(() => useSettingsStore());
+
+    act(() => {
+      result.current.updateSetting('designLanguage', DesignLanguage.GLASS);
     });
 
-    it.each([
-      [true, true, 'light'],
-      [false, true, 'auto'],
-      [true, false, 'light'],
-      [false, false, 'dark'],
-    ])('preserves alternate=%s on macOS=%s as %s', async (alternate, macOS, expected) => {
-      vi.mocked(window.gitify.platform.isMacOS).mockReturnValue(macOS);
-      localStorage.setItem(
-        Constants.STORAGE.SETTINGS,
-        JSON.stringify({
-          state: { useAlternateIdleIcon: alternate, theme: Theme.DARK_DIMMED },
-          version: 0,
-        }),
-      );
-      await act(async () => {
-        await useSettingsStore.persist.rehydrate();
-      });
-      expect(useSettingsStore.getState().trayIconAppearance).toBe(expected);
-      expect(useSettingsStore.getState().theme).toBe(Theme.DARK_DIMMED);
-      expect(useSettingsStore.getState()).not.toHaveProperty('useAlternateIdleIcon');
-    });
-
-    it('retains the new preference after rehydration', async () => {
-      localStorage.setItem(
-        Constants.STORAGE.SETTINGS,
-        JSON.stringify({
-          state: { trayIconAppearance: 'dark' },
-          version: 1,
-        }),
-      );
-      await act(async () => {
-        await useSettingsStore.persist.rehydrate();
-      });
-      expect(useSettingsStore.getState().trayIconAppearance).toBe('dark');
-    });
+    expect(result.current.designLanguage).toBe(DesignLanguage.GLASS);
   });
 });

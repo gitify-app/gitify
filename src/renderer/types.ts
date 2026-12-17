@@ -3,7 +3,7 @@ import type { FC } from 'react';
 import type { Icon, OcticonProps } from '@primer/octicons-react';
 import type { Button } from '@primer/react';
 
-import type { TrayIconAppearance } from '../shared/events';
+import type { AutomaticUpdates, GitHubCliIdentity, TrayIconAppearance } from '../shared/events';
 
 // Derived from public @primer/react component props rather than internal types
 export type VariantType = NonNullable<React.ComponentPropsWithoutRef<typeof Button>['variant']>;
@@ -52,7 +52,7 @@ export function toLinkOrNull(value: string | null | undefined): Link | null {
 
 export type SearchToken = Branded<string, 'SearchToken'>;
 
-export type Status = 'loading' | 'success' | 'error';
+export type Status = 'loading' | 'offline' | 'paused' | 'success' | 'error';
 
 export type Percentage = Branded<number, 'Percentage'>;
 
@@ -77,6 +77,12 @@ export interface Account {
   clientId?: ClientID;
   /** Atlassian account email — required for Bitbucket Basic Auth (email:token). */
   username?: string;
+  /**
+   * Identity this GitHub CLI account is pinned to. Absent for accounts created
+   * before identities were recorded (and for non-CLI methods); those resolve
+   * whichever account the CLI currently treats as active.
+   */
+  cliIdentity?: GitHubCliIdentity;
   user: GitifyUser | null;
   scopes?: string[];
 }
@@ -110,6 +116,7 @@ export interface AppearanceSettingsState {
  */
 export interface NotificationSettingsState {
   groupBy: GroupBy;
+  stickyRepositoryHeaders: boolean;
   fetchInterval: number;
   fetchAllNotifications: boolean;
   detailedNotifications: boolean;
@@ -144,6 +151,7 @@ export interface SystemSettingsState {
   notificationVolume: Percentage;
   openAtStartup: boolean;
   keepWindowOnBlur: boolean;
+  automaticUpdates: AutomaticUpdates;
   showUpdateNotifications: boolean;
   /** Linux only. Runs under X11/XWayland so the popup can be anchored to the tray icon. */
   useX11Backend: boolean;
@@ -180,6 +188,12 @@ export interface AccountNotifications {
   account: Account;
   notifications: GitifyNotification[];
   error: GitifyError | null;
+  /** The notification response reported missing SSO authorization for this token. */
+  ssoRequired?: boolean;
+  /** A rejected fetch, distinct from an HTTP error response. */
+  transportFailure?: boolean;
+  /** Only on failed polls. Retain the last known review types without stale inbox rows. */
+  reviewRequestsBeforeError?: [threadId: string, types: ReviewRequestType[]][];
 }
 
 export interface GitifyUser {
@@ -293,7 +307,7 @@ export enum Size {
 /**
  * The direction a chevron points.
  */
-export type ChevronDirection = 'down' | 'left' | 'right';
+export type ChevronDirection = 'down' | 'right';
 
 /**
  * Details for Chevron header accordion.
@@ -311,6 +325,9 @@ export interface Chevron {
 }
 
 export type FilterStateType = 'open' | 'closed' | 'merged' | 'draft' | 'other';
+
+/** Issue status values available in the notification filter. */
+export type IssueStatusFilterValue = Exclude<GitifyIssueStatusKind, 'unknown'> | 'other';
 
 // ---------------------------------------------------------------------------
 // Gitify notification types
@@ -423,6 +440,8 @@ export interface GitifySubject {
   stackDepth?: number;
   /** GitHub-native issue type (e.g. Bug, Feature, Task) */
   issueType?: GitifyIssueType;
+  /** GitHub issue workflow status (e.g. In review) */
+  issueStatus?: GitifyIssueStatus;
   /** GitHub issue fields (e.g. Priority, Effort) with values set */
   issueFields?: GitifyIssueField[];
   /** Milestone state/title */
@@ -505,6 +524,27 @@ export interface GitifyNotificationDisplay {
 /** GitHub-native issue type, normalized to a Gitify icon color token */
 export interface GitifyIssueType {
   name: string;
+  color: IconColor;
+}
+
+/** Normalized GitHub issue workflow status kind */
+export type GitifyIssueStatusKind =
+  | 'backlog'
+  | 'todo'
+  | 'in_progress'
+  | 'in_review'
+  | 'done'
+  | 'not_planned'
+  | 'duplicate'
+  | 'unknown';
+
+/** GitHub issue workflow status, normalized for display and filtering */
+export interface GitifyIssueStatus {
+  /** Display name from GitHub, e.g. "In review" */
+  name: string;
+  /** Normalized kind used for icons, colors, and filters */
+  kind: GitifyIssueStatusKind;
+  /** Icon color token for the status category */
   color: IconColor;
 }
 

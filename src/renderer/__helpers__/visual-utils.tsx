@@ -1,6 +1,6 @@
 import { render, waitFor } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { type InitialEntry, MemoryRouter } from 'react-router-dom';
+import { type InitialEntry, MemoryRouter } from 'react-router';
 
 import { BaseStyles } from '@primer/react';
 import { ThemeProvider } from '@primer/react/next';
@@ -30,6 +30,8 @@ export interface VisualRenderOptions {
   settings?: Partial<SettingsState>;
   filters?: Partial<FiltersStore>;
   notifications?: AccountNotifications[];
+  /** Set false for full-window states that replace the app shell (e.g. app error fallback). */
+  withChrome?: boolean;
 }
 
 /**
@@ -88,6 +90,7 @@ export function renderRoute(
     settings,
     filters,
     notifications,
+    withChrome = true,
   }: VisualRenderOptions,
 ) {
   useSettingsStore.setState({ ...settings, theme, designLanguage });
@@ -137,7 +140,7 @@ export function renderRoute(
             {/* Routes reading `location.state` (AccountScopes) get their
               account through here, so it needs stubbing too. */}
             <MemoryRouter initialEntries={withStubbedAvatars(initialEntries)}>
-              <AppLayout>{children}</AppLayout>
+              {withChrome ? <AppLayout>{children}</AppLayout> : children}
             </MemoryRouter>
           </BaseStyles>
         </ThemeProvider>
@@ -151,8 +154,9 @@ export function renderRoute(
  * container and waits until it is fully inside the viewport.
  *
  * Settings sections are taller than the menubar window, so states near the
- * bottom need this before they can be captured. `scrollIntoView` uses the
- * nearest scrollable ancestor, which is the route's `Contents` container.
+ * bottom need this before they can be captured. Restrict scrolling to the
+ * nearest container so centering the last control never scrolls the viewport
+ * wrapper and pulls the header and footer out of position.
  */
 export async function scrollToTestId(testId: string): Promise<void> {
   const element = document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
@@ -160,7 +164,12 @@ export async function scrollToTestId(testId: string): Promise<void> {
     throw new Error(`Cannot scroll to missing test id "${testId}"`);
   }
 
-  element.scrollIntoView({ behavior: 'auto', block: 'center' });
+  // The pinned Chromium supports container before TypeScript's DOM definitions.
+  const options: ScrollIntoViewOptions & { container: 'nearest' } = {
+    block: 'center',
+    container: 'nearest',
+  };
+  element.scrollIntoView(options);
 
   await waitFor(() => {
     const { top, bottom } = element.getBoundingClientRect();

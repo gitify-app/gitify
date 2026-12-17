@@ -11,6 +11,13 @@ vi.mock('../events', () => ({
   sendRendererEvent: (...a: unknown[]) => sendRendererEventMock(...a),
 }));
 
+const resetForQuit = vi.hoisted(() => vi.fn());
+vi.mock('../configuration/service', () => ({ getConfiguration: () => ({ resetForQuit }) }));
+vi.mock('../../shared/logger', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../shared/logger')>()),
+  logError: vi.fn(),
+}));
+
 import { dialog } from 'electron';
 
 import { EVENTS } from '../../shared/events';
@@ -31,6 +38,10 @@ describe('main/lifecycle/reset.ts', () => {
 
     resetApp(mb as unknown as Menubar);
 
+    expect(resetForQuit).toHaveBeenCalledOnce();
+    expect(vi.mocked(resetForQuit).mock.invocationCallOrder[0]).toBeLessThan(
+      sendRendererEventMock.mock.invocationCallOrder[0],
+    );
     expect(sendRendererEventMock).toHaveBeenCalledWith(mb, EVENTS.RESET_APP);
     expect(mb.app.quit).toHaveBeenCalled();
   });
@@ -41,6 +52,18 @@ describe('main/lifecycle/reset.ts', () => {
 
     resetApp(mb as unknown as Menubar);
 
+    expect(resetForQuit).not.toHaveBeenCalled();
+    expect(sendRendererEventMock).not.toHaveBeenCalled();
+    expect(mb.app.quit).not.toHaveBeenCalled();
+  });
+
+  it('does not reset the renderer or quit when clearing the preference fails', () => {
+    vi.mocked(dialog.showMessageBoxSync).mockReturnValue(1);
+    vi.mocked(resetForQuit).mockImplementationOnce(() => {
+      throw new Error('remove failed');
+    });
+    const mb = createMb();
+    resetApp(mb as unknown as Menubar);
     expect(sendRendererEventMock).not.toHaveBeenCalled();
     expect(mb.app.quit).not.toHaveBeenCalled();
   });

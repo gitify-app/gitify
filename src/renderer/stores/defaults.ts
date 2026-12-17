@@ -32,6 +32,7 @@ export const DEFAULT_FILTERS_STATE: FiltersState = {
   userTypes: [],
   subjectTypes: [],
   states: [],
+  issueStatuses: [],
   reasons: [],
   reviewRequestTypes: [],
 };
@@ -54,6 +55,7 @@ const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettingsState = {
  */
 const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsState = {
   groupBy: GroupBy.REPOSITORY,
+  stickyRepositoryHeaders: true,
   fetchInterval: Constants.DEFAULT_FETCH_NOTIFICATIONS_INTERVAL_MS,
   fetchAllNotifications: true,
   detailedNotifications: true,
@@ -87,6 +89,7 @@ const DEFAULT_SYSTEM_SETTINGS: SystemSettingsState = {
   notificationVolume: 20 as Percentage,
   openAtStartup: false,
   keepWindowOnBlur: false,
+  automaticUpdates: 'default',
   showUpdateNotifications: true,
   useX11Backend: false,
 };

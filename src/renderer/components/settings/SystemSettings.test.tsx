@@ -1,14 +1,16 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../__helpers__/test-utils';
 import { mockSettings } from '../../__mocks__/state-mocks';
 
 import { useLoginItemStatus } from '../../hooks/useLoginItemStatus';
+import { useShortcutRegistration } from '../../hooks/useShortcutRegistration';
 import { useSettingsStore } from '../../stores';
 
 import type { KeyboardAcceleratorShortcut } from '../../types';
 
+import i18n from '../../i18n';
 import { SystemSettings } from './SystemSettings';
 
 vi.mock('../../hooks/useLoginItemStatus', () => ({
@@ -49,6 +51,56 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
 
     expect(toggleSettingSpy).toHaveBeenCalledTimes(1);
     expect(toggleSettingSpy).toHaveBeenCalledWith(setting);
+  });
+
+  it('explains the managed default and persists explicit update choices', async () => {
+    vi.mocked(window.gitify.getUpdateManager).mockResolvedValue('Scoop');
+    await act(async () => {
+      renderWithProviders(<SystemSettings />);
+    });
+    expect(screen.getByText('Off by default. Update Gitify with Scoop.')).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('choice-automaticUpdates-enabled'));
+    expect(useSettingsStore.getState().automaticUpdates).toBe('enabled');
+    expect(
+      screen.getByText('Gitify downloads updates automatically and installs them when you quit.'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('choice-automaticUpdates-disabled'));
+    expect(useSettingsStore.getState().automaticUpdates).toBe('disabled');
+    expect(
+      screen.getByText('Automatic updates are off. View releases from the tray menu.'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('choice-automaticUpdates-default'));
+    expect(useSettingsStore.getState().automaticUpdates).toBe('default');
+  });
+
+  it('translates update choices without changing the selected preference or manager', async () => {
+    vi.mocked(window.gitify.getUpdateManager).mockResolvedValue('Scoop');
+    await act(async () => {
+      renderWithProviders(<SystemSettings />);
+    });
+    await act(async () => {
+      await i18n.changeLanguage('zh-Hans');
+    });
+    expect(screen.getByText('默认关闭。请通过 Scoop 更新 Gitify。')).toBeInTheDocument();
+    expect(useSettingsStore.getState().automaticUpdates).toBe('default');
+    expect(window.gitify.getUpdateManager).toHaveBeenCalledOnce();
+  });
+
+  it('points a packager opt-in to the package manager', async () => {
+    vi.mocked(window.gitify.getUpdateManager).mockResolvedValue('packager');
+    await act(async () => {
+      renderWithProviders(<SystemSettings />);
+    });
+    expect(
+      screen.getByText('Off by default. Update Gitify with your package manager.'),
+    ).toBeInTheDocument();
+  });
+
+  it('explains the default for a direct installation', async () => {
+    await act(async () => {
+      renderWithProviders(<SystemSettings />);
+    });
+    expect(screen.getByText('On by default.')).toBeInTheDocument();
   });
 
   describe('X11 backend switch', () => {
@@ -100,7 +152,19 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
       await userEvent.click(screen.getByRole('button', { name: 'GNOME extension installation' }));
 
       expect(window.gitify.openExternalLink).toHaveBeenCalledWith(
-        'https://github.com/gitify-app/gnome#install',
+        'https://github.com/gitify-app/gnome#-install',
+        expect.any(Boolean),
+      );
+    });
+
+    it('opens KDE Plasma KWin script installation instructions on Linux', async () => {
+      isLinuxMock().mockReturnValue(true);
+      renderWithProviders(<SystemSettings />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'KDE Plasma script installation' }));
+
+      expect(window.gitify.openExternalLink).toHaveBeenCalledWith(
+        'https://github.com/gitify-app/kde#-install',
         expect.any(Boolean),
       );
     });
@@ -122,9 +186,11 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
     );
   });
 
-  it('does not render the shortcut group when the shortcut is disabled', () => {
-    renderWithProviders(<SystemSettings />, {
-      settings: { ...mockSettings, keyboardShortcut: false },
+  it('does not render the shortcut group when the shortcut is disabled', async () => {
+    await act(async () => {
+      renderWithProviders(<SystemSettings />, {
+        settings: { ...mockSettings, keyboardShortcut: false },
+      });
     });
 
     expect(screen.getByTestId('reveal-shortcutRecorder')).toHaveAttribute('data-state', 'closed');
@@ -341,5 +407,25 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
 
       expect(screen.queryByText(/requires you to approve the login item/)).not.toBeInTheDocument();
     });
+  });
+
+  it('retranslates an existing shortcut failure without registering the shortcut again', async () => {
+    vi.mocked(window.gitify.applyKeyboardShortcut).mockResolvedValue({ success: false });
+    function Fixture() {
+      useShortcutRegistration();
+      return <SystemSettings />;
+    }
+    renderWithProviders(<Fixture />);
+    await waitFor(() =>
+      expect(
+        screen.getByText('This shortcut could not be registered. It may already be in use.'),
+      ).toBeInTheDocument(),
+    );
+    const calls = vi.mocked(window.gitify.applyKeyboardShortcut).mock.calls.length;
+    await act(async () => {
+      await i18n.changeLanguage('zh-Hans');
+    });
+    expect(screen.getByText('无法注册此快捷键，可能已被其他应用占用。')).toBeInTheDocument();
+    expect(window.gitify.applyKeyboardShortcut).toHaveBeenCalledTimes(calls);
   });
 });

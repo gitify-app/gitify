@@ -1,6 +1,6 @@
 import { waitFor } from '@testing-library/react';
 
-import { page } from 'vite-plus/test/browser';
+import { page, userEvent } from 'vite-plus/test/browser';
 
 import { renderRoute, scrollToTestId } from '../__helpers__/visual-utils';
 import {
@@ -8,8 +8,12 @@ import {
   mockGitHubEnterpriseServerAccount,
 } from '../__mocks__/account-mocks';
 
+import { connectConfiguration, useConfigurationStore } from '../stores/configuration';
+import useFiltersStore from '../stores/useFiltersStore';
+
 import { DesignLanguage, type SettingsState, Theme } from '../types';
 
+import i18n from '../i18n';
 import { SettingsRoute } from './Settings';
 
 const accounts = [mockGitHubCloudAccount, mockGitHubEnterpriseServerAccount];
@@ -60,6 +64,132 @@ async function openDesignHelp(theme: Theme, designLanguage: DesignLanguage) {
 }
 
 describe('renderer/routes/Settings visual regression', () => {
+  beforeEach(async () => {
+    useConfigurationStore.setState({ snapshot: await window.gitify.configuration.initialize({}) });
+  });
+  afterEach(() => {
+    useConfigurationStore.setState(useConfigurationStore.getInitialState());
+  });
+
+  it('reloads a configuration file and recovers after an invalid external edit', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify.configuration, true);
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    onTestFinished(() => {
+      connection.dispose();
+    });
+    await connection.ready;
+    await scrollToTestId('configuration-file');
+    await page.getByRole('button', { name: 'Open file' }).click();
+    expect(bridge.open).toHaveBeenCalledOnce();
+    await page.getByRole('button', { name: 'Show in folder' }).click();
+    expect(bridge.reveal).toHaveBeenCalledOnce();
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    const publish = bridge.onChange.mock.calls[0][0];
+    publish({
+      ...snapshot,
+      revision: 2,
+      readOnly: true,
+      error: 'invalid',
+      detail: '/settings/theme',
+    });
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('/settings/theme');
+      expect(document.querySelector('[data-testid="select-theme"]')).toBeDisabled();
+      expect(document.querySelector('[data-testid="settings-reset"]')).toBeDisabled();
+    });
+    bridge.reload.mockResolvedValue({
+      ...snapshot,
+      revision: 3,
+      config: { settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
+    });
+    await page.getByRole('button', { name: 'Reload', exact: true }).click();
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.DARK);
+      expect(document.querySelector('[data-testid="select-theme"]')).toBeEnabled();
+      expect(document.body.textContent).toContain('Configuration reloaded.');
+      expect(useFiltersStore.getState().reasons).toEqual(['mention']);
+    });
+    expect(bridge.update).not.toHaveBeenCalled();
+    bridge.reset.mockResolvedValue({ ...snapshot, revision: 4 });
+    await page.getByRole('button', { name: 'Reset file' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset file' }).click();
+    await waitFor(() => {
+      expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.SYSTEM);
+      expect(useFiltersStore.getState().reasons).toEqual([]);
+    });
+  });
+
+  it('saves sticky repository headers and restores the default when the setting is removed', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify.configuration, true);
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    onTestFinished(() => connection.dispose());
+    await connection.ready;
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    const config = { settings: { stickyRepositoryHeaders: false } };
+    bridge.update.mockResolvedValueOnce({ ...snapshot, revision: 2, config });
+
+    await scrollToTestId('switch-stickyRepositoryHeaders');
+    const toggle = page.getByRole('button', { name: 'Sticky repository headers' });
+    expect(toggle.element()).toHaveAttribute('aria-pressed', 'true');
+    (toggle.element() as HTMLElement).focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    expect(bridge.update).toHaveBeenCalledExactlyOnceWith(config, { settings: {} });
+
+    bridge.onChange.mock.calls[0][0]({ ...snapshot, revision: 3 });
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    expect(bridge.update).toHaveBeenCalledOnce();
+  });
+
+  it('sends a localized test banner with desktop alerts and sound disabled', async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en');
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC, {
+      showNotifications: false,
+      playSound: false,
+    });
+    await page.getByTestId('settings-language').selectOptions('zh-Hans');
+    await page.getByRole('button', { name: '发送测试通知' }).click();
+
+    expect(window.gitify.nativeNotifications.show).toHaveBeenCalledExactlyOnceWith({
+      id: 'test',
+      title: 'Gitify 测试通知',
+      body: 'Gitify 的桌面通知会显示在这里。',
+    });
+    expect(window.gitify.notificationSoundPath).not.toHaveBeenCalled();
+  });
+
+  it('switches the settings screen to Simplified Chinese and back', async ({ onTestFinished }) => {
+    onTestFinished(async () => {
+      await i18n.changeLanguage('en');
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const language = page.getByTestId('settings-language');
+    await language.selectOptions('zh-Hans');
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('zh-Hans');
+      expect(document.querySelector('[data-testid="settings-language"]')).toHaveAttribute(
+        'aria-label',
+        '语言',
+      );
+      expect(document.body.textContent).toContain('外观');
+    });
+    await language.selectOptions('en');
+    await waitFor(() => {
+      expect(document.documentElement.lang).toBe('en');
+      expect(document.body.textContent).toContain('Appearance');
+    });
+  });
+
   describe.each(THEME_VARIANTS)('$theme $designLanguage', ({ designLanguage, theme }) => {
     it('captures an open help popover', async () => {
       await openDesignHelp(theme, designLanguage);
@@ -137,14 +267,18 @@ describe('renderer/routes/Settings visual regression', () => {
         expect(dialog?.textContent).toContain('Reset settings?');
       });
 
-      await expect(page.getByTestId('visual-root')).toMatchScreenshot(
-        `settings-reset-confirmation-${theme.toLowerCase()}-${designLanguage}`,
-      );
-
-      // `useConfirm` mounts a separate React root outside the visual tree, so
-      // dismiss it explicitly; otherwise it leaks into the next test.
-      await page.getByRole('button', { name: 'Cancel' }).click();
-      await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+      try {
+        expect(document.querySelector('.bg-gitify-footer')?.getBoundingClientRect().bottom).toBe(
+          window.innerHeight,
+        );
+        await expect(page.getByTestId('visual-root')).toMatchScreenshot(
+          `settings-reset-confirmation-${theme.toLowerCase()}-${designLanguage}`,
+        );
+      } finally {
+        // Primer mounts a separate root. Close it before the route and portal container unmount.
+        await page.getByRole('button', { name: 'Cancel' }).click();
+        await waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeNull());
+      }
     });
   });
 });

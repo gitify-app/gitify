@@ -9,7 +9,28 @@ export type TestPlatform = 'linux' | 'macos' | 'windows';
  * branches (Tray on macOS, X11 on Linux) render deterministically.
  */
 export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window['gitify'] {
+  const snapshot = {
+    config: {},
+    revision: 1,
+    path: '/mock/config.json',
+    readOnly: false,
+    error: null,
+    language: 'en',
+  };
   return {
+    configuration: {
+      initialize: vi.fn().mockResolvedValue(snapshot),
+      update: vi.fn().mockResolvedValue(snapshot),
+      reload: vi.fn().mockResolvedValue(snapshot),
+      reset: vi.fn().mockResolvedValue(snapshot),
+      open: vi.fn().mockResolvedValue(true),
+      reveal: vi.fn().mockResolvedValue(true),
+      onChange: vi.fn(() => vi.fn()),
+    },
+    language: {
+      get: vi.fn(async () => ({ language: 'en' as const, preference: null })),
+      set: vi.fn(async (language) => ({ language, preference: language })),
+    },
     app: {
       version: vi.fn().mockResolvedValue('v0.0.1'),
       hide: vi.fn(),
@@ -21,6 +42,9 @@ export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window[
     decryptValue: vi.fn().mockResolvedValue({ token: 'decrypted' }),
     encryptValue: vi.fn().mockResolvedValue('encrypted'),
     githubCliToken: vi.fn().mockResolvedValue({ token: 'gh-cli-token' }),
+    githubCliAccounts: vi.fn().mockResolvedValue({
+      accounts: [{ identity: { kind: 'account', login: 'octocat' }, active: true }],
+    }),
     setWindowVibrancy: vi.fn().mockResolvedValue(undefined),
     setNativeTheme: vi.fn().mockResolvedValue(undefined),
     platform: {
@@ -41,12 +65,13 @@ export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window[
     notificationSoundPath: vi.fn(),
     onResetApp: vi.fn(() => vi.fn()),
     onSystemWake: vi.fn(() => vi.fn()),
+    onSystemSleep: vi.fn(() => vi.fn()),
     onZoom: vi.fn(() => vi.fn()),
     setAutoLaunch: vi.fn(),
     getLoginItemSettings: vi.fn().mockResolvedValue({ openAtLogin: false }),
     setKeepWindowOnBlur: vi.fn(),
-    setShowUpdateNotifications: vi.fn(),
-    setUseX11Backend: vi.fn(),
+    setUpdatePreferences: vi.fn(),
+    getUpdateManager: vi.fn().mockResolvedValue(null),
     applyKeyboardShortcut: vi.fn().mockResolvedValue({ success: true }),
     nativeNotifications: {
       show: vi.fn(),

@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 
@@ -13,9 +13,10 @@ import { mockSettings } from '../../__mocks__/state-mocks';
 
 import { getNotificationFailureKey, useNotificationActionFailuresStore } from '../../stores';
 
-import { GroupBy } from '../../types';
+import { GroupBy, type Link } from '../../types';
 
 import { getErrorDetails } from '../../utils/core/errors';
+import { githubAdapter } from '../../utils/forges/github/adapter';
 import * as comms from '../../utils/system/comms';
 import * as links from '../../utils/system/links';
 import {
@@ -43,6 +44,111 @@ describe('renderer/components/notifications/NotificationRow.tsx', () => {
   vi.spyOn(comms, 'openExternalLink').mockImplementation(vi.fn());
   vi.spyOn(globalThis.Date, 'now').mockImplementation(() => new Date('2024').valueOf());
 
+  it.each([mockGitifyNotification, mockGiteaGitifyNotification])(
+    'copies the shareable link on right-click without opening or changing the notification',
+    async (notification) => {
+      const markNotificationsAsRead = vi.fn();
+      const markNotificationsAsDone = vi.fn();
+      const write = vi.spyOn(comms, 'copyToClipboard').mockResolvedValue(undefined);
+      const htmlUrl =
+        'https://example.com/org/project/issues/1?view=full&notification_referrer_id=private#comment-2' as Link;
+      renderWithProviders(
+        <NotificationRow
+          notification={{ ...notification, subject: { ...notification.subject, htmlUrl } }}
+          isRepositoryAnimatingExit={false}
+        />,
+        { markNotificationsAsRead, markNotificationsAsDone },
+      );
+
+      expect(fireEvent.contextMenu(screen.getByTestId('notification-row'))).toBe(false);
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Link copied'));
+      expect(write).toHaveBeenCalledExactlyOnceWith(
+        'https://example.com/org/project/issues/1?view=full#comment-2',
+      );
+      expect(links.openNotification).not.toHaveBeenCalled();
+      expect(markNotificationsAsRead).not.toHaveBeenCalled();
+      expect(markNotificationsAsDone).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not let a delayed comment lookup replace a newer copy from another row', async () => {
+    const lookup = Promise.withResolvers<{ html_url: string }>();
+    const follow = vi
+      .spyOn(githubAdapter.accountOps, 'followUrl')
+      .mockReturnValueOnce(lookup.promise);
+    const write = vi.spyOn(comms, 'copyToClipboard').mockResolvedValue(undefined);
+    const htmlUrl = 'https://example.com/org/project/commit/abc' as Link;
+
+    renderWithProviders(
+      <>
+        <NotificationRow notification={mockGitifyNotification} isRepositoryAnimatingExit={false} />
+        <NotificationRow
+          notification={{
+            ...mockCommitGitifyNotification,
+            subject: { ...mockCommitGitifyNotification.subject, htmlUrl },
+          }}
+          isRepositoryAnimatingExit={false}
+        />
+      </>,
+    );
+
+    const [first, second] = screen.getAllByTestId('notification-row');
+    fireEvent.contextMenu(first);
+    expect(follow).toHaveBeenCalledWith(
+      mockGitifyNotification.account,
+      mockGitifyNotification.subject.latestCommentUrl,
+    );
+    fireEvent.contextMenu(second);
+    await screen.findByText('Link copied');
+    await act(async () => lookup.resolve({ html_url: 'https://example.com/older' }));
+    expect(write).toHaveBeenCalledExactlyOnceWith(htmlUrl);
+    follow.mockRestore();
+  });
+
+  it('discards a late lookup after leaving the inbox', async () => {
+    const lookup = Promise.withResolvers<{ html_url: string }>();
+    const follow = vi
+      .spyOn(githubAdapter.accountOps, 'followUrl')
+      .mockReturnValueOnce(lookup.promise);
+    const write = vi.spyOn(comms, 'copyToClipboard').mockResolvedValue(undefined);
+    const tree = renderWithProviders(
+      <NotificationRow notification={mockGitifyNotification} isRepositoryAnimatingExit={false} />,
+    );
+
+    fireEvent.contextMenu(screen.getByTestId('notification-row'));
+    expect(follow).toHaveBeenCalledOnce();
+    tree.unmount();
+    await act(async () => lookup.resolve({ html_url: 'https://example.com/older' }));
+    expect(write).not.toHaveBeenCalled();
+    follow.mockRestore();
+  });
+
+  it('reports a clipboard failure and allows a keyboard retry', async () => {
+    const write = vi
+      .spyOn(comms, 'copyToClipboard')
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(undefined);
+    const htmlUrl = 'https://example.com/org/project/issues/2' as Link;
+    renderWithProviders(
+      <NotificationRow
+        notification={{
+          ...mockGitifyNotification,
+          subject: { ...mockGitifyNotification.subject, htmlUrl },
+        }}
+        isRepositoryAnimatingExit={false}
+      />,
+    );
+
+    const button = screen.getByTestId('notification-mark-as-read');
+    fireEvent.contextMenu(button);
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('Could not copy link'),
+    );
+    fireEvent.keyDown(button, { key: 'c', ctrlKey: true });
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Link copied'));
+    expect(write).toHaveBeenCalledTimes(2);
+  });
+
   it('renders the notification content and actions when grouped by date', () => {
     const props: NotificationRowProps = {
       notification: mockGitifyNotification,
@@ -59,6 +165,46 @@ describe('renderer/components/notifications/NotificationRow.tsx', () => {
     expect(screen.getByRole('button', { name: 'Mark as read' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as done' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Unsubscribe from thread' })).toBeInTheDocument();
+  });
+
+  it('marks the exit wrapper while animating out', () => {
+    renderWithProviders(
+      <NotificationRow notification={mockGitifyNotification} isRepositoryAnimatingExit />,
+    );
+
+    expect(document.querySelector('[data-exit-motion]')).toBeInTheDocument();
+    expect(document.querySelector('[data-exit-collapse]')).toBeInTheDocument();
+    expect(screen.queryByTestId('notification-mark-as-read')).not.toBeInTheDocument();
+  });
+
+  it('clears the exit wrapper and restores actions when the action settles', async () => {
+    let resolveAction: () => void = () => {};
+    const markNotificationsAsReadMock = vi.fn().mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveAction = resolve;
+        }),
+    );
+
+    renderWithProviders(
+      <NotificationRow notification={mockGitifyNotification} isRepositoryAnimatingExit={false} />,
+      {
+        settings: { ...mockSettings, delayNotificationState: false, fetchReadNotifications: false },
+        markNotificationsAsRead: markNotificationsAsReadMock,
+      },
+    );
+
+    await userEvent.click(screen.getByTestId('notification-mark-as-read'));
+
+    expect(document.querySelector('[data-exit-collapse]')).toBeInTheDocument();
+    expect(screen.queryByTestId('notification-mark-as-read')).not.toBeInTheDocument();
+
+    await act(async () => {
+      resolveAction();
+    });
+
+    expect(document.querySelector('[data-exit-collapse]')).toBeNull();
+    expect(screen.getByTestId('notification-mark-as-read')).toBeInTheDocument();
   });
 
   it('renders the reference when grouped by repository', () => {
@@ -513,7 +659,9 @@ describe('renderer/components/notifications/NotificationRow.tsx', () => {
       await userEvent.click(screen.getByTestId('notification-mark-as-read'));
 
       // While the retry is still in flight, the row is animating out again -
-      // its hover actions are hidden, exactly like the very first attempt.
+      // its hover actions are hidden and its exit wrapper is active, exactly
+      // like the very first attempt.
+      expect(document.querySelector('[data-exit-collapse]')).toBeInTheDocument();
       expect(screen.queryByTestId('notification-mark-as-read')).not.toBeInTheDocument();
 
       // The retry fails again; the store still has a (new) failure entry for
@@ -523,6 +671,7 @@ describe('renderer/components/notifications/NotificationRow.tsx', () => {
         resolveRetry();
       });
 
+      expect(document.querySelector('[data-exit-collapse]')).toBeNull();
       await screen.findByTestId('notification-mark-as-read');
     });
   });

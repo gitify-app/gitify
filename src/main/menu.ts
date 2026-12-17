@@ -1,11 +1,11 @@
 import { Menu, MenuItem, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
-import { autoUpdater } from 'electron-updater';
 
 import { APPLICATION } from '../shared/constants';
 import { logError, toError } from '../shared/logger';
 import { isMacOS } from '../shared/platform';
 
+import { i18n } from './language';
 import { resetApp } from './lifecycle/reset';
 import { openLogsDirectory, takeScreenshot } from './utils';
 
@@ -15,53 +15,68 @@ import { openLogsDirectory, takeScreenshot } from './utils';
 export default class MenuBuilder {
   private readonly checkForUpdatesMenuItem: MenuItem;
   private readonly noUpdateAvailableMenuItem: MenuItem;
-  private readonly updateAvailableMenuItem: MenuItem;
+  private readonly downloadingUpdateMenuItem: MenuItem;
   private readonly updateReadyForInstallMenuItem: MenuItem;
   private readonly showWindowMenuItem: MenuItem;
   private readonly hideWindowMenuItem: MenuItem;
 
   private readonly menubar: Menubar;
   private menu?: Menu;
+  private automaticUpdatesEnabled = false;
+  private checkForUpdates = async (): Promise<void> => {};
+  private installUpdate = (): void => {};
 
   /**
    * @param menubar - The menubar instance used for window and app interactions within menu actions.
    */
   constructor(menubar: Menubar) {
     this.menubar = menubar;
+    i18n.on('languageChanged', () => {
+      if (this.menu) {
+        this.menubar.setContextMenu(this.buildMenu());
+      }
+    });
 
     this.checkForUpdatesMenuItem = new MenuItem({
-      label: 'Check for updates',
+      label: i18n.t('native:menu.view_releases', 'View releases'),
       enabled: true,
       click: () => {
-        autoUpdater.checkForUpdatesAndNotify().catch((err) => {
-          logError('menu', 'Failed to check for updates', toError(err));
+        const check = this.automaticUpdatesEnabled
+          ? this.checkForUpdates()
+          : shell.openExternal(
+              `${APPLICATION.GITHUB_BASE_URL}/${APPLICATION.REPO_SLUG}/releases/latest`,
+            );
+        void check?.catch((error: unknown) => {
+          logError('menu', 'Failed to check for updates or open releases', toError(error));
         });
       },
     });
 
     this.noUpdateAvailableMenuItem = new MenuItem({
-      label: 'No updates available',
+      label: i18n.t('native:menu.no_updates', 'No updates available'),
       enabled: false,
       visible: false,
     });
 
-    this.updateAvailableMenuItem = new MenuItem({
-      label: 'An update is available',
+    this.downloadingUpdateMenuItem = new MenuItem({
+      label: i18n.t('native:menu.downloading_update', 'Downloading update…'),
       enabled: false,
       visible: false,
     });
 
     this.updateReadyForInstallMenuItem = new MenuItem({
-      label: 'Restart to install update',
+      label: i18n.t('native:menu.install_update', 'Restart to install update'),
       enabled: true,
       visible: false,
       click: () => {
-        autoUpdater.quitAndInstall();
+        if (this.automaticUpdatesEnabled) {
+          this.installUpdate();
+        }
       },
     });
 
     this.showWindowMenuItem = new MenuItem({
-      label: `Show ${APPLICATION.NAME}`,
+      label: i18n.t('native:menu.show', 'Show {{appName}}', { appName: APPLICATION.NAME }),
       visible: true,
       click: () => {
         this.menubar.showWindow().catch((err) => {
@@ -71,10 +86,15 @@ export default class MenuBuilder {
     });
 
     this.hideWindowMenuItem = new MenuItem({
-      label: `Hide ${APPLICATION.NAME}`,
+      label: i18n.t('native:menu.hide', 'Hide {{appName}}', { appName: APPLICATION.NAME }),
       visible: false,
       click: () => {
         this.menubar.hideWindow();
+        // A native restore can leave electron-menubar thinking the popup is hidden.
+        const win = this.menubar.window;
+        if (win && !win.isDestroyed() && win.isVisible()) {
+          win.hide();
+        }
       },
     });
   }
@@ -83,37 +103,57 @@ export default class MenuBuilder {
    * Build and return the tray right-click context menu.
    */
   buildMenu(): Menu {
+    this.checkForUpdatesMenuItem.label = this.automaticUpdatesEnabled
+      ? i18n.t('native:menu.check_updates', 'Check for updates')
+      : i18n.t('native:menu.view_releases', 'View releases');
+    this.noUpdateAvailableMenuItem.label = i18n.t('native:menu.no_updates', 'No updates available');
+    this.downloadingUpdateMenuItem.label = i18n.t(
+      'native:menu.downloading_update',
+      'Downloading update…',
+    );
+    this.updateReadyForInstallMenuItem.label = i18n.t(
+      'native:menu.install_update',
+      'Restart to install update',
+    );
+    this.showWindowMenuItem.label = i18n.t('native:menu.show', 'Show {{appName}}', {
+      appName: APPLICATION.NAME,
+    });
+    this.hideWindowMenuItem.label = i18n.t('native:menu.hide', 'Hide {{appName}}', {
+      appName: APPLICATION.NAME,
+    });
     this.menu = Menu.buildFromTemplate([
       this.showWindowMenuItem,
       this.hideWindowMenuItem,
       { type: 'separator' },
       this.checkForUpdatesMenuItem,
       this.noUpdateAvailableMenuItem,
-      this.updateAvailableMenuItem,
+      this.downloadingUpdateMenuItem,
       this.updateReadyForInstallMenuItem,
       { type: 'separator' },
       {
-        label: 'Developer',
+        label: i18n.t('native:menu.developer', 'Developer'),
         submenu: [
           {
             role: 'reload',
+            label: i18n.t('native:menu.reload', 'Reload'),
             accelerator: 'CommandOrControl+R',
           },
           {
             role: 'toggleDevTools',
+            label: i18n.t('native:menu.devtools', 'Toggle Developer Tools'),
             accelerator: isMacOS() ? 'Alt+Cmd+I' : 'Ctrl+Shift+I',
           },
           {
-            label: 'Take Screenshot',
+            label: i18n.t('native:menu.screenshot', 'Take Screenshot'),
             accelerator: 'CommandOrControl+S',
             click: () => takeScreenshot(this.menubar),
           },
           {
-            label: 'View Application Logs',
+            label: i18n.t('native:menu.logs', 'View Application Logs'),
             click: () => openLogsDirectory(),
           },
           {
-            label: 'Visit Repository',
+            label: i18n.t('native:menu.repository', 'Visit Repository'),
             click: () => {
               shell
                 .openExternal(`${APPLICATION.GITHUB_BASE_URL}/${APPLICATION.REPO_SLUG}`)
@@ -123,7 +163,7 @@ export default class MenuBuilder {
             },
           },
           {
-            label: `Reset ${APPLICATION.NAME}`,
+            label: i18n.t('native:menu.reset', 'Reset {{appName}}', { appName: APPLICATION.NAME }),
             click: () => {
               resetApp(this.menubar);
             },
@@ -132,7 +172,7 @@ export default class MenuBuilder {
       },
       { type: 'separator' },
       {
-        label: 'Visit Website',
+        label: i18n.t('native:menu.website', 'Visit Website'),
         click: () => {
           shell.openExternal(APPLICATION.WEBSITE).catch((err) => {
             logError('menu', 'Failed to open website in browser', toError(err));
@@ -140,7 +180,7 @@ export default class MenuBuilder {
         },
       },
       {
-        label: `Quit ${APPLICATION.NAME}`,
+        label: i18n.t('native:menu.quit', 'Quit {{appName}}', { appName: APPLICATION.NAME }),
         accelerator: 'CommandOrControl+Q',
         click: () => {
           this.menubar.app.quit();
@@ -176,6 +216,29 @@ export default class MenuBuilder {
   }
 
   /**
+   * Connect the update menu items to the updater.
+   *
+   * @param actions - Callbacks that check for updates and install a downloaded update.
+   */
+  setUpdateActions(actions: { check: () => Promise<void>; install: () => void }) {
+    this.checkForUpdates = actions.check;
+    this.installUpdate = actions.install;
+  }
+
+  /**
+   * Switch the update menu item between checking for updates and viewing releases.
+   *
+   * @param enabled - Whether Gitify handles updates itself.
+   */
+  setAutomaticUpdatesEnabled(enabled: boolean) {
+    this.automaticUpdatesEnabled = enabled;
+    this.checkForUpdatesMenuItem.label = enabled
+      ? i18n.t('native:menu.check_updates', 'Check for updates')
+      : i18n.t('native:menu.view_releases', 'View releases');
+    this.refreshMenu();
+  }
+
+  /**
    * Enable or disable the "Check for updates" menu item.
    * Disabled while an update check is in progress.
    *
@@ -197,12 +260,12 @@ export default class MenuBuilder {
   }
 
   /**
-   * Show or hide the "An update is available" status menu item.
+   * Show or hide the "Downloading update…" status menu item.
    *
    * @param isVisible - Whether the item should be visible.
    */
-  setUpdateAvailableMenuVisibility(isVisible: boolean) {
-    this.updateAvailableMenuItem.visible = isVisible;
+  setDownloadingUpdateMenuVisibility(isVisible: boolean) {
+    this.downloadingUpdateMenuItem.visible = isVisible;
     this.refreshMenu();
   }
 

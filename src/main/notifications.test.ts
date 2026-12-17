@@ -136,6 +136,50 @@ describe('main/notifications.ts', () => {
     expect(NotificationMock.instances).toHaveLength(2);
   });
 
+  it('replaces the test banner even if the OS skips or delays its close event', () => {
+    const service = new NativeNotificationService(makeMenubar().mb, 'darwin');
+    const sample = { id: 'test', title: 'Test', body: 'Sample' };
+    service.show(basePayload);
+    service.show(sample);
+    service.show(sample);
+
+    const [thread, first, second] = NotificationMock.instances;
+    expect(first.close).toHaveBeenCalledOnce();
+    expect(second.id).not.toBe(first.id);
+    expect(NotificationMock.remove).toHaveBeenCalledWith(first.id);
+    expect(thread.close).not.toHaveBeenCalled();
+
+    first.emit('close', {});
+    service.destroy();
+    expect(second.close).toHaveBeenCalledOnce();
+    expect(thread.close).toHaveBeenCalledOnce();
+  });
+
+  it('removes timed-out Windows samples from Action Center on replacement and quit', () => {
+    const service = new NativeNotificationService(makeMenubar().mb, 'win32');
+    const sample = { id: 'test', title: 'Test', body: 'Sample' };
+    service.show(sample);
+    const [first] = NotificationMock.instances;
+    first.emit('close', { reason: 'timedOut' });
+
+    service.show(sample);
+    expect(first.close).toHaveBeenCalledOnce();
+    const second = NotificationMock.instances[1];
+    second.emit('close', { reason: 'timedOut' });
+    service.destroy();
+    expect(second.close).toHaveBeenCalledOnce();
+  });
+
+  it.each(['close', 'failed'])('releases the test banner on %s', (event) => {
+    const service = new NativeNotificationService(makeMenubar().mb, 'win32');
+    service.show({ id: 'test', title: 'Test', body: 'Sample' });
+    const [sample] = NotificationMock.instances;
+
+    sample.emit(event, {}, 'Unavailable');
+    service.destroy();
+    expect(sample.close).not.toHaveBeenCalled();
+  });
+
   it('delivers clicks and the Mark as read action after renderer readiness', () => {
     const { mb } = makeMenubar();
     const service = new NativeNotificationService(mb, 'linux');

@@ -9,12 +9,42 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import checker from 'vite-plugin-checker';
 import electron from 'vite-plugin-electron/simple';
-import type { Plugin } from 'vite-plus';
-import { defineConfig } from 'vite-plus';
+import type { Logger, Plugin } from 'vite-plus';
+import { createLogger, defineConfig } from 'vite-plus';
 
+import { applyDevElectronBundle } from './scripts/prepare-dev-electron.mjs';
 import { Constants } from './src/renderer/constants.ts';
 
 const projectRoot = fileURLToPath(new URL('.', import.meta.url));
+
+/**
+ * Lint summary `vite-plugin-checker` emits after a run that found nothing.
+ *
+ * The plugin logs a summary after *every* lint run, clean or not, so each file
+ * save during `vp run dev` prints a line that reports nothing. Its `dev.logLevel`
+ * only filters diagnostics, not this summary, so we match the message text.
+ */
+const cleanLintSummaryPattern = /\[oxlint\] Found 0 error and 0 warning/;
+
+/**
+ * Dev-server logger that drops clean lint summaries from `vite-plugin-checker`.
+ *
+ * Diagnostics and summaries for runs that found something still pass through.
+ */
+const createDevLogger = (): Logger => {
+  const base = createLogger();
+
+  return {
+    ...base,
+    info(message, options) {
+      if (cleanLintSummaryPattern.test(message)) {
+        return;
+      }
+
+      base.info(message, options);
+    },
+  };
+};
 
 const packageJson = JSON.parse(
   fs.readFileSync(fileURLToPath(new URL('package.json', import.meta.url)), 'utf8'),
@@ -50,7 +80,7 @@ const isElectronRunning = (): boolean => Boolean(process.electronApp);
 /**
  * Vite plugin that copies static assets to disk on startup.
  * Runs in both dev and build modes so the Electron main process can resolve
- * asset file URLs without requiring a prior `pnpm build`.
+ * asset file URLs without requiring a prior `vp run build`.
  */
 const copyStaticAssetsPlugin = (): Plugin => {
   const flatten = (obj: object): string[] =>
@@ -209,7 +239,22 @@ const storeBarrelBoundaryPattern = {
     'Renderer boundary: import the specific store module instead of the `stores` barrel (see ARCHITECTURE.md).',
 };
 
+/**
+ * Prepare the branded macOS Electron bundle once per dev server, before either
+ * Electron entry's `onstart` can spawn Electron (see
+ * scripts/prepare-dev-electron.mjs).
+ */
+const devElectronBundlePlugin = (): Plugin => ({
+  name: 'dev-electron-bundle',
+  apply: 'serve',
+  configureServer() {
+    applyDevElectronBundle();
+  },
+});
+
 export default defineConfig({
+  // Keep the dev output to real problems: see `createDevLogger` above.
+  customLogger: createDevLogger(),
   plugins: [
     // only run the checker plugin in dev (not during `vite build`)
     ...(isBuild
@@ -222,12 +267,33 @@ export default defineConfig({
             root: projectRoot,
             // `vp lint` applies the `lint` config below. A bare `oxlint` binary
             // is not installed, and it would ignore that config anyway.
-            oxlint: { lintCommand: 'vp lint', dev: { logLevel: ['error'] } },
+            oxlint: {
+              lintCommand: 'vp lint',
+              // The checker watches its root, which would include output that
+              // dev rewrites constantly: `build/` on every Electron rebuild and
+              // the GraphQL generated modules on every codegen run. Neither is
+              // linted, so those runs only burn CPU. The startup run still lints
+              // the whole project, so new root-level files only need adding here
+              // to be re-linted during a session.
+              watchPath: [
+                'src',
+                'scripts',
+                'codegen.ts',
+                'electron-builder.js',
+                'graphql.config.ts',
+                'i18next.config.ts',
+                'tailwind.config.mts',
+                'vite.config.mts',
+                'vitest.config.mts',
+              ],
+              dev: { logLevel: ['error'] },
+            },
           }),
         ]),
     reactDevToolsPlugin(),
     react(),
     tailwindcss(),
+    devElectronBundlePlugin(),
     electron({
       main: {
         entry: fileURLToPath(new URL('src/main/index.ts', import.meta.url)),
@@ -296,10 +362,34 @@ export default defineConfig({
         // Development Keys - See CONTRIBUTING.md
         'process.env.OAUTH_CLIENT_ID': JSON.stringify('Ov23liQIkFs5ehQLNzHF'),
       },
+  // `vp run` accepts a single task, so each group below runs its members as
+  // independent `dependsOn` entries, which start concurrently. The group's own
+  // command is a no-op that runs only after every member succeeds.
+  run: {
+    tasks: {
+      'dev:all': {
+        command: 'node -e ""',
+        cache: false,
+        dependsOn: ['dev:renderer', 'codegen:watch'],
+      },
+      'dev:renderer': { command: 'vp dev', cache: false },
+      'devtools:all': {
+        command: 'node -e ""',
+        cache: false,
+        dependsOn: ['dev:all', 'devtools:react'],
+      },
+      'devtools:react': { command: 'react-devtools', cache: false },
+      'i18n:check:all': {
+        command: 'node -e ""',
+        cache: false,
+        dependsOn: ['i18n:check:sync', 'i18n:check:values', 'i18n:check:defaults'],
+      },
+    },
+  },
   lint: {
     plugins: ['typescript', 'react', 'unicorn', 'oxc', 'import', 'vitest', 'jsdoc'],
     // Enable the type-aware path so `vp check` runs TypeScript type checks
-    // natively (via the TS Go toolchain / tsgolint). `typeCheck` requires
+    // natively through Vite+'s bundled type checker. `typeCheck` requires
     // `typeAware`; enabling both also turns on the type-aware lint rules.
     options: {
       typeAware: true,

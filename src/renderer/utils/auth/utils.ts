@@ -1,7 +1,9 @@
 import type { Account, Link } from '../../types';
+import type { AuthOperationOptions } from './types';
 
 import { rendererLogError, rendererLogWarn, toError } from '../core/logger';
 import { getAccountAdapter } from '../forges/registry';
+import { assertAuthActive } from './lifecycle';
 import { hasRequiredScopes } from './scopes';
 
 export { getAccountUUID, isValidHostname } from './identity';
@@ -13,12 +15,18 @@ export { getAccountUUID, isValidHostname } from './identity';
  * Re-throws any error encountered so callers can handle auth failures.
  *
  * @param account - The account to refresh.
+ * @param options - Optional cancellation/deadline for authentication preparation.
  * @returns The same account object with updated user, version, and scopes.
  * @throws If the API call fails.
  */
-export async function refreshAccount(account: Account): Promise<Account> {
+export async function refreshAccount(
+  account: Account,
+  options?: AuthOperationOptions,
+): Promise<Account> {
+  assertAuthActive(options);
   try {
-    const refreshed = await getAccountAdapter(account).fetchAuthenticatedUser();
+    const refreshed = await getAccountAdapter(account).fetchAuthenticatedUser(options);
+    assertAuthActive(options);
 
     account.user = {
       id: refreshed.user.id,
@@ -36,6 +44,7 @@ export async function refreshAccount(account: Account): Promise<Account> {
       );
     }
   } catch (err) {
+    assertAuthActive(options);
     rendererLogError(
       'refreshAccount',
       `failed to refresh account for user ${account.user?.login ?? account.hostname}`,

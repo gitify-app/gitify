@@ -2,19 +2,41 @@ import { useCallback } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
+import type { GitHubCliIdentity } from '../../shared/events';
+
 import { useAccountsStore } from '../stores';
 
-import type { Account, ClientID, Forge, Hostname, Token } from '../types';
+import type { Account, AccountNotifications, ClientID, Forge, Hostname, Token } from '../types';
 import type {
   AuthMethod,
+  AccountCreationOptions,
+  AuthOperationOptions,
   DeviceFlowSession,
   LoginPersonalAccessTokenOptions,
 } from '../utils/auth/types';
 
 import { notificationsKeys } from '../utils/api/queryKeys';
+import { getAccountUUID } from '../utils/auth/identity';
+import { assertAuthActive } from '../utils/auth/lifecycle';
 import { getAccountAdapter, getAdapter } from '../utils/forges/registry';
 import { encryptValue } from '../utils/system/comms';
 import { useNotificationActions } from './notifications/useNotificationActions';
+
+/** Whether two CLI identities address the same account. */
+function sameCliIdentity(
+  existing: GitHubCliIdentity | undefined,
+  incoming: GitHubCliIdentity | undefined,
+): boolean {
+  if (!existing || !incoming || existing.kind !== incoming.kind) {
+    return false;
+  }
+
+  if (existing.kind === 'environment' || incoming.kind === 'environment') {
+    return true;
+  }
+
+  return existing.login.toLowerCase() === incoming.login.toLowerCase();
+}
 
 interface LoginsState {
   loginWithDeviceFlowStart: (
@@ -22,15 +44,21 @@ interface LoginsState {
     hostname?: Hostname,
     scopes?: string[],
     clientId?: ClientID,
+    options?: AuthOperationOptions,
   ) => Promise<DeviceFlowSession>;
-  loginWithDeviceFlowPoll: (forge: Forge, session: DeviceFlowSession) => Promise<Token | null>;
+  loginWithDeviceFlowPoll: (
+    forge: Forge,
+    session: DeviceFlowSession,
+    options?: AuthOperationOptions,
+  ) => Promise<Token | null>;
   loginWithDeviceFlowComplete: (
     forge: Forge,
     token: Token,
     hostname: Hostname,
     clientId?: ClientID,
+    options?: AccountCreationOptions,
   ) => Promise<void>;
-  loginWithCli: (forge: Forge, hostname: Hostname) => Promise<void>;
+  loginWithCli: (forge: Forge, hostname: Hostname, identity?: GitHubCliIdentity) => Promise<void>;
   loginWithPersonalAccessToken: (data: LoginPersonalAccessTokenOptions) => Promise<void>;
   logoutFromAccount: (account: Account) => void;
 }
@@ -50,30 +78,40 @@ export const useLogins = (): LoginsState => {
 
   const { removeAccountNotifications } = useNotificationActions();
 
+  const refreshNotificationsInBackground = useCallback(() => {
+    // Re-authentication can keep the same query key, so invalidate it even
+    // when the account list has not changed. The inbox handles fetching state.
+    void queryClient.invalidateQueries({ queryKey: notificationsKeys.all });
+  }, [queryClient]);
+
   /**
-   * Create (or update) an account, then refetch notifications. Re-authenticating
-   * an existing account keeps the same account identity, so the notifications
-   * query key does not change and the cache must be invalidated explicitly.
+   * Create (or update) an account before starting the notification refresh.
    */
   const createAccount = useCallback(
     async (...args: Parameters<typeof createAccountInStore>) => {
       await createAccountInStore(...args);
 
-      await queryClient.invalidateQueries({ queryKey: notificationsKeys.all });
+      refreshNotificationsInBackground();
     },
-    [createAccountInStore, queryClient],
+    [createAccountInStore, refreshNotificationsInBackground],
   );
 
   /**
    * Initiate an OAuth device-flow session for the given forge.
    */
   const loginWithDeviceFlowStart = useCallback(
-    async (forge: Forge, hostname?: Hostname, scopes?: string[], clientId?: ClientID) => {
+    async (
+      forge: Forge,
+      hostname?: Hostname,
+      scopes?: string[],
+      clientId?: ClientID,
+      options?: AuthOperationOptions,
+    ) => {
       const { deviceFlow } = getAdapter(forge);
       if (!deviceFlow) {
         throw new Error(`Device flow is not supported for forge "${forge}".`);
       }
-      return await deviceFlow.start(hostname, scopes, clientId);
+      return await deviceFlow.start(hostname, scopes, clientId, options);
     },
     [],
   );
@@ -81,19 +119,29 @@ export const useLogins = (): LoginsState => {
   /**
    * Poll for completion of an OAuth device-flow session.
    */
-  const loginWithDeviceFlowPoll = useCallback(async (forge: Forge, session: DeviceFlowSession) => {
-    const { deviceFlow } = getAdapter(forge);
-    if (!deviceFlow) {
-      throw new Error(`Device flow is not supported for forge "${forge}".`);
-    }
-    return await deviceFlow.poll(session);
-  }, []);
+  const loginWithDeviceFlowPoll = useCallback(
+    async (forge: Forge, session: DeviceFlowSession, options?: AuthOperationOptions) => {
+      const { deviceFlow } = getAdapter(forge);
+      if (!deviceFlow) {
+        throw new Error(`Device flow is not supported for forge "${forge}".`);
+      }
+      return await deviceFlow.poll(session, options);
+    },
+    [],
+  );
 
   /**
    * Finalise an OAuth device-flow session by recording the account.
    */
   const loginWithDeviceFlowComplete = useCallback(
-    async (forge: Forge, token: Token, hostname: Hostname, clientId?: ClientID) => {
+    async (
+      forge: Forge,
+      token: Token,
+      hostname: Hostname,
+      clientId?: ClientID,
+      options?: AccountCreationOptions,
+    ) => {
+      assertAuthActive(options);
       const { deviceFlow, customOAuthApp } = getAdapter(forge);
       if (!deviceFlow) {
         throw new Error(`Forge "${forge}" does not support device flow.`);
@@ -103,14 +151,21 @@ export const useLogins = (): LoginsState => {
       const method: AuthMethod =
         clientId && customOAuthApp ? customOAuthApp.authMethod : deviceFlow.authMethod;
 
-      const existingAccount = accounts.find((a) => a.hostname === hostname && a.method === method);
-      if (existingAccount) {
-        removeAccountNotifications(existingAccount);
-      }
-
-      await createAccount(method, token, hostname, forge, undefined, clientId);
+      await createAccount(method, token, hostname, forge, undefined, clientId, undefined, {
+        ...options,
+        onCommit: (replacedAccounts) => {
+          // Finish the auth budget at commit, before any background refresh.
+          options?.onCommit?.(replacedAccounts);
+          const replacedIds = new Set(replacedAccounts.map(getAccountUUID));
+          queryClient.setQueriesData<AccountNotifications[]>(
+            { queryKey: notificationsKeys.all },
+            (existing) =>
+              existing?.filter((item) => !replacedIds.has(getAccountUUID(item.account))),
+          );
+        },
+      });
     },
-    [accounts, createAccount, removeAccountNotifications],
+    [createAccount, queryClient],
   );
 
   /**
@@ -118,29 +173,44 @@ export const useLogins = (): LoginsState => {
    *
    * The token is resolved here only to fail fast while the login screen is
    * still up. Nothing persists it: the CLI is re-read for every API request, so
-   * the account carries no credential of its own.
+   * the account carries no credential of its own. The chosen CLI identity is
+   * recorded so those reads address the same account each time.
    */
   const loginWithCli = useCallback(
-    async (forge: Forge, hostname: Hostname) => {
+    async (forge: Forge, hostname: Hostname, identity?: GitHubCliIdentity) => {
       const { cliAuth } = getAdapter(forge);
       if (!cliAuth) {
         throw new Error(`CLI login is not supported for forge "${forge}".`);
       }
 
-      await cliAuth.resolveToken(hostname);
+      await cliAuth.resolveToken(hostname, identity);
 
-      const existingAccounts = useAccountsStore
-        .getState()
-        .accounts.filter(
-          (a) => a.forge === forge && a.hostname === hostname && a.method === cliAuth.authMethod,
-        );
-      await createAccountInStore(cliAuth.authMethod, '' as Token, hostname, forge);
+      const beforeLogin = useAccountsStore.getState().accounts;
+      await createAccountInStore(
+        cliAuth.authMethod,
+        '' as Token,
+        hostname,
+        forge,
+        undefined,
+        undefined,
+        identity,
+      );
 
-      existingAccounts.forEach((account) => removeAccountNotifications(account));
+      beforeLogin
+        .filter(
+          (account) =>
+            account.forge === forge &&
+            account.hostname === hostname &&
+            account.method === cliAuth.authMethod &&
+            // Unpinned accounts predate identity selection; only one can exist
+            // per host, and any CLI login replaces it.
+            (account.cliIdentity === undefined || sameCliIdentity(account.cliIdentity, identity)),
+        )
+        .forEach((account) => removeAccountNotifications(account));
 
-      await queryClient.invalidateQueries({ queryKey: notificationsKeys.all });
+      refreshNotificationsInBackground();
     },
-    [createAccountInStore, queryClient, removeAccountNotifications],
+    [createAccountInStore, refreshNotificationsInBackground, removeAccountNotifications],
   );
 
   /**

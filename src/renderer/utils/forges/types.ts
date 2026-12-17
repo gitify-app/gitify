@@ -2,6 +2,8 @@ import type { FC } from 'react';
 
 import type { OcticonProps } from '@primer/octicons-react';
 
+import type { GitHubCliIdentity } from '../../../shared/events';
+
 import type {
   Account,
   ClientID,
@@ -14,7 +16,12 @@ import type {
   Token,
   UserType,
 } from '../../types';
-import type { AuthMethod, DeviceFlowSession, PlatformType } from '../auth/types';
+import type {
+  AuthMethod,
+  AuthOperationOptions,
+  DeviceFlowSession,
+  PlatformType,
+} from '../auth/types';
 
 /**
  * Capability flags exposed by a forge adapter.
@@ -209,7 +216,7 @@ export interface ForgeAccountAdapter {
   formatNotificationUser(user: GitifyNotificationUser): string;
 
   /** Fetch the authenticated user (used during login & on refresh). */
-  fetchAuthenticatedUser(): Promise<RefreshAccountData>;
+  fetchAuthenticatedUser(options?: AuthOperationOptions): Promise<RefreshAccountData>;
 
   /**
    * Optional lifecycle hook called when the account's token rotates. Forges
@@ -222,7 +229,7 @@ export interface ForgeAccountAdapter {
    * `RawGitifyNotification[]`; `display` is populated later by the
    * orchestrator's `formatNotification` step.
    */
-  listNotifications(): Promise<RawGitifyNotification[]>;
+  listNotifications(onSsoRequired?: () => void): Promise<RawGitifyNotification[]>;
 
   markThreadAsRead(threadId: string): Promise<void>;
   markThreadAsDone(threadId: string): Promise<void>;
@@ -280,9 +287,12 @@ export interface ForgeAccountOperations {
     unsubscribeThread(account: Account): boolean;
   };
   formatNotificationUser(account: Account, user: GitifyNotificationUser): string;
-  fetchAuthenticatedUser(account: Account): Promise<RefreshAccountData>;
+  fetchAuthenticatedUser(
+    account: Account,
+    options?: AuthOperationOptions,
+  ): Promise<RefreshAccountData>;
   onAccountTokenChange?(account: Account): void;
-  listNotifications(account: Account): Promise<RawGitifyNotification[]>;
+  listNotifications(account: Account, onSsoRequired?: () => void): Promise<RawGitifyNotification[]>;
   markThreadAsRead(account: Account, threadId: string): Promise<void>;
   markThreadAsDone(account: Account, threadId: string): Promise<void>;
   unsubscribeThread(account: Account, threadId: string): Promise<void>;
@@ -328,9 +338,14 @@ export interface DeviceFlowSupport {
    * `clientId` authorizes the user's own OAuth app instead of Gitify's
    * preconfigured one; when omitted the forge's built-in app is used.
    */
-  start(hostname?: Hostname, scopes?: string[], clientId?: ClientID): Promise<DeviceFlowSession>;
+  start(
+    hostname?: Hostname,
+    scopes?: string[],
+    clientId?: ClientID,
+    options?: AuthOperationOptions,
+  ): Promise<DeviceFlowSession>;
   /** Poll for completion; resolves to a token when granted. */
-  poll(session: DeviceFlowSession): Promise<Token | null>;
+  poll(session: DeviceFlowSession, options?: AuthOperationOptions): Promise<Token | null>;
   /**
    * Describe a start failure in user-facing terms, or return `undefined` when
    * the caller should report a generic failure instead.
@@ -354,17 +369,51 @@ export interface CustomOAuthAppSupport {
 }
 
 /**
+ * One identity a local CLI can supply a credential for. `active` mirrors the
+ * CLI's own notion of the identity it currently treats as active.
+ */
+export interface CliAccountChoice {
+  identity: GitHubCliIdentity;
+  active: boolean;
+}
+
+/** Why a local CLI could not list its identities for a host. */
+export type CliAccountsError =
+  | 'CLI_NOT_FOUND'
+  | 'CLI_NOT_AUTHENTICATED'
+  | 'CLI_UNSUPPORTED'
+  | 'CLI_TIMED_OUT'
+  | 'CLI_FAILED';
+
+/**
+ * Result of listing a local CLI's identities for a host. An empty list is a
+ * normal answer, not an error.
+ */
+export type CliAccountsResult =
+  | { accounts: CliAccountChoice[]; error?: never; detail?: never }
+  | { accounts?: never; error: CliAccountsError; detail?: string };
+
+/**
  * Local-CLI credential capability bundle. Present only on forges whose
  * official CLI stores a token Gitify can reuse (GitHub's `gh` today).
  */
 export interface CliAuthSupport {
   /** Auth method recorded on accounts created from the CLI's credential. */
   authMethod: AuthMethod;
+  /** List the identities the CLI holds for `hostname`. */
+  listAccounts(hostname: Hostname): Promise<CliAccountsResult>;
   /**
    * Read the token the CLI holds for `hostname`.
    *
+   * @param hostname - Host to read a token for.
+   * @param identity - Identity to address; omitted for the CLI's active account.
    * @throws With a user-facing message when the CLI is absent, is not logged
-   *         in to the host, or failed.
+   *         in to the host or identity, or failed.
    */
-  resolveToken(hostname: Hostname): Promise<Token>;
+  resolveToken(hostname: Hostname, identity?: GitHubCliIdentity): Promise<Token>;
+  /**
+   * Map a resolved GitHub login onto one of the host's CLI identities. Used to
+   * pin accounts created before identities were recorded.
+   */
+  identify?(hostname: Hostname, login: string): Promise<GitHubCliIdentity | undefined>;
 }

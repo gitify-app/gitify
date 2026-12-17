@@ -8,7 +8,7 @@ import { useSettingsStore } from '../../stores';
 
 import { rendererLogInfo } from '../../utils/core/logger';
 
-export function SettingsReset() {
+export function SettingsReset({ disabled = false }: Readonly<{ disabled?: boolean }>) {
   const { t } = useTranslation();
   const resetSettings = useSettingsStore((s) => s.reset);
 
@@ -39,6 +39,7 @@ export function SettingsReset() {
       <Button
         className="w-[200px]"
         data-testid="settings-reset"
+        disabled={disabled}
         onClick={handleReset}
         variant="danger"
       >

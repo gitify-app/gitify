@@ -1,8 +1,11 @@
+import { RequestError } from '@octokit/request-error';
+
 import { Constants } from '../../../constants';
 
 import useSettingsStore from '../../../stores/useSettingsStore';
 
 import type { Account, Link, RawGitifyNotification } from '../../../types';
+import type { AuthOperationOptions } from '../../auth/types';
 import type {
   GetCommitCommentResponse,
   GetCommitResponse,
@@ -13,6 +16,8 @@ import type {
   MarkNotificationThreadAsReadResponse,
 } from './types';
 
+import { rethrowListError } from '../../api/errors';
+import { assertAuthActive } from '../../auth/lifecycle';
 import { reportServerPollInterval } from '../../notifications/pollInterval';
 import { getGitHubCapabilities } from './capabilities';
 import {
@@ -32,18 +37,46 @@ import { performGraphQLRequestString } from './request';
 import { getNumberFromUrl } from './utils';
 
 /**
+ * Maximum number of notifications GitHub returns per REST page for
+ * `listNotificationsForAuthenticatedUser`. The endpoint silently clamps
+ * `per_page` to this value, so requesting more has no effect. It is exported
+ * because a full page of notifications is also one merged enrichment batch
+ * (see `enrich.ts`).
+ */
+export const GITHUB_API_PAGE_SIZE = 50;
+
+/**
  * Fetch details of the currently authenticated GitHub user.
  *
  * Always fetches fresh data without caching to ensure up-to-date user info.
  */
-export async function fetchAuthenticatedUserDetails(account: Account) {
-  const octokit = await createOctokitClientUncached(account, 'rest');
+export async function fetchAuthenticatedUserDetails(
+  account: Account,
+  options?: AuthOperationOptions,
+) {
+  assertAuthActive(options);
+  const octokit = options
+    ? await createOctokitClientUncached(account, 'rest', options)
+    : await createOctokitClientUncached(account, 'rest');
+  assertAuthActive(options);
 
-  return await octokit.rest.users.getAuthenticated({
+  const response = await octokit.rest.users.getAuthenticated({
     headers: {
       'Cache-Control': 'no-cache', // Prevent caching
     },
+    request: { signal: options?.signal },
   });
+  assertAuthActive(options);
+  return response;
+}
+
+// Read only the directive. Organization IDs and authorization URLs from the
+// server are neither persisted nor used as link targets.
+function ssoDirective(headers: Record<string, unknown> | undefined) {
+  const value = Object.entries(headers ?? {}).find(
+    ([name]) => name.toLowerCase() === 'x-github-sso',
+  )?.[1];
+  return typeof value === 'string' ? value.split(';', 1)[0].trim().toLowerCase() : undefined;
 }
 
 /**
@@ -57,43 +90,54 @@ export async function fetchAuthenticatedUserDetails(account: Account) {
  */
 export async function listNotificationsForAuthenticatedUser(
   account: Account,
+  onSsoRequired?: () => void,
 ): Promise<ListNotificationsForAuthenticatedUserResponse> {
   const settings = useSettingsStore.getState();
   const octokit = await createOctokitClient(account, 'rest');
-
-  if (settings.fetchAllNotifications) {
-    // Fetch all pages using Octokit's pagination
-    return await octokit.paginate(
-      octokit.rest.activity.listNotificationsForAuthenticatedUser,
-      {
-        participating: settings.participating,
-        all: settings.fetchReadNotifications,
-        per_page: 100,
-        headers: {
-          'Cache-Control': 'no-cache', // Prevent caching
-        },
-      },
-      (response) => {
-        reportServerPollInterval(account, Number(response.headers['x-poll-interval']));
-
-        return response.data;
-      },
-    );
-  }
-
-  // Single page request
-  const response = await octokit.rest.activity.listNotificationsForAuthenticatedUser({
+  const params = {
     participating: settings.participating,
     all: settings.fetchReadNotifications,
-    per_page: 100,
+    per_page: GITHUB_API_PAGE_SIZE,
     headers: {
-      'Cache-Control': 'no-cache', // Prevent caching
+      'Cache-Control': 'no-cache',
     },
-  });
+  };
+  const isPat = account.method === 'Personal Access Token';
+  let receivedPage = false;
+  const reportPage = (headers: Record<string, unknown>) => {
+    receivedPage = true;
+    reportServerPollInterval(account, Number(headers['x-poll-interval']));
+    if (isPat && ssoDirective(headers) === 'partial-results') {
+      onSsoRequired?.();
+    }
+  };
 
-  reportServerPollInterval(account, Number(response.headers['x-poll-interval']));
+  try {
+    if (settings.fetchAllNotifications) {
+      return await octokit.paginate(
+        octokit.rest.activity.listNotificationsForAuthenticatedUser,
+        params,
+        (response) => {
+          reportPage(response.headers);
+          return response.data;
+        },
+      );
+    }
 
-  return response.data;
+    const response = await octokit.rest.activity.listNotificationsForAuthenticatedUser(params);
+    reportPage(response.headers);
+    return response.data;
+  } catch (error) {
+    if (
+      isPat &&
+      error instanceof RequestError &&
+      error.status === 403 &&
+      ssoDirective(error.response?.headers) === 'required'
+    ) {
+      onSsoRequired?.();
+    }
+    rethrowListError(error, receivedPage);
+  }
 }
 
 /**

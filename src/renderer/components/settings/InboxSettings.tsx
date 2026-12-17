@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 
 import {
   CheckIcon,
@@ -23,6 +23,7 @@ import {
 import { Banner, Button, ButtonGroup, IconButton, Stack, Text } from '@primer/react';
 
 import { formatDuration } from 'date-fns/formatDuration';
+import { zhCN, enUS } from 'date-fns/locale';
 import { millisecondsToMinutes } from 'date-fns/millisecondsToMinutes';
 
 import { APPLICATION } from '../../../shared/constants';
@@ -46,7 +47,7 @@ import { SettingsToggle } from './controls/SettingsToggle';
 import { SettingsGroupHeading } from './SettingsGroupHeading';
 
 export function InboxSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
 
   // Account store values
@@ -68,6 +69,7 @@ export function InboxSettings() {
   const showPills = useSettingsStore((s) => s.showPills);
   const showNumber = useSettingsStore((s) => s.showNumber);
   const groupBy = useSettingsStore((s) => s.groupBy);
+  const stickyRepositoryHeaders = useSettingsStore((s) => s.stickyRepositoryHeaders);
   const showAccountHeader = useSettingsStore((s) => s.showAccountHeader);
   const wrapNotificationTitle = useSettingsStore((s) => s.wrapNotificationTitle);
   const markAsDoneOnOpen = useSettingsStore((s) => s.markAsDoneOnOpen);
@@ -121,9 +123,12 @@ export function InboxSettings() {
                 size="small"
                 tabIndex={-1}
               >
-                {formatDuration({
-                  minutes: millisecondsToMinutes(fetchInterval),
-                })}
+                {formatDuration(
+                  {
+                    minutes: millisecondsToMinutes(fetchInterval),
+                  },
+                  { locale: i18n.language === 'zh-Hans' ? zhCN : enUS },
+                )}
               </Button>
 
               <IconButton
@@ -256,6 +261,18 @@ export function InboxSettings() {
               </Stack>
             }
             value={groupBy}
+          />
+
+          <SettingsToggle
+            checked={stickyRepositoryHeaders}
+            label={t('settings.inbox.sticky_repository_headers', 'Sticky repository headers')}
+            name="stickyRepositoryHeaders"
+            onChange={() => toggleSetting('stickyRepositoryHeaders')}
+            tooltip={t(
+              'settings.inbox.sticky_repository_headers_help',
+              'Keep the current repository header at the top of the inbox as you scroll.',
+            )}
+            visible={groupBy === GroupBy.REPOSITORY}
           />
 
           <SettingsToggle

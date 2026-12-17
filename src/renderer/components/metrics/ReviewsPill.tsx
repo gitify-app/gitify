@@ -1,7 +1,11 @@
+import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { CommentIcon, EyeIcon } from '@primer/octicons-react';
 
 import { type GitifyPullRequestReviewer, type GitifyReviewDecision, IconColor } from '../../types';
 
+import i18n from '../../i18n';
 import { getPullRequestReviewIcon, type PullRequestReviewGroup } from '../../utils/ui/icons';
 import { MetricPill } from './MetricPill';
 
@@ -10,11 +14,19 @@ export interface ReviewsPillProps {
   reviewDecision?: GitifyReviewDecision;
 }
 
-export function ReviewsPill({ reviewers, reviewDecision }: Readonly<ReviewsPillProps>) {
+/**
+ * Review metrics can produce several pills (review required, one per review
+ * state, and unresolved threads). Exposed separately from the component so the
+ * metric strip can treat each pill as an independent overflow unit.
+ */
+export function buildReviewPills({
+  reviewers,
+  reviewDecision,
+}: Readonly<ReviewsPillProps>): ReactElement[] {
   const isReviewRequired = reviewDecision === 'REVIEW_REQUIRED';
 
   if (!reviewers.length && !isReviewRequired) {
-    return null;
+    return [];
   }
 
   const reviewGroups = getReviewGroups(reviewers);
@@ -29,51 +41,66 @@ export function ReviewsPill({ reviewers, reviewDecision }: Readonly<ReviewsPillP
   );
   const unresolvedThreadTotal = threadTotal - resolvedThreadTotal;
 
-  return (
-    <>
-      {isReviewRequired ? (
-        <MetricPill
-          ariaLabel="Review required"
-          color={IconColor.YELLOW}
-          contents="Review required"
-          icon={EyeIcon}
-        />
-      ) : null}
+  const pills: ReactElement[] = [];
 
-      {reviewGroups.map((review) => {
-        if (review.state === 'COMMENTED') {
-          return null;
-        }
+  if (isReviewRequired) {
+    pills.push(
+      <MetricPill
+        ariaLabel={i18n.t('metrics.review_required', 'Review required')}
+        color={IconColor.YELLOW}
+        contents={i18n.t('metrics.review_required', 'Review required')}
+        icon={EyeIcon}
+        key="review-required"
+      />,
+    );
+  }
 
-        const icon = getPullRequestReviewIcon(review);
+  for (const review of reviewGroups) {
+    if (review.state === 'COMMENTED') {
+      continue;
+    }
 
-        if (!icon) {
-          return null;
-        }
+    const icon = getPullRequestReviewIcon(review);
 
-        return (
-          <MetricPill
-            ariaLabel={icon.description}
-            color={icon.color}
-            contents={icon.description}
-            icon={icon.type}
-            key={review.state}
-            metric={review.users.length}
-          />
-        );
-      })}
+    if (!icon) {
+      continue;
+    }
 
-      {threadTotal ? (
-        <MetricPill
-          ariaLabel={`Review threads: ${resolvedThreadTotal} of ${threadTotal} resolved`}
-          color={unresolvedThreadTotal ? IconColor.YELLOW : IconColor.GREEN}
-          contents={formatReviewThreadDescription(reviewersWithThreads)}
-          icon={CommentIcon}
-          metric={`${resolvedThreadTotal}/${threadTotal}`}
-        />
-      ) : null}
-    </>
-  );
+    pills.push(
+      <MetricPill
+        ariaLabel={icon.description}
+        color={icon.color}
+        contents={icon.description}
+        icon={icon.type}
+        key={`review-${review.state}`}
+        metric={review.users.length}
+      />,
+    );
+  }
+
+  if (threadTotal) {
+    pills.push(
+      <MetricPill
+        ariaLabel={i18n.t(
+          'metrics.review_threads',
+          'Review threads: {{resolved}} of {{total}} resolved',
+          { resolved: resolvedThreadTotal, total: threadTotal },
+        )}
+        color={unresolvedThreadTotal ? IconColor.YELLOW : IconColor.GREEN}
+        contents={formatReviewThreadDescription(reviewersWithThreads)}
+        icon={CommentIcon}
+        key="review-threads"
+        metric={`${resolvedThreadTotal}/${threadTotal}`}
+      />,
+    );
+  }
+
+  return pills;
+}
+
+export function ReviewsPill({ reviewers, reviewDecision }: Readonly<ReviewsPillProps>) {
+  useTranslation();
+  return <>{buildReviewPills({ reviewers, reviewDecision })}</>;
 }
 
 function getReviewGroups(reviewers: GitifyPullRequestReviewer[]): PullRequestReviewGroup[] {
@@ -93,6 +120,15 @@ function getReviewGroups(reviewers: GitifyPullRequestReviewer[]): PullRequestRev
 function formatReviewThreadDescription(reviewers: GitifyPullRequestReviewer[]): string {
   return reviewers
     .toSorted((a, b) => a.user.localeCompare(b.user))
-    .map(({ user, threads }) => `${user}: ${threads.resolved}/${threads.total} resolved`)
+    .map(({ user, threads }) =>
+      i18n.t('metrics.user_threads', '{{user}}: {{resolved}}/{{total}} resolved', {
+        user:
+          user === 'Unknown reviewer'
+            ? i18n.t('metrics.unknown_reviewer', 'Unknown reviewer')
+            : user,
+        resolved: threads.resolved,
+        total: threads.total,
+      }),
+    )
     .join(' · ');
 }

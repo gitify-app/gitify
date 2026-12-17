@@ -1,7 +1,10 @@
+import { RequestError } from '@octokit/request-error';
+
 import type { ExecutionResult } from 'graphql';
 
 import {
   mockGitHubCloudAccount,
+  mockGitifyOAuthAppAccount,
   mockGitHubEnterpriseServerAccount,
 } from '../../../__mocks__/account-mocks';
 import {
@@ -9,15 +12,17 @@ import {
   mockPartialGitifyNotification,
 } from '../../../__mocks__/notifications-mocks';
 
-import { useSettingsStore } from '../../../stores';
+import { useAccountsStore, useSettingsStore } from '../../../stores';
 
 import type { Link } from '../../../types';
 
+import { getAllNotifications } from '../../notifications/notifications';
 import {
   clearServerPollIntervals,
   computeRefetchIntervalMs,
 } from '../../notifications/pollInterval';
 import {
+  GITHUB_API_PAGE_SIZE,
   fetchAuthenticatedUserDetails,
   fetchDiscussionByNumber,
   fetchIssueByNumber,
@@ -130,6 +135,69 @@ describe('renderer/utils/forges/github/client.ts', () => {
   });
 
   describe('listNotificationsForAuthenticatedUser', () => {
+    describe('organization SSO', () => {
+      const partial = { 'X-GitHub-SSO': ' Partial-Results ; organizations=12,34' };
+      const list = mockOctokit.rest.activity.listNotificationsForAuthenticatedUser;
+
+      beforeEach(() => {
+        useAccountsStore.setState({ accounts: [mockGitHubCloudAccount] });
+        useSettingsStore.setState({ fetchAllNotifications: false });
+      });
+
+      it('reports partial access only for affected PATs and clears it on a clean poll', async () => {
+        useAccountsStore.setState({
+          accounts: [
+            mockGitHubCloudAccount,
+            mockGitHubEnterpriseServerAccount,
+            mockGitifyOAuthAppAccount,
+          ],
+        });
+        list
+          .mockResolvedValueOnce({ data: [], headers: partial })
+          .mockResolvedValueOnce({ data: [], headers: { 'x-github-sso': 'not-partial-results' } })
+          .mockResolvedValueOnce({ data: [], headers: partial });
+
+        const results = await getAllNotifications();
+        expect(results.map((group) => !!group.ssoRequired)).toEqual([true, false, false]);
+        expect(results[0].error).toBeNull();
+        expect((await getAllNotifications()).some((group) => group.ssoRequired)).toBe(false);
+        expect(list).toHaveBeenCalledTimes(6);
+      });
+
+      it('retains a warning from a middle page even when the last page is clean', async () => {
+        useSettingsStore.setState({ fetchAllNotifications: true });
+        mockOctokit.paginate.mockImplementationOnce(async (_endpoint, _params, mapPage) =>
+          [{}, partial, {}].flatMap((headers) => mapPage({ data: [], headers })),
+        );
+
+        const [result] = await getAllNotifications();
+        expect(result.ssoRequired).toBe(true);
+        expect(result.error).toBeNull();
+        expect(mockOctokit.paginate).toHaveBeenCalledTimes(1);
+        expect(list).not.toHaveBeenCalled();
+      });
+
+      it.each([true, false])(
+        'keeps the original 403 with SSO guidance (paginated %s)',
+        async (paginated) => {
+          useSettingsStore.setState({ fetchAllNotifications: paginated });
+          const url = 'https://api.github.com/notifications';
+          const headers = { 'x-github-sso': 'required; url=https://untrusted.invalid/' };
+          const error = new RequestError('Forbidden', 403, {
+            request: { method: 'GET', url, headers: {} },
+            response: { status: 403, url, headers, data: {} },
+          });
+          (paginated ? mockOctokit.paginate : list).mockRejectedValueOnce(error);
+
+          const [result] = await getAllNotifications();
+          expect(result.ssoRequired).toBe(true);
+          expect(result.error?.type).toBe('ACTION_FORBIDDEN');
+          expect(result.transportFailure).toBe(false);
+          expect(window.gitify.openExternalLink).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     it('lists only participating notifications for user', async () => {
       useSettingsStore.setState({
         participating: true,
@@ -143,7 +211,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
       expect(mockOctokit.rest.activity.listNotificationsForAuthenticatedUser).toHaveBeenCalledWith({
         participating: true,
         all: false,
-        per_page: 100,
+        per_page: GITHUB_API_PAGE_SIZE,
         headers: {
           'Cache-Control': 'no-cache',
         },
@@ -163,7 +231,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
       expect(mockOctokit.rest.activity.listNotificationsForAuthenticatedUser).toHaveBeenCalledWith({
         participating: false,
         all: false,
-        per_page: 100,
+        per_page: GITHUB_API_PAGE_SIZE,
         headers: {
           'Cache-Control': 'no-cache',
         },
@@ -183,7 +251,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
       expect(mockOctokit.rest.activity.listNotificationsForAuthenticatedUser).toHaveBeenCalledWith({
         participating: false,
         all: true,
-        per_page: 100,
+        per_page: GITHUB_API_PAGE_SIZE,
         headers: {
           'Cache-Control': 'no-cache',
         },
@@ -205,7 +273,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
         {
           participating: false,
           all: false,
-          per_page: 100,
+          per_page: GITHUB_API_PAGE_SIZE,
           headers: {
             'Cache-Control': 'no-cache',
           },
@@ -394,6 +462,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
     expect(query).toContain('parent');
     expect(query).toContain('subIssuesSummary');
     expect(query).toContain('issueFieldValues');
+    expect(query).toContain('category');
     expect(query).not.toContain('@gated');
   });
 
@@ -422,6 +491,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
       expect(query.includes('parent')).toBe(subIssues);
       expect(query.includes('issueFieldValues')).toBe(issueFields);
       expect(query.includes('$firstIssueFieldValues')).toBe(issueFields);
+      expect(query.includes('category')).toBe(false);
       expect(query).not.toContain('@gated');
     },
   );
@@ -551,6 +621,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
       expect(query).toContain('issueFieldValues');
       expect(query).toContain('parent');
       expect(query).toContain('subIssuesSummary');
+      expect(query).toContain('category');
       expect(query).not.toContain('@gated');
     });
 
@@ -577,6 +648,7 @@ describe('renderer/utils/forges/github/client.ts', () => {
       expect(query).not.toContain('$firstIssueFieldValues');
       expect(query).not.toContain('parent');
       expect(query).not.toContain('subIssuesSummary');
+      expect(query).not.toContain('category');
       expect(query).not.toContain('@gated');
       expect(query).toContain('FetchMergedNotifications');
       expect(variables).not.toHaveProperty('includeStackEntry');

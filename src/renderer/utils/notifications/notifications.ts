@@ -1,14 +1,9 @@
 import useAccountsStore from '../../stores/useAccountsStore';
 import useSettingsStore from '../../stores/useSettingsStore';
 
-import type {
-  Account,
-  AccountNotifications,
-  GitifySubject,
-  RawGitifyNotification,
-} from '../../types';
+import type { AccountNotifications, GitifySubject, RawGitifyNotification } from '../../types';
 
-import { determineFailureType } from '../api/errors';
+import { determineFailureType, isFetchFailure, NotificationPageError } from '../api/errors';
 import { getAccountUUID } from '../auth/utils';
 import { rendererLogError, toError } from '../core/logger';
 import { getAccountAdapter, getAdapter } from '../forges/registry';
@@ -39,11 +34,57 @@ export function getUnreadNotificationCount(accountNotifications: AccountNotifica
   );
 }
 
-function getNotifications(accounts: Account[]) {
-  return accounts.map((account) => {
+/**
+ * A completed review disappears from the open requests on the PR. Keep its
+ * last known type only while the same thread still reports a review request.
+ */
+export function carryForwardReviewRequestTypes(
+  previous: AccountNotifications[] | undefined,
+  next: AccountNotifications[],
+): AccountNotifications[] {
+  if (!previous?.length) {
+    return next;
+  }
+
+  const byAccount = new Map(previous.map((group) => [getAccountUUID(group.account), group]));
+
+  return next.map((group) => {
+    const prior = byAccount.get(getAccountUUID(group.account));
+    if (!prior) {
+      return group;
+    }
+
+    const requests = new Map(prior.reviewRequestsBeforeError);
+    for (const { id, reason, subject } of prior.notifications) {
+      if (reason.code === 'review_requested' && subject.reviewRequested?.length) {
+        requests.set(id, subject.reviewRequested);
+      }
+    }
+
+    if (!requests.size) {
+      return group;
+    }
+
+    // Only a successful list can tell us that a thread has disappeared.
+    if (group.error) {
+      return { ...group, reviewRequestsBeforeError: [...requests] };
+    }
+
     return {
-      account,
-      notifications: getAccountAdapter(account).listNotifications(),
+      ...group,
+      notifications: group.notifications.map((notification) => {
+        const { id, reason, subject } = notification;
+        const reviewRequested = requests.get(id);
+        if (
+          reason.code !== 'review_requested' ||
+          subject.reviewRequested?.length ||
+          !reviewRequested
+        ) {
+          return notification;
+        }
+
+        return { ...notification, subject: { ...subject, reviewRequested } };
+      }),
     };
   });
 }
@@ -64,50 +105,63 @@ function getNotifications(accounts: Account[]) {
  *
  * @returns A promise that resolves to an array of account notifications.
  */
-export async function getAllNotifications(): Promise<AccountNotifications[]> {
+export async function getAllNotifications({ retrying = false } = {}): Promise<
+  AccountNotifications[]
+> {
   const accountNotifications: AccountNotifications[] = await Promise.all(
-    getNotifications(useAccountsStore.getState().accounts)
-      .filter((response) => !!response)
-      .map(async (accountNotifications) => {
-        try {
-          const notifications: RawGitifyNotification[] = await accountNotifications.notifications;
+    useAccountsStore.getState().accounts.map(async (account) => {
+      // Keep warnings local to this poll, even if a later page fails.
+      let ssoRequired = false;
+      try {
+        const notifications = await getAccountAdapter(account).listNotifications(() => {
+          ssoRequired = true;
+        });
 
-          // All notifications are cached unfiltered; filtering happens in the
-          // notifications query `select` so filter changes apply instantly
-          // without refetching. Enrichment is limited to notifications that
-          // pass the current base filters to bound API usage - notifications
-          // hidden by an active filter are enriched on a later poll once they
-          // become visible.
-          const baseFiltered = filterBaseNotifications(notifications);
+        // All notifications are cached unfiltered; filtering happens in the
+        // notifications query `select` so filter changes apply instantly
+        // without refetching. Enrichment is limited to notifications that
+        // pass the current base filters to bound API usage - notifications
+        // hidden by an active filter are enriched on a later poll once they
+        // become visible.
+        const baseFiltered = filterBaseNotifications(notifications);
 
-          const enriched = await enrichNotifications(baseFiltered);
-          const enrichedById = new Map(
-            enriched.map((notification) => [notification.id, notification]),
-          );
+        const enriched = await enrichNotifications(baseFiltered);
+        const enrichedById = new Map(
+          enriched.map((notification) => [notification.id, notification]),
+        );
 
-          const formatted = notifications.map((notification) =>
-            formatNotification(enrichedById.get(notification.id) ?? notification),
-          );
+        const formatted = notifications.map((notification) =>
+          formatNotification(enrichedById.get(notification.id) ?? notification),
+        );
 
-          return {
-            account: accountNotifications.account,
-            notifications: formatted,
-            error: null,
-          };
-        } catch (err) {
+        return {
+          account,
+          ssoRequired,
+          notifications: formatted,
+          error: null,
+        };
+      } catch (err) {
+        const partial = err instanceof NotificationPageError;
+        const error = toError(partial ? err.cause : err);
+        const transportFailure = !partial && isFetchFailure(error);
+        // Log the initial outage without repeating it on each short poll.
+        if (!retrying || !transportFailure) {
           rendererLogError(
             'getAllNotifications',
             'error occurred while fetching account notifications',
-            toError(err),
+            error,
           );
-
-          return {
-            account: accountNotifications.account,
-            notifications: [],
-            error: determineFailureType(toError(err)),
-          };
         }
-      }),
+
+        return {
+          account,
+          ssoRequired,
+          notifications: [],
+          error: determineFailureType(error),
+          transportFailure,
+        };
+      }
+    }),
   );
 
   // Set the order property for the notifications

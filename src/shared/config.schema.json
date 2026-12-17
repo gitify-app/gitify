@@ -1,0 +1,359 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Gitify configuration",
+  "description": "Portable Gitify preferences. Omit a setting to use its default. Accounts and credentials stay local.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional schema reference for editors."
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "type": "string",
+          "enum": ["en", "zh-Hans"],
+          "description": "Language for the app and native menus. Omit to use the system language."
+        },
+        "designLanguage": {
+          "type": "string",
+          "enum": ["classic", "glass"],
+          "default": "classic",
+          "description": "Visual style for the window and controls."
+        },
+        "theme": {
+          "type": "string",
+          "enum": [
+            "SYSTEM",
+            "LIGHT",
+            "LIGHT_COLORBLIND",
+            "LIGHT_TRITANOPIA",
+            "DARK",
+            "DARK_COLORBLIND",
+            "DARK_TRITANOPIA",
+            "DARK_DIMMED"
+          ],
+          "default": "SYSTEM",
+          "description": "Color scheme. SYSTEM follows the operating system."
+        },
+        "increaseContrast": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use a high-contrast color scheme with Classic."
+        },
+        "showStatusIconColors": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show colored status icons with Glass."
+        },
+        "zoomPercentage": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 120,
+          "default": 100,
+          "description": "Window zoom percentage. 100 is the original size."
+        },
+        "showAccountHeader": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show account details and quick links above the inbox."
+        },
+        "wrapNotificationTitle": {
+          "type": "boolean",
+          "default": false,
+          "description": "Wrap long notification titles onto multiple lines."
+        },
+        "groupBy": {
+          "type": "string",
+          "enum": ["REPOSITORY", "DATE"],
+          "default": "REPOSITORY",
+          "description": "Group notifications by repository or show them chronologically."
+        },
+        "stickyRepositoryHeaders": {
+          "type": "boolean",
+          "default": true,
+          "description": "Keep the current repository header visible while scrolling notifications grouped by repository."
+        },
+        "fetchInterval": {
+          "type": "integer",
+          "minimum": 60000,
+          "maximum": 3600000,
+          "multipleOf": 60000,
+          "default": 60000,
+          "description": "Polling interval in milliseconds, in whole minutes from 1 to 60."
+        },
+        "fetchAllNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Fetch every page of the inbox. Disable to fetch only the first page."
+        },
+        "detailedNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Fetch extra details for metrics and advanced filters. This uses additional API requests."
+        },
+        "showPills": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show metrics on detailed notifications."
+        },
+        "showNumber": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show item numbers or abbreviated commit identifiers."
+        },
+        "participating": {
+          "type": "boolean",
+          "default": false,
+          "description": "Limit GitHub notifications to threads you participate in."
+        },
+        "fetchReadNotifications": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include read and done notifications."
+        },
+        "markAsDoneOnOpen": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mark notifications as done when opened on supported GitHub hosts."
+        },
+        "markAsDoneOnUnsubscribe": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mark notifications as done when unsubscribing on supported GitHub hosts."
+        },
+        "delayNotificationState": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep notifications in the inbox after an action until the next refresh."
+        },
+        "showNotificationsCountInTray": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the unread count in the tray on macOS and Linux."
+        },
+        "useUnreadActiveIcon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Highlight the tray icon when notifications are unread."
+        },
+        "trayIconAppearance": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "default": "auto",
+          "description": "Idle tray icon color, independent of the window theme."
+        },
+        "openLinks": {
+          "type": "string",
+          "enum": ["FOREGROUND", "BACKGROUND"],
+          "default": "FOREGROUND",
+          "description": "Choose whether opening a link activates the browser."
+        },
+        "keyboardShortcut": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the global shortcut to toggle the Gitify window."
+        },
+        "openGitifyShortcut": {
+          "type": "string",
+          "pattern": "^CommandOrControl\\+(?:Shift\\+)?(?:Alt\\+)?(?:[A-Z0-9=\\[\\]\\\\;',./`-]|Space|Tab|F(?:[1-9]|1[0-9]|2[0-4]))$",
+          "default": "CommandOrControl+Shift+G",
+          "description": "CommandOrControl, optional Shift then Alt, and a letter, digit, punctuation key, Space, Tab or F1–F24. Separate keys with +."
+        },
+        "showNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show desktop notifications for new unread items."
+        },
+        "playSound": {
+          "type": "boolean",
+          "default": true,
+          "description": "Play the notification sound."
+        },
+        "notificationVolume": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100,
+          "default": 20,
+          "description": "Notification sound volume as a percentage."
+        },
+        "openAtStartup": {
+          "type": "boolean",
+          "default": false,
+          "description": "Launch Gitify when you sign in to the operating system."
+        },
+        "keepWindowOnBlur": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep the window open when it loses focus."
+        },
+        "automaticUpdates": {
+          "type": "string",
+          "enum": ["default", "enabled", "disabled"],
+          "default": "default",
+          "description": "Use installation-specific update behavior or explicitly enable or disable automatic updates."
+        },
+        "showUpdateNotifications": {
+          "type": "boolean",
+          "default": true,
+          "description": "Notify when an application update is ready."
+        },
+        "useX11Backend": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use X11 or XWayland on Linux. Restart Gitify to apply changes."
+        }
+      }
+    },
+    "filters": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Leave a group empty to apply no restriction. Values within a group are alternatives.",
+      "properties": {
+        "includeSearchTokens": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/searchTokens"
+            }
+          ],
+          "default": [],
+          "description": "Match at least one token per qualifier. Author and commenter require detailed notifications."
+        },
+        "excludeSearchTokens": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/searchTokens"
+            }
+          ],
+          "default": [],
+          "description": "Exclude notifications matching any token. Author and commenter require detailed notifications."
+        },
+        "userTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["User", "Bot", "Organization", "other"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Author types. Requires detailed notifications."
+        },
+        "subjectTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "AgentSessionThread",
+              "BitbucketNotification",
+              "CheckSuite",
+              "Commit",
+              "Discussion",
+              "GitLabTodo",
+              "Issue",
+              "PullRequest",
+              "Release",
+              "RepositoryAdvisory",
+              "RepositoryDependabotAlertsThread",
+              "RepositoryInvitation",
+              "RepositoryVulnerabilityAlert",
+              "WorkflowRun",
+              "other"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Kinds of items in the inbox."
+        },
+        "states": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["open", "closed", "merged", "draft", "other"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Item states. Requires detailed notifications."
+        },
+        "issueStatuses": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "backlog",
+              "todo",
+              "in_progress",
+              "in_review",
+              "done",
+              "not_planned",
+              "duplicate",
+              "other"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "GitHub issue workflow statuses. Requires detailed notifications."
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "agent_session_finished",
+              "approval_requested",
+              "assign",
+              "author",
+              "ci_activity",
+              "comment",
+              "invitation",
+              "manual",
+              "member_feature_requested",
+              "mention",
+              "review_requested",
+              "security_advisory_credit",
+              "security_alert",
+              "state_change",
+              "subscribed",
+              "team_mention",
+              "other"
+            ]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Reasons for receiving notifications."
+        },
+        "reviewRequestTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["direct", "team", "other"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "How the review was requested. Requires detailed notifications."
+        }
+      }
+    }
+  },
+  "definitions": {
+    "searchTokens": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?:author|commenter|org|repo|title):[^\\s\\u0000-\\u001f\\u007f]+$",
+        "description": "A lowercase qualifier followed by a colon and one nonblank word.",
+        "examples": [
+          "org:gitify-app",
+          "repo:gitify-app/gitify",
+          "author:octocat",
+          "commenter:octocat",
+          "title:release"
+        ]
+      },
+      "uniqueItems": true
+    }
+  }
+}

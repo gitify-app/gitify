@@ -8,6 +8,24 @@ import type { GitifyError } from '../../types';
 import { getErrorDetails } from '../core/errors';
 import { rendererLogError } from '../core/logger';
 
+// A later page failed after the forge responded. Retrying the whole list
+// could violate the poll interval returned with the first page.
+export class NotificationPageError extends Error {}
+
+export function rethrowListError(error: unknown, receivedPage: boolean): never {
+  if (receivedPage && error instanceof Error && isFetchFailure(error)) {
+    throw new NotificationPageError('Could not fetch the next notification page', { cause: error });
+  }
+  throw error;
+}
+
+// Chromium rejects fetch with this TypeError. Octokit wraps the same error
+// in a synthetic 500, indistinguishable by status alone from an HTTP 500.
+export function isFetchFailure(error: Error): boolean {
+  const cause = error instanceof RequestError && !error.response ? error.cause : error;
+  return cause instanceof TypeError && cause.message === 'Failed to fetch';
+}
+
 /**
  * Determine the failure type based on an error.
  * Handles Octokit RequestError (REST), GraphqlResponseError (GraphQL), and generic Error.

@@ -2,13 +2,12 @@ import { app, nativeTheme, powerMonitor, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
-import { logInfo } from '../../shared/logger';
+import { logInfo, logWarn } from '../../shared/logger';
 import { isMacOS, isWindows } from '../../shared/platform';
 
 import { handleMainEvent, onMainEvent, sendRendererEvent } from '../events';
 import { applyKeepWindowOnBlur, applyWindowVibrancy } from '../lifecycle/window';
-import { setX11Backend } from '../ozone';
-import { isDevMode } from '../utils';
+import { isDevMode, sanitizeExternalUrl } from '../utils';
 
 /**
  * Register IPC handlers for OS-level system operations.
@@ -68,11 +67,37 @@ export function registerSystemHandlers(mb: Menubar): void {
   });
 
   /**
+   * Handle system suspend and screen lock: pause polling until wake/unlock.
+   */
+  powerMonitor.on('suspend', () => {
+    sendRendererEvent(mb, EVENTS.SYSTEM_SLEEP);
+    logInfo('power-monitor', 'suspend event triggered, pausing polling');
+  });
+
+  powerMonitor.on('lock-screen', () => {
+    sendRendererEvent(mb, EVENTS.SYSTEM_SLEEP);
+    logInfo('power-monitor', 'lock-screen event triggered, pausing polling');
+  });
+
+  /**
    * Open the given URL in the user's default browser, with an option to activate the app.
    */
-  onMainEvent(EVENTS.OPEN_EXTERNAL, (_, { url, activate }) =>
-    shell.openExternal(url, { activate }),
-  );
+  onMainEvent(EVENTS.OPEN_EXTERNAL, (_, payload) => {
+    const { url, activate } = payload ?? {};
+    if (typeof url !== 'string' || typeof activate !== 'boolean') {
+      return;
+    }
+
+    // Validate at the IPC boundary; the renderer's link filter is not a security boundary.
+    const safeUrl = sanitizeExternalUrl(url);
+    if (!safeUrl) {
+      return;
+    }
+
+    void shell.openExternal(safeUrl, { activate }).catch(() => {
+      logWarn('main:open-external', 'Failed to open external link');
+    });
+  });
 
   /**
    * Update the application's auto-launch setting based on the provided configuration.
@@ -80,11 +105,11 @@ export function registerSystemHandlers(mb: Menubar): void {
    * Skipped in development: the unsigned dev Electron binary cannot register as a
    * macOS login item, so calling this would only emit a Chromium error log.
    */
-  onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, settings) => {
+  onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, { openAtLogin }) => {
     if (isDevMode()) {
       return;
     }
-    app.setLoginItemSettings(settings);
+    app.setLoginItemSettings({ openAtLogin });
   });
 
   /**
@@ -116,14 +141,6 @@ export function registerSystemHandlers(mb: Menubar): void {
    */
   onMainEvent(EVENTS.UPDATE_KEEP_WINDOW_ON_BLUR, (_, value: boolean) => {
     applyKeepWindowOnBlur(mb, value);
-  });
-
-  /**
-   * Persist the Linux X11 backend preference. Only read during startup, so the
-   * change applies on the next launch.
-   */
-  onMainEvent(EVENTS.UPDATE_USE_X11_BACKEND, (_, value: boolean) => {
-    setX11Backend(value);
   });
 
   /**

@@ -1,16 +1,12 @@
-import { app, nativeTheme } from 'electron';
+import { app, nativeTheme, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
+import { logWarn } from '../../shared/logger';
 import { isMacOS, isWindows } from '../../shared/platform';
 
 import { applyKeepWindowOnBlur } from '../lifecycle/window';
-import { setX11Backend } from '../ozone';
 import { registerSystemHandlers } from './system';
-
-vi.mock('../ozone', () => ({
-  setX11Backend: vi.fn(),
-}));
 
 vi.mock('../lifecycle/window', () => ({
   applyKeepWindowOnBlur: vi.fn(),
@@ -18,6 +14,7 @@ vi.mock('../lifecycle/window', () => ({
 
 vi.mock('../../shared/logger', () => ({
   logInfo: vi.fn(),
+  logWarn: vi.fn(),
 }));
 
 vi.mock('../../shared/platform', () => ({
@@ -40,7 +37,7 @@ vi.mock('electron', () => ({
     getLoginItemSettings: vi.fn(),
   } satisfies Pick<Electron.App, 'isPackaged' | 'setLoginItemSettings' | 'getLoginItemSettings'>,
   shell: {
-    openExternal: vi.fn(),
+    openExternal: vi.fn(async () => undefined),
   } satisfies Pick<Electron.Shell, 'openExternal'>,
   powerMonitor: {
     on: vi.fn(),
@@ -104,7 +101,7 @@ describe('main/handlers/system.ts', () => {
   });
 
   describe('SYSTEM_WAKE', () => {
-    it('registers powerMonitor listeners for resume and unlock-screen', async () => {
+    it('registers powerMonitor listeners for resume, unlock-screen, suspend, and lock-screen', async () => {
       const { powerMonitor } = await import('electron');
       registerSystemHandlers(menubar);
 
@@ -114,6 +111,8 @@ describe('main/handlers/system.ts', () => {
 
       expect(registeredEvents).toContain('resume');
       expect(registeredEvents).toContain('unlock-screen');
+      expect(registeredEvents).toContain('suspend');
+      expect(registeredEvents).toContain('lock-screen');
     });
 
     it('both powerMonitor events send a SYSTEM_WAKE renderer event', async () => {
@@ -147,6 +146,90 @@ describe('main/handlers/system.ts', () => {
         (menubar.window as unknown as { webContents: { send: ReturnType<typeof vi.fn> } })
           .webContents.send,
       ).toHaveBeenCalledWith(EVENTS.SYSTEM_WAKE);
+    });
+
+    it('suspend and lock-screen send SYSTEM_SLEEP to the renderer', async () => {
+      const { powerMonitor } = await import('electron');
+      registerSystemHandlers(menubar);
+
+      const calls = vi.mocked(powerMonitor.on).mock.calls as unknown as Array<[string, () => void]>;
+      const suspendHandler = calls.find((c) => c[0] === 'suspend')?.[1];
+      const lockHandler = calls.find((c) => c[0] === 'lock-screen')?.[1];
+      const webContentsSend = (
+        menubar.window as unknown as { webContents: { send: ReturnType<typeof vi.fn> } }
+      ).webContents.send;
+
+      suspendHandler?.();
+      expect(webContentsSend).toHaveBeenCalledWith(EVENTS.SYSTEM_SLEEP);
+
+      webContentsSend.mockClear();
+      lockHandler?.();
+      expect(webContentsSend).toHaveBeenCalledWith(EVENTS.SYSTEM_SLEEP);
+    });
+  });
+
+  describe('OPEN_EXTERNAL', () => {
+    function openExternal(payload: unknown) {
+      registerSystemHandlers(menubar);
+      const call = onMock.mock.calls.find(([event]) => event === EVENTS.OPEN_EXTERNAL);
+      if (!call) {
+        throw new Error('OPEN_EXTERNAL handler not registered');
+      }
+      call[1]({}, payload);
+    }
+
+    it.each([
+      ['HTTPS://GitHub.com/gitify-app/gitify', 'https://github.com/gitify-app/gitify', true],
+      ['http://git.internal:3000/issues/42', 'http://git.internal:3000/issues/42', false],
+    ])('opens %s in the default browser', (url, expected, activate) => {
+      openExternal({ url, activate });
+
+      expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(expected, { activate });
+    });
+
+    it.each([
+      'file:///example.txt',
+      'gitify:example',
+      '//example.com',
+      '/issues/42',
+      'https://',
+      'https://user:password@example.com',
+    ])('does not open unsupported or malformed URL %s', (url) => {
+      openExternal({ url, activate: true });
+
+      expect(shell.openExternal).not.toHaveBeenCalled();
+    });
+
+    it('ignores malformed IPC payloads', () => {
+      openExternal(undefined);
+      openExternal(null);
+      openExternal({ url: 42, activate: true });
+      openExternal({ url: 'https://example.com', activate: 'true' });
+
+      expect(shell.openExternal).not.toHaveBeenCalled();
+    });
+
+    it('handles failures to open the default browser', async () => {
+      vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('no browser'));
+
+      openExternal({ url: 'https://example.com', activate: true });
+      await Promise.resolve();
+
+      expect(logWarn).toHaveBeenCalledWith('main:open-external', 'Failed to open external link');
+    });
+  });
+
+  describe('UPDATE_AUTO_LAUNCH', () => {
+    it('forwards only the supported openAtLogin option to the OS', async () => {
+      const { app } = await import('electron');
+      registerSystemHandlers(menubar);
+
+      const handler = onMock.mock.calls.find(
+        (call: unknown[]) => call[0] === EVENTS.UPDATE_AUTO_LAUNCH,
+      )?.[1];
+      handler?.({}, { openAtLogin: true });
+
+      expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true });
     });
   });
 
@@ -233,19 +316,6 @@ describe('main/handlers/system.ts', () => {
       handler?.({}, true);
 
       expect(applyKeepWindowOnBlur).toHaveBeenCalledWith(menubar, true);
-    });
-  });
-
-  describe('UPDATE_USE_X11_BACKEND', () => {
-    it('forwards the value to setX11Backend', () => {
-      registerSystemHandlers(menubar);
-
-      const handler = onMock.mock.calls.find(
-        (call: unknown[]) => call[0] === EVENTS.UPDATE_USE_X11_BACKEND,
-      )?.[1];
-      handler?.({}, true);
-
-      expect(setX11Backend).toHaveBeenCalledWith(true);
     });
   });
 

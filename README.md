@@ -55,9 +55,11 @@ Gitify uses a forge adapter pattern so notifications can come from any compatibl
 2. **Install** and launch the app for your platform.
 3. **Authenticate** with one or many supported accounts and start receiving notifications.
 
+[Configure Gitify with a JSON file](CONFIGURATION.md) to sync preferences and filters across devices or edit them with a script or agent.
+
 #### 🍺 Homebrew
 
-macOS users can also install via [Homebrew][brew]
+[Homebrew][brew] users can install via the following cask:
 
 ```shell
 brew install gitify
@@ -65,12 +67,12 @@ brew install gitify
 
 ## 🛠️ Build & Development
 
-To build and run Gitify locally:
+To build and run Gitify locally with the [Vite+ CLI](https://viteplus.dev/guide/global-cli) (`vp`):
 
 ```shell
-pnpm install
-pnpm build
-pnpm dev
+vp install
+vp run build
+vp run dev
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for full development and contribution instructions.

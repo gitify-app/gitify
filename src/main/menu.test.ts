@@ -1,12 +1,12 @@
 import { Menu, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
-import { autoUpdater } from 'electron-updater';
 
 import type { Mock } from 'vite-plus/test';
 
 import { APPLICATION } from '../shared/constants';
 import { isMacOS } from '../shared/platform';
 
+import { i18n } from './language';
 import { resetApp } from './lifecycle/reset';
 import MenuBuilder from './menu';
 import { openLogsDirectory, takeScreenshot } from './utils';
@@ -21,9 +21,10 @@ const menuItemInstances: Array<{
 
 vi.mock('electron', () => {
   class MockMenuItem {
+    label?: string;
     constructor(opts: Record<string, unknown>) {
       Object.assign(this, opts);
-      menuItemInstances.push(opts as (typeof menuItemInstances)[number]);
+      menuItemInstances.push(this);
     }
   }
   return {
@@ -36,13 +37,6 @@ vi.mock('electron', () => {
     } satisfies Pick<Electron.Shell, 'openExternal'>,
   };
 });
-
-vi.mock('electron-updater', () => ({
-  autoUpdater: {
-    checkForUpdatesAndNotify: vi.fn(async () => undefined),
-    quitAndInstall: vi.fn(),
-  },
-}));
 
 const logErrorMock = vi.fn();
 vi.mock('../shared/logger', () => ({
@@ -66,6 +60,7 @@ vi.mock('../shared/platform', () => ({
 describe('main/menu.ts', () => {
   let menubar: Menubar;
   let menuBuilder: MenuBuilder;
+  const install = vi.fn();
 
   /** Helper: find MenuItem config captured via our tracking array by label */
   const getMenuItemConfigByLabel = (label: string) =>
@@ -93,7 +88,9 @@ describe('main/menu.ts', () => {
     return (Menu.buildFromTemplate as Mock).mock.calls.slice(-1)[0][0] as TemplateItem[];
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    i18n.off('languageChanged');
+    await i18n.changeLanguage('en');
     vi.mocked(isMacOS).mockReturnValue(false);
     menuItemInstances.length = 0; // Clear tracked instances
     menubar = {
@@ -101,6 +98,7 @@ describe('main/menu.ts', () => {
       showWindow: vi.fn(async () => undefined),
       hideWindow: vi.fn(),
       refreshContextMenu: vi.fn(),
+      setContextMenu: vi.fn(),
       tray: {
         isDestroyed: vi.fn(() => false),
         setContextMenu: vi.fn(),
@@ -109,12 +107,98 @@ describe('main/menu.ts', () => {
     menuBuilder = new MenuBuilder(menubar);
   });
 
+  it('republishes the menu on language events without losing window or update state', async () => {
+    menuBuilder.setAutomaticUpdatesEnabled(true);
+    vi.mocked(Menu.buildFromTemplate).mockReturnValue({} as Electron.Menu);
+    menuBuilder.buildMenu();
+    menuBuilder.setWindowVisibility(true);
+    menuBuilder.setCheckForUpdatesMenuEnabled(false);
+    menuBuilder.setDownloadingUpdateMenuVisibility(true);
+    await i18n.changeLanguage('en');
+    const template = vi.mocked(Menu.buildFromTemplate).mock.calls.at(-1)?.[0] as (TemplateItem & {
+      visible?: boolean;
+      enabled?: boolean;
+    })[];
+    expect(template.find((item) => item.label === 'Show Gitify')?.visible).toBe(false);
+    expect(template.find((item) => item.label === 'Hide Gitify')?.visible).toBe(true);
+    expect(template.find((item) => item.label === 'Check for updates')?.enabled).toBe(false);
+    expect(template.find((item) => item.label === 'Downloading update…')?.visible).toBe(true);
+    expect(template.find((item) => item.label === 'Developer')?.submenu?.[0]).toMatchObject({
+      role: 'reload',
+      label: 'Reload',
+      accelerator: 'CommandOrControl+R',
+    });
+    expect(menubar.setContextMenu).toHaveBeenCalled();
+    await i18n.changeLanguage('en');
+  });
+
+  it('relabels and republishes the menu without losing window or update state in Simplified Chinese', async () => {
+    menuBuilder.setAutomaticUpdatesEnabled(true);
+    vi.mocked(Menu.buildFromTemplate).mockReturnValue({} as Electron.Menu);
+    menuBuilder.buildMenu();
+    menuBuilder.setWindowVisibility(true);
+    menuBuilder.setCheckForUpdatesMenuEnabled(false);
+    menuBuilder.setDownloadingUpdateMenuVisibility(true);
+    await i18n.changeLanguage('zh-Hans');
+    const template = vi.mocked(Menu.buildFromTemplate).mock.calls.at(-1)?.[0] as (TemplateItem & {
+      visible?: boolean;
+      enabled?: boolean;
+    })[];
+    expect(template.find((item) => item.label === '显示 Gitify')?.visible).toBe(false);
+    expect(template.find((item) => item.label === '隐藏 Gitify')?.visible).toBe(true);
+    expect(template.find((item) => item.label === '检查更新')?.enabled).toBe(false);
+    expect(template.find((item) => item.label === '正在下载更新…')?.visible).toBe(true);
+    expect(template.find((item) => item.label === '开发者')?.submenu?.[0]).toMatchObject({
+      role: 'reload',
+      label: '重新加载',
+      accelerator: 'CommandOrControl+R',
+    });
+    expect(menubar.setContextMenu).toHaveBeenCalled();
+    await i18n.changeLanguage('en');
+  });
+
+  it('preserves the update preference and action across language events', async () => {
+    vi.mocked(Menu.buildFromTemplate).mockReturnValue({} as Electron.Menu);
+    menuBuilder.buildMenu();
+    await i18n.changeLanguage('en');
+    const releases = getMenuItemConfigByLabel('View releases');
+    expect(releases).toBeDefined();
+    releases?.click?.();
+    expect(shell.openExternal).toHaveBeenCalledWith(
+      `${APPLICATION.GITHUB_BASE_URL}/${APPLICATION.REPO_SLUG}/releases/latest`,
+    );
+    menuBuilder.setAutomaticUpdatesEnabled(true);
+    expect(getMenuItemConfigByLabel('Check for updates')).toBeDefined();
+    await i18n.changeLanguage('en');
+    expect(getMenuItemConfigByLabel('Check for updates')).toBeDefined();
+    menuBuilder.setAutomaticUpdatesEnabled(false);
+    expect(getMenuItemConfigByLabel('View releases')).toBeDefined();
+  });
+
+  it('preserves the update preference and action when translating the releases menu in Simplified Chinese', async () => {
+    vi.mocked(Menu.buildFromTemplate).mockReturnValue({} as Electron.Menu);
+    menuBuilder.buildMenu();
+    await i18n.changeLanguage('zh-Hans');
+    const releases = getMenuItemConfigByLabel('查看发布版本');
+    expect(releases).toBeDefined();
+    releases?.click?.();
+    expect(shell.openExternal).toHaveBeenCalledWith(
+      `${APPLICATION.GITHUB_BASE_URL}/${APPLICATION.REPO_SLUG}/releases/latest`,
+    );
+    menuBuilder.setAutomaticUpdatesEnabled(true);
+    expect(getMenuItemConfigByLabel('检查更新')).toBeDefined();
+    await i18n.changeLanguage('en');
+    expect(getMenuItemConfigByLabel('Check for updates')).toBeDefined();
+    menuBuilder.setAutomaticUpdatesEnabled(false);
+    expect(getMenuItemConfigByLabel('View releases')).toBeDefined();
+  });
+
   describe('checkForUpdatesMenuItem', () => {
     it('default menu configuration', () => {
-      const config = getMenuItemConfigByLabel('Check for updates');
+      const config = getMenuItemConfigByLabel('View releases');
 
       expect(config).toBeDefined();
-      expect(config?.label).toBe('Check for updates');
+      expect(config?.label).toBe('View releases');
       expect(config?.enabled).toBe(true);
       expect(config?.click).toEqual(expect.any(Function));
     });
@@ -159,28 +243,28 @@ describe('main/menu.ts', () => {
     });
   });
 
-  describe('updateAvailableMenuItem', () => {
+  describe('downloadingUpdateMenuItem', () => {
     it('default menu configuration', () => {
-      const config = getMenuItemConfigByLabel('An update is available');
+      const config = getMenuItemConfigByLabel('Downloading update…');
 
       expect(config).toBeDefined();
-      expect(config?.label).toBe('An update is available');
+      expect(config?.label).toBe('Downloading update…');
       expect(config?.enabled).toBe(false);
       expect(config?.visible).toBe(false);
     });
 
     it('shows menu item', () => {
-      menuBuilder.setUpdateAvailableMenuVisibility(true);
+      menuBuilder.setDownloadingUpdateMenuVisibility(true);
 
       // oxlint-disable-next-line dot-notation -- This is a test
-      expect(menuBuilder['updateAvailableMenuItem'].visible).toBe(true);
+      expect(menuBuilder['downloadingUpdateMenuItem'].visible).toBe(true);
     });
 
     it('hides menu item', () => {
-      menuBuilder.setUpdateAvailableMenuVisibility(false);
+      menuBuilder.setDownloadingUpdateMenuVisibility(false);
 
       // oxlint-disable-next-line dot-notation -- This is a test
-      expect(menuBuilder['updateAvailableMenuItem'].visible).toBe(false);
+      expect(menuBuilder['downloadingUpdateMenuItem'].visible).toBe(false);
     });
   });
 
@@ -253,22 +337,39 @@ describe('main/menu.ts', () => {
   });
 
   describe('click handlers', () => {
-    it('invokes autoUpdater.checkForUpdatesAndNotify when clicking "Check for updates"', () => {
+    it('runs the update check when clicking "Check for updates"', () => {
+      const check = vi.fn().mockResolvedValue(undefined);
+      menuBuilder.setUpdateActions({ check, install });
+      menuBuilder.setAutomaticUpdatesEnabled(true);
       const cfg = getMenuItemConfigByLabel('Check for updates');
       expect(cfg).toBeDefined();
 
       cfg?.click?.();
 
-      expect(autoUpdater.checkForUpdatesAndNotify).toHaveBeenCalled();
+      expect(check).toHaveBeenCalled();
     });
 
-    it('invokes autoUpdater.quitAndInstall when clicking "Restart to install update"', () => {
+    it('requests installation when clicking "Restart to install update"', () => {
+      menuBuilder.setUpdateActions({ check: vi.fn().mockResolvedValue(undefined), install });
+      menuBuilder.setAutomaticUpdatesEnabled(true);
       const cfg = getMenuItemConfigByLabel('Restart to install update');
       expect(cfg).toBeDefined();
 
       cfg?.click?.();
 
-      expect(autoUpdater.quitAndInstall).toHaveBeenCalled();
+      expect(install).toHaveBeenCalled();
+    });
+
+    it('opens releases and blocks installation while automatic updates are off', () => {
+      const check = vi.fn().mockResolvedValue(undefined);
+      menuBuilder.setUpdateActions({ check, install });
+      getMenuItemConfigByLabel('View releases')?.click?.();
+      getMenuItemConfigByLabel('Restart to install update')?.click?.();
+      expect(shell.openExternal).toHaveBeenCalledWith(
+        'https://github.com/gitify-app/gitify/releases/latest',
+      );
+      expect(check).not.toHaveBeenCalled();
+      expect(install).not.toHaveBeenCalled();
     });
 
     it('developer submenu click actions execute expected functions', () => {
@@ -309,18 +410,15 @@ describe('main/menu.ts', () => {
       expect(menubar.app.quit).toHaveBeenCalled();
     });
 
-    it('logs an error when checking for updates fails', async () => {
-      const cfg = getMenuItemConfigByLabel('Check for updates');
-      vi.mocked(autoUpdater.checkForUpdatesAndNotify).mockRejectedValueOnce(
-        new Error('update failed'),
-      );
+    it('logs an error when opening releases fails', async () => {
+      vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('open failed'));
 
-      cfg?.click?.();
+      getMenuItemConfigByLabel('View releases')?.click?.();
 
       await vi.waitFor(() =>
         expect(logErrorMock).toHaveBeenCalledWith(
           'menu',
-          'Failed to check for updates',
+          'Failed to check for updates or open releases',
           expect.any(Error),
         ),
       );
@@ -384,6 +482,21 @@ describe('main/menu.ts', () => {
       const cfg = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
       cfg?.click?.();
       expect(menubar.hideWindow).toHaveBeenCalled();
+    });
+
+    it('hides a popup restored outside electron-menubar without hiding twice', () => {
+      const popup = { isDestroyed: () => false, isVisible: vi.fn(), hide: vi.fn() };
+      Object.assign(menubar, { window: popup });
+      const hide = getMenuItemConfigByLabel(`Hide ${APPLICATION.NAME}`);
+
+      popup.isVisible.mockReturnValue(false);
+      hide?.click?.();
+      expect(popup.hide).not.toHaveBeenCalled();
+
+      popup.isVisible.mockReturnValue(true);
+      hide?.click?.();
+      expect(menubar.hideWindow).toHaveBeenCalledTimes(2);
+      expect(popup.hide).toHaveBeenCalledOnce();
     });
 
     it('developer submenu includes expected static accelerators', () => {

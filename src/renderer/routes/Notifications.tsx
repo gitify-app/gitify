@@ -1,7 +1,10 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+
+import { Banner } from '@primer/react';
 
 import { useNotifications } from '../hooks/useNotifications';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useAccountsStore, useFiltersStore, useSettingsStore } from '../stores';
 
 import { AllRead } from '../components/AllRead';
@@ -12,11 +15,13 @@ import { Oops } from '../components/Oops';
 
 import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
-import { hasNoAccountErrors } from '../utils/notifications/status';
+import { hasNoAccountErrors, requiresSso } from '../utils/notifications/status';
 
 export function NotificationsRoute() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const accounts = useAccountsStore((s) => s.accounts);
   const { notifications, status, globalError, hasNotifications } = useNotifications();
-  const isOnline = useOnlineStatus();
 
   const filteredAccounts = useFiltersStore((s) => s.accounts);
   const showAccountHeader = useSettingsStore((s) => s.showAccountHeader);
@@ -35,24 +40,52 @@ export function NotificationsRoute() {
     [visibleNotifications],
   );
 
-  if (!isOnline) {
+  if (status === 'offline') {
     return <Oops error={getErrorDetails('OFFLINE')} />;
   }
 
-  if (status === 'error') {
-    return <Oops error={globalError ?? getErrorDetails('UNKNOWN')} />;
-  }
-
-  if (status === 'loading') {
+  if (status === 'loading' || status === 'paused') {
     return <Loading />;
   }
 
+  const ssoWarning = visibleNotifications.some((group) =>
+    accounts.some((account) => requiresSso(group, account)),
+  ) && (
+    <Banner
+      actionsLayout="inline"
+      flush
+      layout="compact"
+      primaryAction={
+        <Banner.PrimaryAction onClick={() => navigate('/accounts')}>
+          {t('errors.manage_accounts', 'Manage Accounts')}
+        </Banner.PrimaryAction>
+      }
+      title={t('accounts.sso_required', 'Authorize SSO to see all notifications')}
+      variant="warning"
+    />
+  );
+
+  if (status === 'error') {
+    return (
+      <>
+        {ssoWarning}
+        <Oops error={globalError ?? getErrorDetails('UNKNOWN')} fullHeight={!ssoWarning} />
+      </>
+    );
+  }
+
   if (!hasNotifications && noAccountErrors) {
-    return <AllRead />;
+    return (
+      <>
+        {ssoWarning}
+        <AllRead fullHeight={!ssoWarning} />
+      </>
+    );
   }
 
   return (
     <Page testId="notifications">
+      {ssoWarning}
       <NotificationList
         accountNotifications={visibleNotifications}
         showAccountHeader={hasMultipleAccounts || showAccountHeader}

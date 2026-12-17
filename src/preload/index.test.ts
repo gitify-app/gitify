@@ -45,13 +45,17 @@ vi.mock('electron', () => ({
 interface TestApi {
   tray: { updateColor: (n?: number, isOnline?: boolean) => void };
   openExternalLink: (u: string, f: boolean) => void;
-  getLoginItemSettings: () => Promise<{
-    openAtLogin: boolean;
-    status?: 'not-registered' | 'enabled' | 'requires-approval' | 'not-found';
-    executableWillLaunchAtLogin?: boolean;
-  }>;
-  setShowUpdateNotifications: (value: boolean) => void;
-  setUseX11Backend: (value: boolean) => void;
+  getLoginItemSettings: typeof api.getLoginItemSettings;
+  setAutoLaunch: (value: boolean) => void;
+  setUpdatePreferences: (value: {
+    automaticUpdates: 'default';
+    showUpdateNotifications: boolean;
+  }) => void;
+  githubCliToken: (request: {
+    hostname: string;
+    identity?: { kind: 'environment' } | { kind: 'account'; login: string };
+  }) => Promise<unknown>;
+  githubCliAccounts: (hostname: string) => Promise<unknown>;
   app: { version: () => Promise<string>; show?: () => void; hide?: () => void };
   nativeNotifications: {
     show: (payload: { id: string; title: string; body: string; actionLabel?: string }) => void;
@@ -62,6 +66,7 @@ interface TestApi {
     onClick: (callback: (payload: { id: string }) => void) => () => void;
   };
   onZoom: (callback: (action: 'in' | 'out' | 'reset') => void) => () => void;
+  onSystemSleep: (callback: () => void) => () => void;
 }
 
 describe('preload/index', () => {
@@ -84,6 +89,15 @@ describe('preload/index', () => {
     expect(api).toHaveProperty('tray');
   });
 
+  it('gets and sets authoritative language state through typed IPC', async () => {
+    const state = { language: 'zh-Hans', preference: 'zh-Hans' };
+    invokeMainEventMock.mockResolvedValueOnce(state).mockResolvedValueOnce(state);
+    await expect(api.language.get()).resolves.toEqual(state);
+    expect(invokeMainEventMock).toHaveBeenNthCalledWith(1, EVENTS.LANGUAGE_GET);
+    await expect(api.language.set('zh-Hans')).resolves.toEqual(state);
+    expect(invokeMainEventMock).toHaveBeenNthCalledWith(2, EVENTS.LANGUAGE_SET, 'zh-Hans');
+  });
+
   it('tray.updateColor sends correct events', async () => {
     const api = getExposedApi();
 
@@ -95,12 +109,63 @@ describe('preload/index', () => {
     });
   });
 
-  it('setUseX11Backend sends the preference to main', async () => {
+  it('exposes config operations without accepting a file path', async () => {
+    const patch = { settings: { playSound: false } };
+    await api.configuration.initialize({});
+    await api.configuration.update(patch, {});
+    await api.configuration.reload();
+    await api.configuration.reset();
+    await api.configuration.open();
+    await api.configuration.reveal();
+    expect(invokeMainEventMock.mock.calls).toEqual([
+      [EVENTS.CONFIG_INITIALIZE, {}],
+      [EVENTS.CONFIG_UPDATE, { patch, previous: {} }],
+      [EVENTS.CONFIG_RELOAD],
+      [EVENTS.CONFIG_RESET],
+      [EVENTS.CONFIG_OPEN],
+      [EVENTS.CONFIG_REVEAL],
+    ]);
+    const listener = vi.fn();
+    const off = vi.fn();
+    onRendererEventMock.mockReturnValueOnce(off);
+    expect(api.configuration.onChange(listener)).toBe(off);
+    const [channel, handler] = onRendererEventMock.mock.calls[0];
+    expect(channel).toBe(EVENTS.CONFIG_CHANGED);
+    handler({}, { revision: 2 });
+    expect(listener).toHaveBeenCalledWith({ revision: 2 });
+  });
+
+  it('setAutoLaunch sends only the supported openAtLogin option', () => {
     const api = getExposedApi();
 
-    api.setUseX11Backend(true);
+    api.setAutoLaunch(true);
 
-    expect(sendMainEventMock).toHaveBeenCalledWith(EVENTS.UPDATE_USE_X11_BACKEND, true);
+    expect(sendMainEventMock).toHaveBeenCalledWith(EVENTS.UPDATE_AUTO_LAUNCH, {
+      openAtLogin: true,
+    });
+  });
+
+  it('githubCliToken forwards the identity-aware request', () => {
+    const api = getExposedApi();
+    const request = {
+      hostname: 'github.com',
+      identity: { kind: 'account' as const, login: 'alice' },
+    };
+
+    void api.githubCliToken(request);
+
+    expect(invokeMainEventMock).toHaveBeenCalledWith(EVENTS.GITHUB_CLI_TOKEN, request);
+  });
+
+  it('githubCliAccounts forwards the hostname', () => {
+    const api = getExposedApi();
+
+    void api.githubCliAccounts('github.example.com');
+
+    expect(invokeMainEventMock).toHaveBeenCalledWith(
+      EVENTS.GITHUB_CLI_ACCOUNTS,
+      'github.example.com',
+    );
   });
 
   it('getLoginItemSettings invokes main and returns the OS snapshot', async () => {
@@ -128,12 +193,15 @@ describe('preload/index', () => {
     });
   });
 
-  it('setShowUpdateNotifications sends the preference to main', () => {
+  it('setUpdatePreferences sends the preference to main', () => {
     const api = getExposedApi();
 
-    api.setShowUpdateNotifications(false);
+    api.setUpdatePreferences({ automaticUpdates: 'default', showUpdateNotifications: false });
 
-    expect(sendMainEventMock).toHaveBeenCalledWith(EVENTS.UPDATE_SHOW_UPDATE_NOTIFICATIONS, false);
+    expect(sendMainEventMock).toHaveBeenCalledWith(EVENTS.UPDATE_PREFERENCES, {
+      automaticUpdates: 'default',
+      showUpdateNotifications: false,
+    });
   });
 
   it('app.version returns dev in development', async () => {
@@ -239,6 +307,23 @@ describe('preload/index', () => {
       expect.any(Function),
     );
     expect(callback).toHaveBeenCalledWith({ id: 'summary' });
+
+    result();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+
+  it('onSystemSleep forwards sleep events and cleans up', () => {
+    const api = getExposedApi();
+    const callback = vi.fn();
+    const unsubscribe = vi.fn();
+    onRendererEventMock.mockReturnValueOnce(unsubscribe);
+
+    const result = api.onSystemSleep(callback);
+    const listener = onRendererEventMock.mock.calls.at(-1)?.[1] as (event: unknown) => void;
+    listener({});
+
+    expect(onRendererEventMock).toHaveBeenCalledWith(EVENTS.SYSTEM_SLEEP, expect.any(Function));
+    expect(callback).toHaveBeenCalled();
 
     result();
     expect(unsubscribe).toHaveBeenCalled();

@@ -1,6 +1,8 @@
 import { contextBridge, webFrame } from 'electron';
 
+import type { ConfigPatch, ConfigSnapshot } from '../shared/configuration';
 import type {
+  IGitHubCliTokenRequest,
   IKeyboardShortcut,
   INativeNotificationActionEvent,
   INativeNotificationClickEvent,
@@ -8,9 +10,11 @@ import type {
   INativeNotificationRemovePayload,
   NativeThemeSource,
   TrayIconAppearance,
+  UpdatePreferences,
   ZoomAction,
 } from '../shared/events';
 import { EVENTS } from '../shared/events';
+import type { Language } from '../shared/i18n/types';
 import { isLinux, isMacOS, isWindows } from '../shared/platform';
 
 import { invokeMainEvent, onRendererEvent, sendMainEvent } from './utils';
@@ -22,6 +26,21 @@ import { invokeMainEvent, onRendererEvent, sendMainEvent } from './utils';
  * Accessible as `window.gitify` in the renderer.
  */
 export const api = {
+  configuration: {
+    initialize: (legacy: ConfigPatch) => invokeMainEvent(EVENTS.CONFIG_INITIALIZE, legacy),
+    update: (patch: ConfigPatch, previous: ConfigPatch) =>
+      invokeMainEvent(EVENTS.CONFIG_UPDATE, { patch, previous }),
+    reload: () => invokeMainEvent(EVENTS.CONFIG_RELOAD),
+    reset: () => invokeMainEvent(EVENTS.CONFIG_RESET),
+    open: () => invokeMainEvent(EVENTS.CONFIG_OPEN),
+    reveal: () => invokeMainEvent(EVENTS.CONFIG_REVEAL),
+    onChange: (listener: (snapshot: ConfigSnapshot) => void) =>
+      onRendererEvent(EVENTS.CONFIG_CHANGED, (_, snapshot) => listener(snapshot)),
+  },
+  language: {
+    get: () => invokeMainEvent(EVENTS.LANGUAGE_GET),
+    set: (language: Language) => invokeMainEvent(EVENTS.LANGUAGE_SET, language),
+  },
   /**
    * Open a URL in the user's default browser.
    *
@@ -55,10 +74,19 @@ export const api = {
   /**
    * Read the token the locally installed GitHub CLI holds for a host.
    *
-   * @param hostname - Host to read the token for (e.g. `github.com`).
+   * @param request - Host to read the token for, and the identity to address.
    * @returns The CLI token, or a classified failure with an optional detail line.
    */
-  githubCliToken: (hostname: string) => invokeMainEvent(EVENTS.GITHUB_CLI_TOKEN, hostname),
+  githubCliToken: (request: IGitHubCliTokenRequest) =>
+    invokeMainEvent(EVENTS.GITHUB_CLI_TOKEN, request),
+
+  /**
+   * List the identities the locally installed GitHub CLI holds for a host.
+   *
+   * @param hostname - Host to list identities for (e.g. `github.com`).
+   * @returns The usable identities, or a classified failure.
+   */
+  githubCliAccounts: (hostname: string) => invokeMainEvent(EVENTS.GITHUB_CLI_ACCOUNTS, hostname),
 
   /**
    * Enable or disable launching the application at system login.
@@ -68,7 +96,6 @@ export const api = {
   setAutoLaunch: (value: boolean) =>
     sendMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, {
       openAtLogin: value,
-      openAsHidden: value,
     }),
 
   /**
@@ -88,24 +115,9 @@ export const api = {
    */
   setKeepWindowOnBlur: (value: boolean) => sendMainEvent(EVENTS.UPDATE_KEEP_WINDOW_ON_BLUR, value),
 
-  /**
-   * Enable or suppress automatic update notifications.
-   *
-   * Update checks, downloads, and menubar status continue when notifications
-   * are suppressed.
-   *
-   * @param value - `true` to show update notifications, `false` to suppress them.
-   */
-  setShowUpdateNotifications: (value: boolean) =>
-    sendMainEvent(EVENTS.UPDATE_SHOW_UPDATE_NOTIFICATIONS, value),
-
-  /**
-   * Persist whether Linux should run under the X11 backend. Applied at startup,
-   * so the change only takes effect after the app is restarted.
-   *
-   * @param value - `true` to force X11/XWayland, `false` to let Electron pick.
-   */
-  setUseX11Backend: (value: boolean) => sendMainEvent(EVENTS.UPDATE_USE_X11_BACKEND, value),
+  setUpdatePreferences: (value: UpdatePreferences) =>
+    sendMainEvent(EVENTS.UPDATE_PREFERENCES, value),
+  getUpdateManager: () => invokeMainEvent(EVENTS.UPDATE_MANAGER),
 
   /**
    * Enable or disable the macOS window vibrancy material for Glass. Resolves once
@@ -265,6 +277,19 @@ export const api = {
    */
   onSystemWake: (callback: () => void) => {
     return onRendererEvent(EVENTS.SYSTEM_WAKE, () => callback());
+  },
+
+  /**
+   * Register a callback invoked when the system is about to sleep or the screen
+   * locks.
+   *
+   * Use this to pause polling until the matching wake/unlock event.
+   *
+   * @param callback - Called with no arguments on every sleep event.
+   * @returns A function that removes the listener.
+   */
+  onSystemSleep: (callback: () => void) => {
+    return onRendererEvent(EVENTS.SYSTEM_SLEEP, () => callback());
   },
 
   /**

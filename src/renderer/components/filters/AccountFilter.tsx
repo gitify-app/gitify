@@ -5,6 +5,7 @@ import { Stack, Text } from '@primer/react';
 
 import { useNotifications } from '../../hooks/useNotifications';
 import { useAccountsStore, useFiltersStore } from '../../stores';
+import { useConfigurationStore } from '../../stores/configuration';
 
 import { SectionHeading } from '../primitives/SectionHeading';
 
@@ -14,12 +15,13 @@ import { FilterCheckbox } from './FilterCheckbox';
 export function AccountFilter() {
   const { t } = useTranslation();
   const { notifications } = useNotifications();
+  const accountFiltersReady = useConfigurationStore((s) => s.accountFiltersReady);
   const accounts = useAccountsStore((s) => s.accounts);
   const filteredAccounts = useFiltersStore((s) => s.accounts);
   const updateFilter = useFiltersStore((s) => s.updateFilter);
 
   return (
-    <fieldset id="filter-accounts">
+    <fieldset disabled={!accountFiltersReady} id="filter-accounts">
       <SectionHeading
         as="legend"
         icon={PersonIcon}

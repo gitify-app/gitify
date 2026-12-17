@@ -1,3 +1,7 @@
+import type { Language, LanguageState } from './i18n/types';
+
+import type { ConfigPatch, ConfigSnapshot } from './configuration';
+
 const P = 'gitify:' as const;
 
 /**
@@ -5,6 +9,15 @@ const P = 'gitify:' as const;
  * Each value is prefixed with `gitify:` to prevent collisions.
  */
 export const EVENTS = {
+  CONFIG_INITIALIZE: `${P}config-initialize`,
+  CONFIG_UPDATE: `${P}config-update`,
+  CONFIG_RELOAD: `${P}config-reload`,
+  CONFIG_RESET: `${P}config-reset`,
+  CONFIG_OPEN: `${P}config-open`,
+  CONFIG_REVEAL: `${P}config-reveal`,
+  CONFIG_CHANGED: `${P}config-changed`,
+  LANGUAGE_GET: `${P}language-get`,
+  LANGUAGE_SET: `${P}language-set`,
   QUIT: `${P}quit`,
   WINDOW_SHOW: `${P}window-show`,
   WINDOW_HIDE: `${P}window-hide`,
@@ -17,18 +30,20 @@ export const EVENTS = {
   UPDATE_AUTO_LAUNCH: `${P}update-auto-launch`,
   GET_LOGIN_ITEM_SETTINGS: `${P}get-login-item-settings`,
   UPDATE_KEEP_WINDOW_ON_BLUR: `${P}update-keep-window-on-blur`,
-  UPDATE_SHOW_UPDATE_NOTIFICATIONS: `${P}update-show-update-notifications`,
-  UPDATE_USE_X11_BACKEND: `${P}update-use-x11-backend`,
+  UPDATE_PREFERENCES: `${P}update-preferences`,
+  UPDATE_MANAGER: `${P}update-manager`,
   SET_WINDOW_VIBRANCY: `${P}set-window-vibrancy`,
   SET_NATIVE_THEME: `${P}set-native-theme`,
   SAFE_STORAGE_ENCRYPT: `${P}safe-storage-encrypt`,
   SAFE_STORAGE_DECRYPT: `${P}safe-storage-decrypt`,
   GITHUB_CLI_TOKEN: `${P}github-cli-token`,
+  GITHUB_CLI_ACCOUNTS: `${P}github-cli-accounts`,
   NOTIFICATION_SOUND_PATH: `${P}notification-sound-path`,
   OPEN_EXTERNAL: `${P}open-external`,
   RESET_APP: `${P}reset-app`,
   TWEMOJI_DIRECTORY: `${P}twemoji-directory`,
   SYSTEM_WAKE: `${P}system-wake`,
+  SYSTEM_SLEEP: `${P}system-sleep`,
   NATIVE_NOTIFICATION_SHOW: `${P}native-notification-show`,
   NATIVE_NOTIFICATION_REMOVE: `${P}native-notification-remove`,
   NATIVE_NOTIFICATION_REMOVE_ALL: `${P}native-notification-remove-all`,
@@ -44,6 +59,23 @@ export type EventType = (typeof EVENTS)[keyof typeof EVENTS];
 /** Native appearance source, mirrors Electron's `nativeTheme.themeSource`. */
 export type NativeThemeSource = 'system' | 'light' | 'dark';
 
+export type AutomaticUpdates = 'default' | 'enabled' | 'disabled';
+
+export interface UpdatePreferences {
+  automaticUpdates: AutomaticUpdates;
+  showUpdateNotifications: boolean;
+}
+
+/**
+ * A package manager that owns updates for an installation. `packager` means a
+ * package opted in through the resource marker or environment variable.
+ */
+export type UpdateManager = 'Scoop' | 'Flatpak' | 'Snap' | 'packager';
+
+export function isAutomaticUpdates(value: unknown): value is AutomaticUpdates {
+  return value === 'default' || value === 'enabled' || value === 'disabled';
+}
+
 export type TrayIconAppearance = 'auto' | 'light' | 'dark';
 
 /** Zoom direction triggered by an application keyboard shortcut. */
@@ -56,7 +88,6 @@ export function isTrayIconAppearance(value: unknown): value is TrayIconAppearanc
 /** Payload for the `UPDATE_AUTO_LAUNCH` event. */
 export interface IAutoLaunch {
   openAtLogin: boolean;
-  openAsHidden: boolean;
 }
 
 /** macOS login-item registration status reported by Electron. */
@@ -125,6 +156,47 @@ export type IGitHubCliTokenResult =
   | { token: string; error?: never; detail?: never }
   | { token?: never; error: GitHubCliTokenError; detail?: string };
 
+/**
+ * An identity the GitHub CLI can resolve a credential for: a stored account
+ * addressed by login, or the credential supplied through the CLI's environment.
+ */
+export type GitHubCliIdentity = { kind: 'account'; login: string } | { kind: 'environment' };
+
+/**
+ * One identity the GitHub CLI reports for a host. `active` mirrors the CLI's
+ * own notion of the account it currently treats as active.
+ */
+export interface IGitHubCliAccount {
+  identity: GitHubCliIdentity;
+  active: boolean;
+}
+
+/** Why the GitHub CLI could not list its identities for a host. */
+export type GitHubCliAccountsError =
+  | 'GH_NOT_FOUND'
+  | 'GH_NOT_AUTHENTICATED'
+  | 'GH_ACCOUNTS_UNSUPPORTED'
+  | 'GH_TIMED_OUT'
+  | 'GH_FAILED';
+
+/**
+ * Result of listing the identities the GitHub CLI holds for a host. An empty
+ * list is a normal answer, not an error; `detail` carries the CLI's own first
+ * line of stderr when it has one.
+ */
+export type IGitHubCliAccountsResult =
+  | { accounts: IGitHubCliAccount[]; error?: never; detail?: never }
+  | { accounts?: never; error: GitHubCliAccountsError; detail?: string };
+
+/**
+ * Request for one of the GitHub CLI's credentials. Omitting `identity` asks for
+ * the CLI's active account, which is how pre-pinning accounts keep working.
+ */
+export interface IGitHubCliTokenRequest {
+  hostname: string;
+  identity?: GitHubCliIdentity;
+}
+
 /** A structured request to publish an operating-system notification. */
 export interface INativeNotificationPayload {
   /** Short, opaque identity for this notification. */
@@ -169,6 +241,18 @@ type AssertEventCoverage<T extends Record<EventType, Contract>> = T;
  * - For events with no payload, `request` is `undefined`.
  */
 export type EventContracts = AssertEventCoverage<{
+  [EVENTS.CONFIG_INITIALIZE]: { request: ConfigPatch; response: ConfigSnapshot };
+  [EVENTS.CONFIG_UPDATE]: {
+    request: { patch: ConfigPatch; previous: ConfigPatch };
+    response: ConfigSnapshot;
+  };
+  [EVENTS.CONFIG_RELOAD]: { request: undefined; response: ConfigSnapshot };
+  [EVENTS.CONFIG_RESET]: { request: undefined; response: ConfigSnapshot };
+  [EVENTS.CONFIG_OPEN]: { request: undefined; response: boolean };
+  [EVENTS.CONFIG_REVEAL]: { request: undefined; response: boolean };
+  [EVENTS.CONFIG_CHANGED]: { request: ConfigSnapshot; response: undefined };
+  [EVENTS.LANGUAGE_GET]: { request: undefined; response: LanguageState };
+  [EVENTS.LANGUAGE_SET]: { request: Language; response: LanguageState };
   [EVENTS.QUIT]: { request: undefined; response: undefined };
   [EVENTS.WINDOW_SHOW]: { request: undefined; response: undefined };
   [EVENTS.WINDOW_HIDE]: { request: undefined; response: undefined };
@@ -190,12 +274,9 @@ export type EventContracts = AssertEventCoverage<{
     request: boolean;
     response: undefined;
   };
-  [EVENTS.UPDATE_SHOW_UPDATE_NOTIFICATIONS]: {
-    request: boolean;
-    response: undefined;
-  };
-  [EVENTS.UPDATE_USE_X11_BACKEND]: {
-    request: boolean;
+  [EVENTS.UPDATE_MANAGER]: { request: undefined; response: UpdateManager | null };
+  [EVENTS.UPDATE_PREFERENCES]: {
+    request: UpdatePreferences;
     response: undefined;
   };
   [EVENTS.SET_WINDOW_VIBRANCY]: { request: boolean; response: undefined };
@@ -206,14 +287,19 @@ export type EventContracts = AssertEventCoverage<{
     response: ISafeStorageDecryptResult;
   };
   [EVENTS.GITHUB_CLI_TOKEN]: {
-    request: string;
+    request: IGitHubCliTokenRequest;
     response: IGitHubCliTokenResult;
+  };
+  [EVENTS.GITHUB_CLI_ACCOUNTS]: {
+    request: string;
+    response: IGitHubCliAccountsResult;
   };
   [EVENTS.NOTIFICATION_SOUND_PATH]: { request: undefined; response: string };
   [EVENTS.OPEN_EXTERNAL]: { request: IOpenExternal; response: undefined };
   [EVENTS.RESET_APP]: { request: undefined; response: undefined };
   [EVENTS.TWEMOJI_DIRECTORY]: { request: undefined; response: string };
   [EVENTS.SYSTEM_WAKE]: { request: undefined; response: undefined };
+  [EVENTS.SYSTEM_SLEEP]: { request: undefined; response: undefined };
   [EVENTS.NATIVE_NOTIFICATION_SHOW]: {
     request: INativeNotificationPayload;
     response: undefined;

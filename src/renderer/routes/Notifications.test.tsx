@@ -1,9 +1,15 @@
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 
-import { renderWithProviders } from '../__helpers__/test-utils';
+import { navigateMock, renderWithProviders } from '../__helpers__/test-utils';
+import {
+  mockGitHubCloudAccount,
+  mockGitHubEnterpriseServerAccount,
+} from '../__mocks__/account-mocks';
 import { mockMultipleAccountNotifications } from '../__mocks__/notifications-mocks';
 import { mockSettings } from '../__mocks__/state-mocks';
 
+import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
 import { NotificationsRoute } from './Notifications';
 
@@ -24,6 +30,39 @@ vi.mock('../components/Oops', () => ({
 }));
 
 describe('renderer/routes/Notifications.tsx', () => {
+  it.each([
+    ['empty', 'AllRead'],
+    ['populated', 'NotificationList'],
+    ['denied', 'Oops'],
+  ])('links to Accounts for the %s inbox with SSO restrictions', async (state, expectedView) => {
+    const error = state === 'denied' ? getErrorDetails('ACTION_FORBIDDEN') : null;
+    renderWithProviders(<NotificationsRoute />, {
+      accounts: [mockGitHubCloudAccount],
+      notifications: [
+        { account: mockGitHubCloudAccount, notifications: [], error, ssoRequired: true },
+      ],
+      hasNotifications: state === 'populated',
+      status: error ? 'error' : 'success',
+      globalError: error ?? undefined,
+    });
+
+    expect(screen.getByText(/Authorize SSO to see all notifications/)).toBeInTheDocument();
+    expect(screen.getByText(expectedView)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Manage Accounts' }));
+    expect(navigateMock).toHaveBeenCalledWith('/accounts');
+  });
+
+  it('hides SSO warnings for accounts excluded by the inbox filter', () => {
+    renderWithProviders(<NotificationsRoute />, {
+      accounts: [mockGitHubCloudAccount, mockGitHubEnterpriseServerAccount],
+      notifications: [
+        { account: mockGitHubCloudAccount, notifications: [], error: null, ssoRequired: true },
+      ],
+      filters: { accounts: [getAccountUUID(mockGitHubEnterpriseServerAccount)] },
+    });
+    expect(screen.queryByText(/Authorize SSO to see all notifications/)).not.toBeInTheDocument();
+  });
+
   it('renders itself & its children (with notifications)', () => {
     const tree = renderWithProviders(<NotificationsRoute />, {
       notifications: mockMultipleAccountNotifications,
@@ -70,14 +109,14 @@ describe('renderer/routes/Notifications.tsx', () => {
     expect(screen.queryByText('Loading')).not.toBeInTheDocument();
   });
 
-  it('prefers the offline state over loading', () => {
+  it('shows loading rather than an offline error for a paused online query', () => {
     renderWithProviders(<NotificationsRoute />, {
-      isOnline: false,
-      status: 'loading',
+      status: 'paused',
     });
 
-    expect(screen.getByText('Oops')).toBeInTheDocument();
-    expect(screen.queryByText('Loading')).not.toBeInTheDocument();
+    expect(screen.getByText('Loading')).toBeInTheDocument();
+    expect(screen.queryByText('Oops')).not.toBeInTheDocument();
+    expect(screen.queryByText('AllRead')).not.toBeInTheDocument();
   });
 
   it('prefers the error state over loading', () => {
@@ -101,7 +140,7 @@ describe('renderer/routes/Notifications.tsx', () => {
 
   it('renders offline error when not online', () => {
     renderWithProviders(<NotificationsRoute />, {
-      isOnline: false,
+      status: 'offline',
     });
 
     expect(screen.getByText('Oops')).toBeInTheDocument();
