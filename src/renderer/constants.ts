@@ -1,3 +1,5 @@
+import { polling } from '../shared/configValues';
+
 import type { ClientID, Hostname, Link } from './types';
 
 type OAuthScope = 'NOTIFICATIONS' | 'READ_USER' | 'REPO' | 'PUBLIC_REPO';
@@ -74,10 +76,7 @@ export const Constants = {
     },
   },
 
-  DEFAULT_FETCH_NOTIFICATIONS_INTERVAL_MS: 60 * 1000, // 1 minute
-  MIN_FETCH_NOTIFICATIONS_INTERVAL_MS: 60 * 1000, // 1 minute
-  MAX_FETCH_NOTIFICATIONS_INTERVAL_MS: 60 * 60 * 1000, // 1 hour
-  FETCH_NOTIFICATIONS_INTERVAL_STEP_MS: 60 * 1000, // 1 minute
+  ...polling,
 
   REFRESH_ACCOUNTS_INTERVAL_MS: 60 * 60 * 1000, // 1 hour
 

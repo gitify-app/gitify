@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import writeFileAtomic from 'write-file-atomic';
 
@@ -10,7 +11,8 @@ import { configurationCommand } from './commands';
 import { ConfigurationFile, configurationPath } from './file';
 
 const schema = (ref: string) =>
-  `https://raw.githubusercontent.com/gitify-app/gitify/${ref}/src/shared/config.schema.json`;
+  `https://github.com/gitify-app/gitify/releases/download/${ref}/config.schema.json`;
+const devSchema = pathToFileURL(path.join(__dirname, 'config.schema.json')).href;
 
 let directory: string;
 let filename: string;
@@ -47,7 +49,7 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
     } as never).error,
   ).toBeNull();
   const saved = () => JSON.parse(fs.readFileSync(filename, 'utf8'));
-  expect(saved()).toEqual({ $schema: schema('main'), settings: { theme: 'DARK' } });
+  expect(saved()).toEqual({ $schema: devSchema, settings: { theme: 'DARK' } });
   fs.writeFileSync(filename, JSON.stringify({ settings: { theme: 'DARK', zoomPercentage: 110 } }));
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(saved()).toEqual({
@@ -99,7 +101,7 @@ it('reports failed writes without committing optimistic changes', () => {
   });
   expect(file.update({ settings: { playSound: false } })).toMatchObject({
     error: 'write',
-    config: { $schema: schema('main') },
+    config: { $schema: devSchema },
   });
   expect(file.reload().config.settings).toBeUndefined();
   expect(file.update({ settings: { playSound: false } }).error).toBeNull();
@@ -306,25 +308,30 @@ it('pins a newly created file to the packaged release', () => {
   expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ $schema: schema('v8.4.0') });
 });
 
-it.each(['main', 'v8.4.0', 'v8.5.0-beta.1'])(
-  'refreshes the %s schema only with a real edit',
-  (ref) => {
-    const original = JSON.stringify({ $schema: schema(ref), settings: { playSound: true } });
-    fs.writeFileSync(filename, original);
-    const file = new ConfigurationFile(filename, '8.5.0');
-    file.initialize({});
-    file.update({ settings: { playSound: true } });
-    expect(fs.readFileSync(filename, 'utf8')).toBe(original);
-    expect(file.update({ settings: { playSound: false } }).config).toEqual({
-      $schema: schema('v8.5.0'),
-      settings: { playSound: false },
-    });
-  },
-);
+it.each([
+  devSchema,
+  'https://raw.githubusercontent.com/gitify-app/gitify/main/src/shared/config.schema.json',
+  'https://raw.githubusercontent.com/gitify-app/gitify/v8.3.0/src/shared/config.schema.json',
+  schema('v8.4.0'),
+  schema('v8.5.0-beta.1'),
+])('refreshes the %s schema only with a real edit', (ref) => {
+  const original = JSON.stringify({ $schema: ref, settings: { playSound: true } });
+  fs.writeFileSync(filename, original);
+  const file = new ConfigurationFile(filename, '8.5.0');
+  file.initialize({});
+  file.update({ settings: { playSound: true } });
+  expect(fs.readFileSync(filename, 'utf8')).toBe(original);
+  expect(file.update({ settings: { playSound: false } }).config).toEqual({
+    $schema: schema('v8.5.0'),
+    settings: { playSound: false },
+  });
+});
 
 it.each([
   undefined,
   './custom.json',
+  'file:///custom/config.schema.json',
+  'https://raw.githubusercontent.com/gitify-app/gitify/my-branch/src/shared/config.schema.json',
   schema('my-branch'),
   schema('v08.4.0'),
   schema('v8.4.0-01'),
@@ -343,7 +350,7 @@ it.each([
 
 it('does not reject an unchanged file at the size limit when the new schema URL is longer', () => {
   const config = {
-    $schema: schema('main'),
+    $schema: schema('v8.4.0'),
     settings: { playSound: true },
     filters: { includeSearchTokens: ['title:'] },
   };
@@ -351,7 +358,7 @@ it('does not reject an unchanged file at the size limit when the new schema URL 
   config.filters.includeSearchTokens[0] += 'x'.repeat(1024 * 1024 - Buffer.byteLength(serialize()));
   const original = serialize();
   fs.writeFileSync(filename, original);
-  const file = new ConfigurationFile(filename, '8.5.0');
+  const file = new ConfigurationFile(filename, '8.10.0');
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(fs.readFileSync(filename, 'utf8') === original).toBe(true);
   expect(file.update({ settings: { playSound: false } }).error).toBe('write');

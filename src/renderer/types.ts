@@ -3,7 +3,8 @@ import type { FC } from 'react';
 import type { Icon, OcticonProps } from '@primer/octicons-react';
 import type { Button } from '@primer/react';
 
-import type { AutomaticUpdates, GitHubCliIdentity, TrayIconAppearance } from '../shared/events';
+import type { SettingsState, PortableFilters } from '../shared/configuration';
+import type { GitHubCliIdentity } from '../shared/events';
 
 // Derived from public @primer/react component props rather than internal types
 export type VariantType = NonNullable<React.ComponentPropsWithoutRef<typeof Button>['variant']>;
@@ -50,15 +51,15 @@ export function toLinkOrNull(value: string | null | undefined): Link | null {
   return value ? (value as Link) : null;
 }
 
-export type SearchToken = Branded<string, 'SearchToken'>;
+export type SearchToken = PortableFilters['includeSearchTokens'][number];
 
 export type Status = 'loading' | 'offline' | 'paused' | 'success' | 'error';
 
-export type Percentage = Branded<number, 'Percentage'>;
+export type Percentage = SettingsState['zoomPercentage'];
 
 export type AccountUUID = Branded<string, 'AccountUUID'>;
 
-export type KeyboardAcceleratorShortcut = Branded<string, 'KeyboardAcceleratorShortcut'>;
+export type KeyboardAcceleratorShortcut = SettingsState['openGitifyShortcut'];
 
 /** Code hosting provider for an account. New forges register themselves here. */
 export type Forge = 'github' | 'gitea' | 'bitbucket' | 'gitlab';
@@ -87,102 +88,8 @@ export interface Account {
   scopes?: string[];
 }
 
-/**
- * All allowed Config Settings keys to be stored in the application.
- */
-export type SettingsState = AppearanceSettingsState &
-  NotificationSettingsState &
-  TraySettingsState &
-  SystemSettingsState;
-
-/**
- * Settings related to the appearance of the application.
- */
-export interface AppearanceSettingsState {
-  designLanguage: DesignLanguage;
-  /** The color-mode axis (color scheme / accessibility palette). */
-  theme: Theme;
-  /** High-contrast Primer schemes for Classic; also honours the OS setting. */
-  increaseContrast: boolean;
-  /** Colours the status icons under Glass, which renders them monochrome by default. */
-  showStatusIconColors: boolean;
-  zoomPercentage: Percentage;
-  showAccountHeader: boolean;
-  wrapNotificationTitle: boolean;
-}
-
-/**
- * Settings related to the notifications within the application.
- */
-export interface NotificationSettingsState {
-  groupBy: GroupBy;
-  stickyRepositoryHeaders: boolean;
-  fetchInterval: number;
-  fetchAllNotifications: boolean;
-  detailedNotifications: boolean;
-  showPills: boolean;
-  showNumber: boolean;
-  participating: boolean;
-  fetchReadNotifications: boolean;
-  markAsDoneOnOpen: boolean;
-  markAsDoneOnUnsubscribe: boolean;
-  delayNotificationState: boolean;
-}
-
-/**
- * Settings related to the tray / menu bar behavior.
- */
-export interface TraySettingsState {
-  showNotificationsCountInTray: boolean;
-  useUnreadActiveIcon: boolean;
-  trayIconAppearance: TrayIconAppearance;
-}
-
-/**
- * Settings related to the system behavior of the application.
- */
-export interface SystemSettingsState {
-  openLinks: OpenPreference;
-  keyboardShortcut: boolean;
-  /** Electron accelerator string for toggling the app window (e.g. CommandOrControl+Shift+G). */
-  openGitifyShortcut: KeyboardAcceleratorShortcut;
-  showNotifications: boolean;
-  playSound: boolean;
-  notificationVolume: Percentage;
-  openAtStartup: boolean;
-  keepWindowOnBlur: boolean;
-  automaticUpdates: AutomaticUpdates;
-  showUpdateNotifications: boolean;
-  /** Linux only. Runs under X11/XWayland so the popup can be anchored to the tray icon. */
-  useX11Backend: boolean;
-}
-
-/** Values are lower-cased because they double as the root `data-theme` attribute. */
-export enum DesignLanguage {
-  CLASSIC = 'classic',
-  GLASS = 'glass',
-}
-
-export enum Theme {
-  SYSTEM = 'SYSTEM',
-  LIGHT = 'LIGHT',
-  LIGHT_COLORBLIND = 'LIGHT_COLORBLIND',
-  LIGHT_TRITANOPIA = 'LIGHT_TRITANOPIA',
-  DARK = 'DARK',
-  DARK_COLORBLIND = 'DARK_COLORBLIND',
-  DARK_TRITANOPIA = 'DARK_TRITANOPIA',
-  DARK_DIMMED = 'DARK_DIMMED',
-}
-
-export enum OpenPreference {
-  FOREGROUND = 'FOREGROUND',
-  BACKGROUND = 'BACKGROUND',
-}
-
-export enum GroupBy {
-  REPOSITORY = 'REPOSITORY',
-  DATE = 'DATE',
-}
+export { DesignLanguage, GroupBy, OpenPreference, Theme } from '../shared/configValues';
+export type { SettingsState } from '../shared/configuration';
 
 export interface AccountNotifications {
   account: Account;

@@ -124,6 +124,15 @@ const config = {
       throw new Error(`electron-builder produced no artifact for: ${missing.join(', ')}`);
     }
 
+    // The Linux release job uploads this platform-independent asset once.
+    const tag = process.env.GITIFY_SCHEMA_TAG;
+    if (tag) {
+      if (tag !== `v${require('./package.json').version}`) {
+        throw new Error('The configuration schema must match the release version');
+      }
+      return [require('node:path').join(__dirname, 'build', 'config.schema.json')];
+    }
+
     return [];
   },
 };

@@ -1,22 +1,16 @@
+import type { PortableFilters } from '../../shared/configuration';
 import type { GitHubCliIdentity } from '../../shared/events';
 
 import type {
   Account,
   AccountUUID,
   ClientID,
-  FilterStateType,
   Forge,
   GitifyError,
   Hostname,
-  IssueStatusFilterValue,
   KeyboardAcceleratorShortcut,
-  ReasonFilterValue,
-  ReviewRequestTypeFilterValue,
-  SearchToken,
   SettingsState,
-  SubjectTypeFilterValue,
   Token,
-  UserTypeFilterValue,
 } from '../types';
 import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 
@@ -102,52 +96,9 @@ export type AccountsStore = AccountsState & AccountsActions;
 /**
  * Settings related to the filtering of notifications within the application.
  */
-export interface FiltersState {
-  /**
-   * The search tokens to include notifications by.
-   */
-  includeSearchTokens: SearchToken[];
-
-  /**
-   * The search tokens to exclude notifications by.
-   */
-  excludeSearchTokens: SearchToken[];
-
-  /**
-   * The account UUIDs to filter notifications by.
-   * When empty, all accounts are shown.
-   */
+export interface FiltersState extends PortableFilters {
+  /** Account IDs stay on this device. An empty list shows all accounts. */
   accounts: AccountUUID[];
-
-  /**
-   * The user types to filter notifications by.
-   */
-  userTypes: UserTypeFilterValue[];
-
-  /**
-   * The subject types to filter notifications by.
-   */
-  subjectTypes: SubjectTypeFilterValue[];
-
-  /**
-   * The states to filter notifications by.
-   */
-  states: FilterStateType[];
-
-  /**
-   * The issue statuses to filter notifications by.
-   */
-  issueStatuses: IssueStatusFilterValue[];
-
-  /**
-   * The reasons to filter notifications by.
-   */
-  reasons: ReasonFilterValue[];
-
-  /**
-   * The review request types to filter notifications by.
-   */
-  reviewRequestTypes: ReviewRequestTypeFilterValue[];
 }
 
 /**

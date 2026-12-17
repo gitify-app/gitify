@@ -84,7 +84,6 @@
     "test:visual:update": "scripts/visual.sh --update"
   },
   "dependencies": {
-    "ajv": "8.20.0",
     "electron-log": "5.4.4",
     "electron-menubar": "11.1.4",
     "electron-updater": "6.8.11",
@@ -153,6 +152,7 @@
     "vite-plugin-electron": "1.2.0",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
+    "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devEngines": {
