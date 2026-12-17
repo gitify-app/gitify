@@ -171,6 +171,7 @@ export interface GitifyErrorAction {
 export type ErrorType =
   | 'ACTION_FORBIDDEN'
   | 'BAD_CREDENTIALS'
+  | 'IP_ALLOWLIST'
   | 'MISSING_SCOPES'
   | 'NETWORK'
   | 'OFFLINE'

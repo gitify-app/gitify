@@ -42,6 +42,18 @@ describe('renderer/utils/api/errors.ts', () => {
           'RATE_LIMITED',
         ],
         [
+          'IP allowlist denial',
+          'The enterprise has an IP allow list enabled, and your IP address is not permitted to access this resource.',
+          403,
+          'IP_ALLOWLIST',
+        ],
+        [
+          'an allow list administration failure is not a network denial',
+          'You cannot update this IP allow list.',
+          403,
+          'ACTION_FORBIDDEN',
+        ],
+        [
           'action forbidden - unmatched 403',
           'As an Enterprise Managed User, you cannot access this content',
           403,
