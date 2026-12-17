@@ -684,6 +684,7 @@ body,
   padding-block: var(--base-size-8, 8px);
 }
 
+.settings-list:has(+ .settings-list) > :last-child,
 .settings-list > :not(:last-child) {
   border-bottom: 1px solid var(--borderColor-disabled);
 }

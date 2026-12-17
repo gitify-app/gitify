@@ -68,6 +68,8 @@ export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window[
     onSystemSleep: vi.fn(() => vi.fn()),
     onZoom: vi.fn(() => vi.fn()),
     setAutoLaunch: vi.fn(),
+    getLoginItemSettings: vi.fn().mockResolvedValue({ openAtLogin: false }),
+    openLoginItemSettings: vi.fn().mockResolvedValue(true),
     setKeepWindowOnBlur: vi.fn(),
     setUpdatePreferences: vi.fn(),
     getUpdateManager: vi.fn().mockResolvedValue(null),

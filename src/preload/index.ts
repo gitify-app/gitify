@@ -99,6 +99,14 @@ export const api = {
     }),
 
   /**
+   * Read the operating system's actual login-item state.
+   *
+   * @returns The OS registration status, or null in development and on Linux.
+   */
+  getLoginItemSettings: () => invokeMainEvent(EVENTS.GET_LOGIN_ITEM_SETTINGS),
+  openLoginItemSettings: () => invokeMainEvent(EVENTS.OPEN_LOGIN_ITEM_SETTINGS),
+
+  /**
    * Enable or disable keeping the window open when it loses focus.
    *
    * Implemented by setting the menubar `hideOnBlur` option to the inverse of

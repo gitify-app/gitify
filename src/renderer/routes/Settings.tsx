@@ -38,8 +38,8 @@ export function SettingsRoute() {
             <InboxSettings />
             <AlertSettings />
             <TraySettings />
-            <SystemSettings />
           </fieldset>
+          <SystemSettings />
           <ConfigurationSettings />
           <SettingsReset disabled={readOnly} />
         </Stack>

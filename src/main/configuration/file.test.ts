@@ -44,7 +44,7 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
   const file = new ConfigurationFile(filename);
   expect(
     file.initialize({
-      settings: { theme: Theme.DARK },
+      settings: { theme: Theme.DARK, openAtStartup: true },
       filters: { accounts: ['private'] },
     } as never).error,
   ).toBeNull();
@@ -72,6 +72,20 @@ it('never rewrites managed files on startup and refuses stale writes', () => {
   expect(file.current.config.settings?.playSound).toBe(true);
   expect(file.update({ settings: { token: 'private' } } as never).error).toBe('write');
   expect(fs.readFileSync(filename, 'utf8')).not.toContain('private');
+});
+
+it('keeps the OS login item out of configuration reads, writes and the editor schema', () => {
+  const source = '{"settings":{"openAtStartup":true,"playSound":false}}';
+  fs.writeFileSync(filename, source);
+  const file = new ConfigurationFile(filename);
+  expect(file.current.config).toEqual({ settings: { playSound: false } });
+  expect(configurationCommand(['--config-schema'], file)?.output).not.toContain('openAtStartup');
+  expect(configurationCommand(['--config-check'], file)?.code).toBe(1);
+  expect(file.update({ settings: { openAtStartup: false } } as never).error).toBe('write');
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+
+  expect(file.update({ settings: { playSound: true } }).error).toBeNull();
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ settings: { playSound: true } });
 });
 
 it('ignores unknown keys in memory and removes them only on a real save', () => {

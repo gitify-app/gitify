@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import { DeviceDesktopIcon, PencilIcon, SyncIcon } from '@primer/octicons-react';
@@ -8,11 +8,13 @@ import { APPLICATION } from '../../../shared/constants';
 import { isAutomaticUpdates, type UpdateManager } from '../../../shared/events';
 import { logError, toError } from '../../../shared/logger';
 
+import { useLoginItemStatus } from '../../hooks/useLoginItemStatus';
 import {
   DEFAULT_SETTINGS_STATE,
   useSettingsStore,
   useShortcutRegistrationStore,
 } from '../../stores';
+import { useConfigurationStore } from '../../stores/configuration';
 
 import { SectionHeading } from '../primitives/SectionHeading';
 
@@ -125,6 +127,70 @@ function AutomaticUpdatesChoice() {
   );
 }
 
+function OpenLoginItems({ description }: Readonly<{ description: string }>) {
+  const { t } = useTranslation();
+  const [unavailable, setUnavailable] = useState(false);
+  if (unavailable) {
+    return (
+      <span className="text-sm" role="alert">
+        {window.gitify.platform.isMacOS()
+          ? t('settings.system.login_item_mac', 'Check Login Items in System Settings.')
+          : t('settings.system.login_item_windows', 'Check Startup apps in Windows Settings.')}
+      </span>
+    );
+  }
+  return (
+    <Button
+      aria-describedby={description}
+      size="small"
+      onClick={async () => {
+        const opened = await window.gitify.openLoginItemSettings().catch(() => false);
+        setUnavailable(!opened);
+      }}
+    >
+      {t('settings.system.login_item_open', 'Open System Settings')}
+    </Button>
+  );
+}
+
+function LaunchAtStartup() {
+  const { t } = useTranslation();
+  const { item, enabled, pending, failed, update, refresh } = useLoginItemStatus();
+  const label = t('settings.system.open_at_startup', 'Launch at startup');
+  const statusId = useId();
+  return (
+    <div className={item === null ? 'contents' : undefined}>
+      {item === undefined && (
+        <SettingsRow name="openAtStartup" label={label}>
+          <Button aria-describedby={statusId} size="small" disabled={pending} onClick={refresh}>
+            {t('settings.system.login_item_retry', 'Retry')}
+          </Button>
+        </SettingsRow>
+      )}
+      {item && (
+        <SettingsToggle
+          action={failed && <OpenLoginItems description={statusId} />}
+          checked={enabled}
+          disabled={pending}
+          label={label}
+          name="openAtStartup"
+          onChange={update}
+          tooltip={t(
+            'settings.system.open_at_startup_help',
+            'Launch {{appName}} automatically at startup.',
+            { appName: APPLICATION.NAME },
+          )}
+        />
+      )}
+      <output className="sr-only" id={statusId}>
+        {item === undefined &&
+          t('settings.system.login_item_unavailable', 'Couldn’t check your startup settings.')}
+        {failed && t('settings.system.login_item_failed', 'Couldn’t change startup settings.')}
+      </output>
+    </div>
+  );
+}
+
 export function SystemSettings() {
   const { t } = useTranslation();
   const shortcutRegistrationError = useShortcutRegistrationStore(
@@ -143,7 +209,6 @@ export function SystemSettings() {
   const keyboardShortcut = useSettingsStore((s) => s.keyboardShortcut);
   const openGitifyShortcut = useSettingsStore((s) => s.openGitifyShortcut);
   const keepWindowOnBlur = useSettingsStore((s) => s.keepWindowOnBlur);
-  const openAtStartup = useSettingsStore((s) => s.openAtStartup);
   const useX11Backend = useSettingsStore((s) => s.useX11Backend);
 
   const [recordingShortcut, setRecordingShortcut] = useState(false);
@@ -151,6 +216,7 @@ export function SystemSettings() {
   const shortcutRowRef = useRef<HTMLDivElement>(null);
   const isMac = window.gitify.platform.isMacOS();
   const isLinux = window.gitify.platform.isLinux();
+  const readOnly = useConfigurationStore((s) => s.snapshot?.readOnly);
 
   useEffect(() => {
     if (!recordingShortcut) {
@@ -226,7 +292,7 @@ export function SystemSettings() {
         {t('settings.system.title', 'System')}
       </SectionHeading>
 
-      <SettingsList>
+      <fieldset className="settings-list" disabled={readOnly}>
         <SettingsChoice
           label={t('settings.system.link_focus', 'Link focus')}
           name="openLinks"
@@ -428,19 +494,6 @@ export function SystemSettings() {
         />
 
         <SettingsToggle
-          checked={openAtStartup}
-          label={t('settings.system.open_at_startup', 'Launch at startup')}
-          name="openAtStartup"
-          onChange={() => toggleSetting('openAtStartup')}
-          tooltip={t(
-            'settings.system.open_at_startup_help',
-            'Launch {{appName}} automatically at startup.',
-            { appName: APPLICATION.NAME },
-          )}
-          visible={!isLinux}
-        />
-
-        <SettingsToggle
           checked={useX11Backend}
           label={t('settings.system.use_x11_backend', 'Use X11 backend (restart required)')}
           name="useX11Backend"
@@ -452,8 +505,12 @@ export function SystemSettings() {
           )}
           visible={isLinux}
         />
-
-        <AutomaticUpdatesChoice />
+      </fieldset>
+      <SettingsList>
+        {!isLinux && <LaunchAtStartup />}
+        <fieldset disabled={readOnly}>
+          <AutomaticUpdatesChoice />
+        </fieldset>
       </SettingsList>
 
       {isLinux && (

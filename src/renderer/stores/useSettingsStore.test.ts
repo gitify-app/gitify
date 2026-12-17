@@ -16,13 +16,13 @@ describe('renderer/stores/useSettingsStore.ts', () => {
     test('toggles a representative setting', () => {
       const { result } = renderHook(() => useSettingsStore());
 
-      expect(result.current.openAtStartup).toBe(false);
+      expect(result.current.keepWindowOnBlur).toBe(false);
 
       act(() => {
-        result.current.toggleSetting('openAtStartup');
+        result.current.toggleSetting('keepWindowOnBlur');
       });
 
-      expect(result.current.openAtStartup).toBe(true);
+      expect(result.current.keepWindowOnBlur).toBe(true);
     });
 
     test('throws error toggling non-boolean settings', () => {

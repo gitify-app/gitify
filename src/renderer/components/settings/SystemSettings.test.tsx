@@ -34,7 +34,6 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
 
   it.each([
     ['Enable global shortcut', 'keyboardShortcut'],
-    ['Launch at startup', 'openAtStartup'],
     ['Keep window open when unfocused', 'keepWindowOnBlur'],
   ] as const)('toggles %s switch', async (label, setting) => {
     await act(async () => {
@@ -304,6 +303,136 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
       await userEvent.click(document.body);
 
       expect(screen.queryByText('Click outside this area to cancel.')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('login item status', () => {
+    it.each([
+      [{ openAtLogin: true, status: 'enabled' }, true],
+      [{ openAtLogin: false, status: 'not-registered' }, false],
+      [{ openAtLogin: true, status: 'not-found' }, false],
+      [{ openAtLogin: true, status: 'requires-approval' }, false],
+      [{ openAtLogin: true, executableWillLaunchAtLogin: false }, false],
+      [{ openAtLogin: false, executableWillLaunchAtLogin: true }, true],
+    ] as const)('shows the OS status %o', async (status, checked) => {
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue(status);
+      await act(async () => {
+        renderWithProviders(<SystemSettings />);
+      });
+      const toggle = screen.getByRole('button', { name: 'Launch at startup' });
+      expect(toggle).toHaveAttribute('aria-pressed', String(checked));
+      expect(toggle).not.toHaveAccessibleDescription();
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
+      expect(window.gitify.setAutoLaunch).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { openAtLogin: false, status: 'not-found' },
+      { openAtLogin: true, executableWillLaunchAtLogin: false },
+    ] as const)('enables a missing or disabled entry in one click %o', async (initial) => {
+      vi.mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValueOnce(initial)
+        .mockResolvedValueOnce({ openAtLogin: true });
+      renderWithProviders(<SystemSettings />);
+      const toggle = await screen.findByRole('button', { name: 'Launch at startup' });
+      await userEvent.click(toggle);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
+    });
+
+    it('checks the OS after a change without touching preferences', async () => {
+      vi.mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValueOnce({ openAtLogin: true })
+        .mockResolvedValueOnce({ openAtLogin: false });
+      await act(async () => {
+        renderWithProviders(<SystemSettings />);
+      });
+      const toggle = screen.getByRole('button', { name: 'Launch at startup' });
+      await userEvent.click(toggle);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(false);
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(toggleSettingSpy).not.toHaveBeenCalled();
+      expect(updateSettingSpy).not.toHaveBeenCalled();
+    });
+
+    it('offers system settings only if a separate Windows entry keeps launching the app', async () => {
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue({
+        openAtLogin: false,
+        executableWillLaunchAtLogin: true,
+      });
+      await act(async () => {
+        renderWithProviders(<SystemSettings />);
+      });
+      const toggle = screen.getByRole('button', { name: 'Launch at startup' });
+      await userEvent.click(toggle);
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(false);
+      expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await userEvent.click(await screen.findByRole('button', { name: 'Open System Settings' }));
+      expect(window.gitify.openLoginItemSettings).toHaveBeenCalledOnce();
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue({ openAtLogin: false });
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      expect(screen.queryByText('Open System Settings')).not.toBeInTheDocument();
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledOnce();
+    });
+
+    it('gives a manual fallback only if opening Login Items fails', async () => {
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue({
+        openAtLogin: false,
+        status: 'requires-approval',
+      });
+      vi.mocked(window.gitify.openLoginItemSettings).mockResolvedValue(false);
+      renderWithProviders(<SystemSettings />);
+      await userEvent.click(await screen.findByRole('button', { name: 'Launch at startup' }));
+      const open = screen.getByRole('button', { name: 'Open System Settings' });
+      expect(open).toHaveAccessibleDescription('Couldn’t change startup settings.');
+      await userEvent.click(open);
+      expect(screen.getByRole('alert')).toHaveTextContent('Check Login Items in System Settings.');
+    });
+
+    it('offers a fresh read when both OS checks fail', async () => {
+      const get = vi
+        .mocked(window.gitify.getLoginItemSettings)
+        .mockResolvedValueOnce({ openAtLogin: false })
+        .mockRejectedValue(new Error('denied'));
+      await act(async () => {
+        renderWithProviders(<SystemSettings />);
+      });
+      const status = screen.getByRole('status');
+      expect(status).toBeEmptyDOMElement();
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(status).toHaveTextContent('Couldn’t check your startup settings.');
+      expect(status).toHaveClass('sr-only');
+      get.mockResolvedValue({ openAtLogin: true });
+      await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(screen.getByRole('status')).toBe(status);
+      expect(status).toBeEmptyDOMElement();
+      expect(screen.getByRole('button', { name: 'Launch at startup' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(window.gitify.setAutoLaunch).not.toHaveBeenCalled();
+    });
+
+    it('does not present an unknown login item as disabled', async () => {
+      vi.mocked(window.gitify.getLoginItemSettings).mockResolvedValue(null);
+      await act(async () => {
+        renderWithProviders(<SystemSettings />);
+      });
+      expect(screen.queryByRole('button', { name: 'Launch at startup' })).not.toBeInTheDocument();
+    });
+
+    it('hides the control on Linux', async () => {
+      vi.mocked(window.gitify.platform.isLinux).mockReturnValue(true);
+      await act(async () => {
+        renderWithProviders(<SystemSettings />);
+      });
+      expect(screen.queryByRole('button', { name: 'Launch at startup' })).not.toBeInTheDocument();
     });
   });
 

@@ -18,7 +18,7 @@ import { rendererLogError, toError } from './utils/core/logger';
 
 export function App() {
   // Until the first valid read, keep the UI available without applying
-  // fallback login, update and notification preferences to the OS.
+  // fallback update and notification preferences to the OS.
   const preferencesReady = useConfigurationStore((s) => s.hasValidConfig);
   useEffect(() => {
     if (preferencesReady) {

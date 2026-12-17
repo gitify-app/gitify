@@ -146,6 +146,56 @@ describe('renderer/routes/Settings visual regression', () => {
     });
   });
 
+  it('changes the OS login item independently of a read-only configuration', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify, true);
+    bridge.platform.isLinux.mockReturnValue(false);
+    let enabled = false;
+    bridge.getLoginItemSettings.mockImplementation(async () => ({ openAtLogin: enabled }));
+    bridge.setAutoLaunch.mockImplementation((value) => {
+      enabled = value;
+    });
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    bridge.configuration.initialize.mockResolvedValueOnce({ ...snapshot, readOnly: true });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    onTestFinished(() => connection.dispose());
+    await connection.ready;
+    await scrollToTestId('switch-openAtStartup');
+    const toggle = page.getByRole('button', { name: 'Launch at startup' });
+    expect(document.querySelector('[data-testid="switch-keepWindowOnBlur"] button')).toBeDisabled();
+    expect(
+      document.querySelector('[data-testid="choice-automaticUpdates-disabled"]'),
+    ).toBeDisabled();
+    await toggle.click();
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    expect(bridge.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+    enabled = false;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    expect(bridge.setAutoLaunch).toHaveBeenCalledOnce();
+    (toggle.element() as HTMLElement).focus();
+    bridge.getLoginItemSettings.mockResolvedValueOnce({
+      openAtLogin: false,
+      status: 'requires-approval',
+    });
+    await userEvent.keyboard(' ');
+    const open = page.getByRole('button', { name: 'Open System Settings' });
+    await waitFor(() => expect(open.element()).toBeVisible());
+    expect(toggle.element()).not.toHaveAccessibleDescription();
+    expect(toggle.element()).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(open.element()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(bridge.openLoginItemSettings).toHaveBeenCalledOnce();
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    expect(document.body.textContent).not.toContain('Open System Settings');
+    expect(bridge.setAutoLaunch).toHaveBeenCalledTimes(2);
+    expect(bridge.configuration.update).not.toHaveBeenCalled();
+  });
+
   it('saves sticky repository headers and restores the default when the setting is removed', async ({
     onTestFinished,
   }) => {

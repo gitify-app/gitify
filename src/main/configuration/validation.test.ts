@@ -182,6 +182,7 @@ describe('portable configuration schema', () => {
     { filters: [] },
     { accounts: [] },
     { settings: { reset: true } },
+    { settings: { openAtStartup: true } },
     { filters: { accounts: [] } },
     JSON.parse('{"__proto__":{"theme":"DARK"}}'),
     JSON.parse('{"settings":{"__proto__":{}}}'),

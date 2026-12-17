@@ -34,7 +34,7 @@ describe('renderer/stores/subscriptions.ts', () => {
   it('applies startup values on initialization', () => {
     cleanup = initializeStoreSubscriptions();
 
-    expect(setAutoLaunchSpy).toHaveBeenCalledWith(useSettingsStore.getState().openAtStartup);
+    expect(setAutoLaunchSpy).not.toHaveBeenCalled();
     expect(setKeepWindowOnBlurSpy).toHaveBeenCalledWith(
       useSettingsStore.getState().keepWindowOnBlur,
     );
@@ -54,9 +54,6 @@ describe('renderer/stores/subscriptions.ts', () => {
   it('propagates settings changes to the main process', () => {
     cleanup = initializeStoreSubscriptions();
     vi.clearAllMocks();
-
-    useSettingsStore.getState().updateSetting('openAtStartup', true);
-    expect(setAutoLaunchSpy).toHaveBeenCalledWith(true);
 
     useSettingsStore.getState().updateSetting('keepWindowOnBlur', true);
     expect(setKeepWindowOnBlurSpy).toHaveBeenCalledWith(true);
@@ -213,9 +210,9 @@ describe('renderer/stores/subscriptions.ts', () => {
     cleanup = null;
     vi.clearAllMocks();
 
-    useSettingsStore.getState().updateSetting('openAtStartup', true);
+    useSettingsStore.getState().updateSetting('keepWindowOnBlur', true);
     window.dispatchEvent(new Event('resize'));
 
-    expect(setAutoLaunchSpy).not.toHaveBeenCalled();
+    expect(setKeepWindowOnBlurSpy).not.toHaveBeenCalled();
   });
 });

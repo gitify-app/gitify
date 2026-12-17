@@ -45,6 +45,7 @@ vi.mock('electron', () => ({
 interface TestApi {
   tray: { updateColor: (n?: number, isOnline?: boolean) => void };
   openExternalLink: (u: string, f: boolean) => void;
+  getLoginItemSettings: typeof api.getLoginItemSettings;
   setAutoLaunch: (value: boolean) => void;
   setUpdatePreferences: (value: {
     automaticUpdates: 'default';
@@ -165,6 +166,20 @@ describe('preload/index', () => {
       EVENTS.GITHUB_CLI_ACCOUNTS,
       'github.example.com',
     );
+  });
+
+  it('getLoginItemSettings invokes main and returns the OS snapshot', async () => {
+    const api = getExposedApi();
+    invokeMainEventMock.mockResolvedValueOnce({
+      openAtLogin: true,
+      status: 'requires-approval',
+    });
+
+    await expect(api.getLoginItemSettings()).resolves.toEqual({
+      openAtLogin: true,
+      status: 'requires-approval',
+    });
+    expect(invokeMainEventMock).toHaveBeenCalledWith(EVENTS.GET_LOGIN_ITEM_SETTINGS);
   });
 
   it('openExternalLink sends event with payload', async () => {

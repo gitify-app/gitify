@@ -115,6 +115,14 @@ A single notification uses the repository as its title, `Reason · @actor` as co
 
 Verify the notification content, body click, Mark as read, removal-on-read, and summary click on the platforms you change.
 
+### 🚪 Login-item checks
+
+Test **Settings → System → Launch at startup** with an installed, signed macOS build and an installed Windows build. Development builds skip login item reads and writes. Linux hides the switch.
+
+1. Turn on **Launch at startup**. Check the entry in macOS **System Settings → General → Login Items** or Windows **Settings → Apps → Startup**.
+2. Disable the entry there. Return to Gitify and check that the switch turns off. Restart Gitify and confirm the OS entry stays disabled.
+3. Turn the switch back on. If macOS requests approval, grant it and return to Gitify. Check that the switch reflects the OS state.
+
 ### Configuration
 
 Define portable preferences and filters in [configSchema.ts](src/shared/configSchema.ts).

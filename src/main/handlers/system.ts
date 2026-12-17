@@ -3,6 +3,7 @@ import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
 import { logInfo, logWarn } from '../../shared/logger';
+import { isMacOS, isWindows } from '../../shared/platform';
 
 import { handleMainEvent, onMainEvent, sendRendererEvent } from '../events';
 import { applyKeepWindowOnBlur, applyWindowVibrancy } from '../lifecycle/window';
@@ -99,16 +100,58 @@ export function registerSystemHandlers(mb: Menubar): void {
   });
 
   /**
-   * Update the application's auto-launch setting based on the provided configuration.
+   * Change the OS login item only when the user toggles it in Settings.
    *
    * Skipped in development: the unsigned dev Electron binary cannot register as a
    * macOS login item, so calling this would only emit a Chromium error log.
    */
-  onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, { openAtLogin }) => {
-    if (isDevMode()) {
+  onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, payload) => {
+    if (isDevMode() || !(isMacOS() || isWindows()) || typeof payload?.openAtLogin !== 'boolean') {
       return;
     }
-    app.setLoginItemSettings({ openAtLogin });
+    try {
+      app.setLoginItemSettings({ openAtLogin: payload.openAtLogin });
+    } catch {
+      logWarn('main:login-item', 'Could not change the login item');
+    }
+  });
+
+  /**
+   * Report the operating system's actual login-item state.
+   *
+   * An unsupported read is distinct from a disabled item.
+   */
+  handleMainEvent(EVENTS.GET_LOGIN_ITEM_SETTINGS, () => {
+    if (isDevMode() || !(isMacOS() || isWindows())) {
+      return null;
+    }
+
+    const settings = app.getLoginItemSettings();
+
+    if (isMacOS()) {
+      return { openAtLogin: settings.openAtLogin, status: settings.status };
+    }
+
+    return {
+      openAtLogin: settings.openAtLogin,
+      executableWillLaunchAtLogin: settings.executableWillLaunchAtLogin,
+    };
+  });
+
+  // Only the main process selects a native settings URL. External links stay HTTP(S)-only.
+  handleMainEvent(EVENTS.OPEN_LOGIN_ITEM_SETTINGS, async () => {
+    if (isDevMode() || !(isMacOS() || isWindows())) {
+      return false;
+    }
+    const url = isMacOS()
+      ? 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension'
+      : 'ms-settings:startupapps';
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch {
+      return false;
+    }
   });
 
   /**

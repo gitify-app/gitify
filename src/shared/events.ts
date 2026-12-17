@@ -29,6 +29,8 @@ export const EVENTS = {
   USE_UNREAD_ACTIVE_ICON: `${P}use-unread-active-icon`,
   UPDATE_KEYBOARD_SHORTCUT: `${P}update-keyboard-shortcut`,
   UPDATE_AUTO_LAUNCH: `${P}update-auto-launch`,
+  GET_LOGIN_ITEM_SETTINGS: `${P}get-login-item-settings`,
+  OPEN_LOGIN_ITEM_SETTINGS: `${P}open-login-item-settings`,
   UPDATE_KEEP_WINDOW_ON_BLUR: `${P}update-keep-window-on-blur`,
   UPDATE_PREFERENCES: `${P}update-preferences`,
   UPDATE_MANAGER: `${P}update-manager`,
@@ -88,6 +90,20 @@ export function isTrayIconAppearance(value: unknown): value is TrayIconAppearanc
 /** Payload for the `UPDATE_AUTO_LAUNCH` event. */
 export interface IAutoLaunch {
   openAtLogin: boolean;
+}
+
+/** macOS login-item registration status reported by Electron. */
+export type LoginItemStatus = 'not-registered' | 'enabled' | 'requires-approval' | 'not-found';
+
+/**
+ * Platform-neutral snapshot of the operating system's login-item state.
+ *
+ * `status` is populated on macOS and `executableWillLaunchAtLogin` on Windows.
+ */
+export interface ILoginItemSettings {
+  openAtLogin: boolean;
+  status?: LoginItemStatus;
+  executableWillLaunchAtLogin?: boolean;
 }
 
 /** Payload for the `UPDATE_KEYBOARD_SHORTCUT` event. */
@@ -251,6 +267,11 @@ export type EventContracts = AssertEventCoverage<{
     response: IKeyboardShortcutResult;
   };
   [EVENTS.UPDATE_AUTO_LAUNCH]: { request: IAutoLaunch; response: undefined };
+  [EVENTS.GET_LOGIN_ITEM_SETTINGS]: {
+    request: undefined;
+    response: ILoginItemSettings | null;
+  };
+  [EVENTS.OPEN_LOGIN_ITEM_SETTINGS]: { request: undefined; response: boolean };
   [EVENTS.UPDATE_KEEP_WINDOW_ON_BLUR]: {
     request: boolean;
     response: undefined;

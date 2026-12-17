@@ -1,8 +1,9 @@
-import { nativeTheme, shell } from 'electron';
+import { app, nativeTheme, shell } from 'electron';
 import type { Menubar } from 'electron-menubar';
 
 import { EVENTS } from '../../shared/events';
 import { logWarn } from '../../shared/logger';
+import { isMacOS, isWindows } from '../../shared/platform';
 
 import { applyKeepWindowOnBlur } from '../lifecycle/window';
 import { registerSystemHandlers } from './system';
@@ -16,6 +17,12 @@ vi.mock('../../shared/logger', () => ({
   logWarn: vi.fn(),
 }));
 
+vi.mock('../../shared/platform', () => ({
+  isLinux: vi.fn(() => false),
+  isMacOS: vi.fn(() => true),
+  isWindows: vi.fn(() => false),
+}));
+
 const onMock = vi.fn();
 const handleMock = vi.fn();
 
@@ -27,7 +34,8 @@ vi.mock('electron', () => ({
   app: {
     isPackaged: true,
     setLoginItemSettings: vi.fn(),
-  } satisfies Pick<Electron.App, 'isPackaged' | 'setLoginItemSettings'>,
+    getLoginItemSettings: vi.fn(),
+  } satisfies Pick<Electron.App, 'isPackaged' | 'setLoginItemSettings' | 'getLoginItemSettings'>,
   shell: {
     openExternal: vi.fn(async () => undefined),
   } satisfies Pick<Electron.Shell, 'openExternal'>,
@@ -46,6 +54,8 @@ describe('main/handlers/system.ts', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setGlobalShortcutMock = vi.fn().mockReturnValue(true);
+    vi.mocked(isMacOS).mockReturnValue(true);
+    vi.mocked(isWindows).mockReturnValue(false);
 
     menubar = {
       showWindow: vi.fn(),
@@ -210,16 +220,111 @@ describe('main/handlers/system.ts', () => {
   });
 
   describe('UPDATE_AUTO_LAUNCH', () => {
-    it('forwards only the supported openAtLogin option to the OS', async () => {
-      const { app } = await import('electron');
+    function updateLoginItem(payload: unknown) {
       registerSystemHandlers(menubar);
-
       const handler = onMock.mock.calls.find(
         (call: unknown[]) => call[0] === EVENTS.UPDATE_AUTO_LAUNCH,
-      )?.[1];
-      handler?.({}, { openAtLogin: true });
+      )![1];
+      handler({}, payload);
+    }
 
-      expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true });
+    it('forwards only the supported openAtLogin option to the OS', () => {
+      updateLoginItem({ openAtLogin: true, path: 'ignored' });
+      expect(app.setLoginItemSettings).toHaveBeenCalledExactlyOnceWith({ openAtLogin: true });
+    });
+
+    it('ignores malformed and unsupported login item updates', () => {
+      updateLoginItem(null);
+      updateLoginItem({ openAtLogin: 'true' });
+      vi.mocked(isMacOS).mockReturnValue(false);
+      updateLoginItem({ openAtLogin: true });
+      expect(app.setLoginItemSettings).not.toHaveBeenCalled();
+    });
+
+    it('handles a refused registration and allows the next request', () => {
+      vi.mocked(app.setLoginItemSettings).mockImplementationOnce(() => {
+        throw new Error('denied');
+      });
+      updateLoginItem({ openAtLogin: true });
+      expect(logWarn).toHaveBeenCalledWith('main:login-item', 'Could not change the login item');
+      updateLoginItem({ openAtLogin: false });
+      expect(app.setLoginItemSettings).toHaveBeenLastCalledWith({ openAtLogin: false });
+    });
+  });
+
+  it.each([
+    [true, false, 'x-apple.systempreferences:com.apple.LoginItems-Settings.extension'],
+    [false, true, 'ms-settings:startupapps'],
+  ] as const)('opens only the native login settings page %s %s', async (mac, windows, url) => {
+    vi.mocked(isMacOS).mockReturnValue(mac);
+    vi.mocked(isWindows).mockReturnValue(windows);
+    registerSystemHandlers(menubar);
+    const open = handleMock.mock.calls.find(
+      ([event]) => event === EVENTS.OPEN_LOGIN_ITEM_SETTINGS,
+    )![1];
+    expect(await open({}, 'ignored')).toBe(true);
+    expect(shell.openExternal).toHaveBeenCalledExactlyOnceWith(url);
+    vi.mocked(shell.openExternal).mockRejectedValueOnce(new Error('unavailable'));
+    expect(await open()).toBe(false);
+  });
+
+  describe('GET_LOGIN_ITEM_SETTINGS', () => {
+    function getLoginItemHandler() {
+      registerSystemHandlers(menubar);
+      return handleMock.mock.calls.find(
+        (call: unknown[]) => call[0] === EVENTS.GET_LOGIN_ITEM_SETTINGS,
+      )?.[1] as () => {
+        openAtLogin: boolean;
+        status?: string;
+        executableWillLaunchAtLogin?: boolean;
+      };
+    }
+
+    it.each(['not-registered', 'enabled', 'requires-approval', 'not-found'] as const)(
+      'reports the macOS status %s',
+      (status) => {
+        vi.mocked(app.getLoginItemSettings).mockReturnValue({
+          openAtLogin: true,
+          status,
+        } as Electron.LoginItemSettings);
+
+        expect(getLoginItemHandler()()).toEqual({ openAtLogin: true, status });
+      },
+    );
+
+    it('reports the Windows launch state', () => {
+      vi.mocked(isMacOS).mockReturnValue(false);
+      vi.mocked(isWindows).mockReturnValue(true);
+      vi.mocked(app.getLoginItemSettings).mockReturnValue({
+        openAtLogin: true,
+        executableWillLaunchAtLogin: false,
+      } as Electron.LoginItemSettings);
+
+      expect(getLoginItemHandler()()).toEqual({
+        openAtLogin: true,
+        executableWillLaunchAtLogin: false,
+      });
+    });
+
+    it('skips the read in development', () => {
+      const mutableApp = app as unknown as { isPackaged: boolean };
+      const original = mutableApp.isPackaged;
+      mutableApp.isPackaged = false;
+
+      try {
+        expect(getLoginItemHandler()()).toBeNull();
+        expect(app.getLoginItemSettings).not.toHaveBeenCalled();
+      } finally {
+        mutableApp.isPackaged = original;
+      }
+    });
+
+    it('skips the read on platforms without a login item', () => {
+      vi.mocked(isMacOS).mockReturnValue(false);
+      vi.mocked(isWindows).mockReturnValue(false);
+
+      expect(getLoginItemHandler()()).toBeNull();
+      expect(app.getLoginItemSettings).not.toHaveBeenCalled();
     });
   });
 

@@ -131,7 +131,6 @@ const settings = z.strictObject({
     20,
     'Notification sound volume as a percentage.',
   ),
-  openAtStartup: toggle(false, 'Launch Gitify when you sign in to the operating system.'),
   keepWindowOnBlur: toggle(false, 'Keep the window open when it loses focus.'),
   automaticUpdates: preference(
     z.enum(UPDATE_MODES),

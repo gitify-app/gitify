@@ -7,7 +7,6 @@
 
 import { getAccountUUID } from '../utils/auth/utils';
 import {
-  setAutoLaunch,
   setKeepWindowOnBlur,
   setUpdatePreferences,
   setTrayIconAppearance,
@@ -37,7 +36,6 @@ export function initializeStoreSubscriptions(): () => void {
   // ========================================================================
   // Startup Initialization
   // ========================================================================
-  setAutoLaunch(useSettingsStore.getState().openAtStartup);
   setKeepWindowOnBlur(useSettingsStore.getState().keepWindowOnBlur);
   const applyUpdatePreferences = () => {
     const { automaticUpdates, showUpdateNotifications } = useSettingsStore.getState();
@@ -50,15 +48,6 @@ export function initializeStoreSubscriptions(): () => void {
   // ========================================================================
   // Settings Store Side Effects
   // ========================================================================
-
-  // Auto launch on startup
-  const unsubAutoLaunch = useSettingsStore.subscribe(
-    (state) => state.openAtStartup,
-    (openAtStartup) => {
-      setAutoLaunch(openAtStartup);
-    },
-  );
-  unsubscribers.push(unsubAutoLaunch);
 
   // Keep window open when it loses focus
   const unsubKeepWindowOnBlur = useSettingsStore.subscribe(
