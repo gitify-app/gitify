@@ -32,6 +32,11 @@ export const useConfigurationStore = create<ConfigurationStore>()(() => ({
   reset: async () => {},
 }));
 
+// A conflicting write returns the validated document that won on disk.
+export function isValidConfigSnapshot(snapshot: ConfigSnapshot): boolean {
+  return snapshot.error === null || snapshot.error === 'changed';
+}
+
 function readLocal(key: string): unknown {
   const data = localStorage.getItem(key);
   try {
@@ -197,7 +202,8 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
       // authorize startup effects. Later errors retain the last valid values.
       useConfigurationStore.setState({
         snapshot: latest,
-        hasValidConfig: useConfigurationStore.getState().hasValidConfig || !latest.error,
+        hasValidConfig:
+          useConfigurationStore.getState().hasValidConfig || isValidConfigSnapshot(latest),
       });
     } finally {
       applying = false;

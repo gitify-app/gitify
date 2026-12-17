@@ -20,7 +20,7 @@ import {
   zoomPercentageToLevel,
 } from '../utils/ui/zoom';
 import { useAccountsStore, useFiltersStore, useSettingsStore } from './';
-import { useConfigurationStore } from './configuration';
+import { isValidConfigSnapshot, useConfigurationStore } from './configuration';
 
 // Only a new config value should change the OS registration. Remember the
 // last request per file on this device so a restart respects OS-side changes.
@@ -30,8 +30,7 @@ function subscribeToLoginItem() {
 
   function apply() {
     const { snapshot } = useConfigurationStore.getState();
-    // A conflicting save returns the validated document that won on disk.
-    if (!snapshot || (snapshot.error && snapshot.error !== 'changed')) {
+    if (!snapshot || !isValidConfigSnapshot(snapshot)) {
       return;
     }
     const key = `gitify-login-item:${snapshot.path}`;

@@ -120,6 +120,18 @@ describe('renderer configuration', () => {
     },
   );
 
+  it('enables startup effects when another writer creates a valid file during initialization', async () => {
+    bridge().initialize.mockResolvedValueOnce({
+      ...snapshot(1, { settings: { openAtStartup: true } }),
+      error: 'changed',
+    });
+    connection = connectConfiguration();
+    await connection.ready;
+    expect(useConfigurationStore.getState().hasValidConfig).toBe(true);
+    expect(useSettingsStore.getState().openAtStartup).toBe(true);
+    expect(bridge().update).not.toHaveBeenCalled();
+  });
+
   it('does not discard the legacy state when using a custom path or on a failed migration', async () => {
     legacy(Constants.STORAGE.SETTINGS, { playSound: false });
     legacy(Constants.STORAGE.FILTERS, { states: ['open'] });
@@ -132,6 +144,7 @@ describe('renderer configuration', () => {
     bridge().initialize.mockResolvedValueOnce({ ...snapshot(1), error: 'write' });
     connection = connectConfiguration();
     await connection.ready;
+    expect(useConfigurationStore.getState().hasValidConfig).toBe(false);
     expect(localStorage.getItem(Constants.STORAGE.SETTINGS)).not.toBeNull();
     expect(localStorage.getItem(Constants.STORAGE.FILTERS)).not.toBeNull();
   });
