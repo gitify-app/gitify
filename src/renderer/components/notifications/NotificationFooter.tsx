@@ -20,6 +20,9 @@ export interface NotificationFooterProps {
 export function NotificationFooter({ notification }: Readonly<NotificationFooterProps>) {
   const { t, i18n } = useTranslation();
   const reason = getReasonDetails(notification.reason.code);
+  // The reason explains why the thread reached the inbox. Only the time tracks later activity.
+  const genericUpdate =
+    notification.reason.code === 'subscribed' || notification.reason.code === 'manual';
   const user = notification.subject.user;
   const userLabel = user
     ? getAccountAdapter(notification.account).formatNotificationUser(user)
@@ -66,9 +69,15 @@ export function NotificationFooter({ notification }: Readonly<NotificationFooter
           />
         )}
 
+        {!genericUpdate && <Text title={reason.description}>{reason.title}</Text>}
         <Stack direction="horizontal" gap="none">
-          <Text className="pr-1" title={reason.description}>
-            {reason.title}
+          {!genericUpdate && (
+            <span aria-hidden="true" className="pr-1">
+              ·
+            </span>
+          )}
+          <Text className="pr-1" title={genericUpdate ? reason.description : undefined}>
+            {genericUpdate ? reason.title : t('notifications.updated', 'Updated')}
           </Text>
           <RelativeTime
             datetime={notification.updatedAt}

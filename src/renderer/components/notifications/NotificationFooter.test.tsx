@@ -28,6 +28,21 @@ describe('renderer/components/notifications/NotificationFooter.tsx', () => {
     expect(screen.getByText('Updated')).toBeInTheDocument();
   });
 
+  it('labels the last update separately from a review request', () => {
+    const { container } = renderWithProviders(
+      <NotificationFooter
+        notification={{
+          ...mockGitifyNotification,
+          reason: { ...mockGitifyNotification.reason, code: 'review_requested' },
+        }}
+      />,
+    );
+    expect(screen.getByText('Review Requested')).toBeInTheDocument();
+    const time = container.querySelector('relative-time');
+    expect(time?.parentElement).toHaveTextContent('Updated');
+    expect(time?.parentElement).not.toHaveTextContent('Review Requested');
+  });
+
   it('reserves the action rail width on the footer', async () => {
     const props: NotificationFooterProps = {
       notification: mockGitifyNotification,

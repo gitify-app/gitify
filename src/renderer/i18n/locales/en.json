@@ -427,7 +427,8 @@
     "mark_as_done": "Mark as done",
     "mark_as_read": "Mark as read",
     "type_with_state": "{{state}} {{type}}",
-    "unsubscribe": "Unsubscribe from thread"
+    "unsubscribe": "Unsubscribe from thread",
+    "updated": "Updated"
   },
   "reasons": {
     "agent_session_finished": "Agent Session Finished",

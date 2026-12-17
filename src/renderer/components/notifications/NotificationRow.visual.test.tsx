@@ -267,4 +267,29 @@ describe('renderer/components/notifications/NotificationRow visual regression', 
       },
     );
   });
+
+  it('distinguishes the review request from a later update', async () => {
+    const first = mockGitHubCloudGitifyNotifications[0];
+    await renderNotifications(Theme.DARK, DesignLanguage.GLASS, [
+      {
+        account: first.account,
+        notifications: [
+          {
+            ...first,
+            reason: { ...first.reason, code: 'review_requested' },
+            updatedAt: '2026-01-01T23:59:58Z',
+          },
+        ],
+        error: null,
+      },
+    ]);
+
+    await expect.element(page.getByText('Review Requested', { exact: true })).toBeVisible();
+    await expect.element(page.getByText('Updated', { exact: true })).toBeVisible();
+    const time = document.querySelector('relative-time')!;
+    expect(time.previousElementSibling).toBe(page.getByText('Updated', { exact: true }).element());
+    expect(time.parentElement).not.toContainElement(
+      page.getByText('Review Requested', { exact: true }).element(),
+    );
+  });
 });
