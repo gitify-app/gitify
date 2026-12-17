@@ -427,7 +427,8 @@
     "mark_as_done": "标记为已完成",
     "mark_as_read": "标记为已读",
     "type_with_state": "{{type}}（{{state}}）",
-    "unsubscribe": "取消订阅此讨论串"
+    "unsubscribe": "取消订阅此讨论串",
+    "updated": "更新"
   },
   "reasons": {
     "agent_session_finished": "智能体会话已结束",
