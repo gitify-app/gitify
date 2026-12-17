@@ -14,7 +14,11 @@ import {
 import { mockGitifyNotification } from '../../__mocks__/notifications-mocks';
 
 import { NotificationsRoute } from '../../routes/Notifications';
-import { getNotificationFailureKey, useNotificationActionFailuresStore } from '../../stores';
+import {
+  getNotificationFailureKey,
+  useNotificationActionFailuresStore,
+  useSettingsStore,
+} from '../../stores';
 
 import {
   type AccountNotifications,
@@ -172,6 +176,48 @@ describe('notification list in a browser', () => {
     await waitFor(() => expect(repositoryBounds(1).top).toBeCloseTo(top, 0));
     await scrollToStart();
     await waitFor(() => expect(repositoryBounds(0).top).toBeCloseTo(top, 0));
+  });
+
+  it('applies sticky repository header changes while the inbox is scrolled', async () => {
+    await renderList(fixture(100), { stickyRepositoryHeaders: false });
+    const list = scrollContainer();
+    const top = list.getBoundingClientRect().top;
+    await waitFor(() => expect(repositoryBounds(0).top).toBeCloseTo(top, 0));
+    await act(async () => {
+      list.scrollTop = 100;
+    });
+    await waitFor(() => expect(repositoryBounds(0).bottom).toBeLessThan(top));
+
+    await act(async () => {
+      useSettingsStore.getState().toggleSetting('stickyRepositoryHeaders');
+    });
+    await waitFor(() => expect(repositoryBounds(0).top).toBeCloseTo(top, 0));
+    expect(scrollContainer().scrollTop).toBe(100);
+
+    const toggle = page.getByTestId('repository-toggle');
+    (toggle.element() as HTMLElement).focus({ preventScroll: true });
+    expect(toggle.element()).toHaveFocus();
+    expect(scrollContainer().scrollTop).toBe(100);
+    await act(async () => {
+      useSettingsStore.getState().toggleSetting('stickyRepositoryHeaders');
+    });
+    await waitFor(() => expect(repositoryBounds(0).bottom).toBeLessThan(top));
+    expect(toggle.element()).not.toHaveFocus();
+    expect(scrollContainer().scrollTop).toBe(100);
+    expect(getComputedStyle(scrollContainer()).scrollPaddingTop).toBe('0px');
+  });
+
+  it('keeps keyboard focus on a visible repository when pinning changes', async () => {
+    await renderList(fixture(100));
+    const toggle = page.getByTestId('repository-toggle');
+    (toggle.element() as HTMLElement).focus();
+    expect(toggle.element()).toHaveFocus();
+    for (const sticky of [false, true]) {
+      await act(async () => {
+        useSettingsStore.getState().updateSetting('stickyRepositoryHeaders', sticky);
+      });
+      await waitFor(() => expect(toggle.element()).toHaveFocus());
+    }
   });
 
   it('keeps focus when collapsing a pinned repository from the keyboard', async () => {

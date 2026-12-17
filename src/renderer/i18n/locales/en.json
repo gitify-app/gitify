@@ -616,6 +616,8 @@
       "show_metrics_help": "Show notification metrics for:",
       "show_reference": "Show reference",
       "show_reference_help": "Show the reference where available:",
+      "sticky_repository_headers": "Sticky repository headers",
+      "sticky_repository_headers_help": "Keep the current repository header at the top of the inbox as you scroll.",
       "title": "Inbox",
       "wrap_notification_title": "Show full notification title",
       "wrap_notification_title_help": "Wrap long notification titles onto multiple lines instead of truncating them."

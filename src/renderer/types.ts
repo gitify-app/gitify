@@ -116,6 +116,7 @@ export interface AppearanceSettingsState {
  */
 export interface NotificationSettingsState {
   groupBy: GroupBy;
+  stickyRepositoryHeaders: boolean;
   fetchInterval: number;
   fetchAllNotifications: boolean;
   detailedNotifications: boolean;

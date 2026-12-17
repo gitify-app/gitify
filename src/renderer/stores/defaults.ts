@@ -55,6 +55,7 @@ const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettingsState = {
  */
 const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsState = {
   groupBy: GroupBy.REPOSITORY,
+  stickyRepositoryHeaders: true,
   fetchInterval: Constants.DEFAULT_FETCH_NOTIFICATIONS_INTERVAL_MS,
   fetchAllNotifications: true,
   detailedNotifications: true,
