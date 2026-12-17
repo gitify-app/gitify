@@ -22,11 +22,7 @@ minimumReleaseAgeExclude:
   - electron-menubar
 overrides:
   react-is: '19.3.1'
-  # Force patched versions of transitive dev-tooling deps pulled in by
-  # react-devtools (old electron/got/cross-spawn) so they don't trip security
-  # scanners. None of these ship in the packaged app.
-  cross-spawn: '7.1.2'
-  got: '11.8.6'
+  # Run React DevTools with the same Electron version as Gitify.
   electron: 'catalog:'
   vite@*: 'catalog:'
   vitest@*: 'catalog:'

@@ -1,4 +1,4 @@
-import schema from '../../shared/config.schema.json';
+import { configJsonSchema, configSchema } from '../../shared/configSchema';
 import { SUPPORTED_LANGUAGES } from '../../shared/i18n/types';
 
 import { Constants } from '../../renderer/constants';
@@ -22,13 +22,38 @@ import { sanitizeLegacy, validateConfig } from './validation';
 vi.mock('../../renderer/i18n', () => ({ default: { t: (key: string) => key } }));
 vi.mock('../../renderer/stores/useFiltersStore', () => ({ default: vi.fn() }));
 
-const settings = schema.properties.settings.properties;
-const filters = schema.properties.filters.properties;
+const schema = configJsonSchema();
+function properties(section: 'settings' | 'filters') {
+  const group = schema.properties?.[section];
+  if (typeof group !== 'object' || !group.properties) {
+    throw new Error(`Missing schema properties for ${section}`);
+  }
+  return group.properties;
+}
+
+const settings = properties('settings');
+const filters = properties('filters');
 
 describe('portable configuration schema', () => {
+  it('exports a strict Draft 7 schema for editors', () => {
+    expect(schema).toMatchObject({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      additionalProperties: false,
+      properties: {
+        settings: { additionalProperties: false },
+        filters: { additionalProperties: false },
+      },
+    });
+  });
+
   it('keeps sparse documents sparse and supports an editor schema reference', () => {
     const doc = { $schema: './config.schema.json', settings: { playSound: false } };
     const before = structuredClone(doc);
+    expect(configSchema.parse({ settings: {}, filters: {} })).toEqual({
+      settings: {},
+      filters: {},
+    });
+    expect(configSchema.parse(doc)).toEqual(before);
     validateConfig(doc);
     expect(doc).toEqual(before);
     expect(() => validateConfig({})).not.toThrow();
@@ -37,19 +62,27 @@ describe('portable configuration schema', () => {
   it('matches every app default except the machine-local account filter and system language', () => {
     const { accounts: _accounts, ...portable } = DEFAULT_FILTERS_STATE;
     const { language, ...preferences } = settings;
-    const defaults = (fields: Record<string, { default: unknown }>) =>
-      Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.default]));
-    expect(defaults(preferences)).toEqual(DEFAULT_SETTINGS_STATE);
-    expect(defaults(filters)).toEqual(portable);
-    expect(language.enum).toEqual(SUPPORTED_LANGUAGES);
+    expect(Object.keys(DEFAULT_SETTINGS_STATE)).toEqual(Object.keys(preferences));
+    expect(Object.keys(portable)).toEqual(Object.keys(filters));
+    expect(DEFAULT_SETTINGS_STATE).toMatchObject({ theme: Theme.SYSTEM, playSound: true });
+    expect(Object.values(portable).every((values) => values.length === 0)).toBe(true);
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS_STATE)) {
+      expect(preferences[key]).toMatchObject({ default: value });
+    }
+    for (const [key, value] of Object.entries(portable)) {
+      expect(filters[key]).toMatchObject({ default: value, uniqueItems: true });
+    }
+    expect(language).toMatchObject({ enum: SUPPORTED_LANGUAGES });
     validateConfig({ settings: DEFAULT_SETTINGS_STATE, filters: portable });
   });
 
   it('tracks the supported appearance, navigation and polling controls', () => {
-    expect(settings.theme.enum).toEqual(Object.values(Theme));
-    expect(settings.designLanguage.enum).toEqual(Object.values(DesignLanguage));
-    expect(settings.groupBy.enum).toEqual(Object.values(GroupBy));
-    expect(settings.openLinks.enum).toEqual(Object.values(OpenPreference));
+    expect(settings).toMatchObject({
+      theme: { enum: Object.values(Theme) },
+      designLanguage: { enum: Object.values(DesignLanguage) },
+      groupBy: { enum: Object.values(GroupBy) },
+      openLinks: { enum: Object.values(OpenPreference) },
+    });
     expect(settings.fetchInterval).toMatchObject({
       minimum: Constants.MIN_FETCH_NOTIFICATIONS_INTERVAL_MS,
       maximum: Constants.MAX_FETCH_NOTIFICATIONS_INTERVAL_MS,
@@ -67,9 +100,9 @@ describe('portable configuration schema', () => {
       reviewRequestTypes: reviewRequestTypeFilter,
     };
     for (const key of Object.keys(groups) as Array<keyof typeof groups>) {
-      expect(new Set(filters[key].items.enum)).toEqual(
-        new Set(Object.keys(groups[key].FILTER_TYPES)),
-      );
+      const values = Object.keys(groups[key].FILTER_TYPES);
+      expect(filters[key]).toMatchObject({ items: { enum: expect.arrayContaining(values) } });
+      expect(filters[key]).toHaveProperty('items.enum.length', values.length);
     }
 
     const tokens = ALL_SEARCH_QUALIFIERS.map(({ prefix }) => prefix + 'value');
@@ -140,6 +173,9 @@ describe('portable configuration schema', () => {
     { $schema: 3 },
     { settings: null },
     { settings: { playSound: undefined } },
+    { settings: undefined },
+    { filters: { reasons: undefined } },
+    { $schema: undefined },
     { settings: new Date() },
     { settings: Object.create({ theme: 'DARK' }) },
     { filters: new Map() },
@@ -191,8 +227,30 @@ describe('portable configuration schema', () => {
     expect(() => validateConfig({ filters: { [field]: value } })).toThrow('/filters/' + field);
   });
 
+  it('reports the constraint that an editor or agent needs to fix', () => {
+    expect(() => validateConfig({ filters: { states: ['open', 'open'] } })).toThrow(
+      '/filters/states must contain unique items',
+    );
+    expect(() => validateConfig({ settings: { fetchInterval: 90000 } })).toThrow(
+      '/settings/fetchInterval must be a multiple of 60000',
+    );
+    expect(() => validateConfig({ settings: { notificationVolume: 101 } })).toThrow(
+      '/settings/notificationVolume must be <= 100',
+    );
+  });
+
+  it.each(['reasons', 'includeSearchTokens'])('stops at the first invalid item in %s', (key) => {
+    const items = ['invalid', 'invalid'];
+    const readNext = vi.fn(() => 'invalid');
+    Object.defineProperty(items, '1', { get: readNext });
+    expect(() => validateConfig({ filters: { [key]: items } })).toThrow(`/filters/${key}/0`);
+    expect(readNext).not.toHaveBeenCalled();
+  });
+
   it('keeps untrusted keys and values out of errors while identifying the invalid field', () => {
-    expect(() => validateConfig({ settings: { privateValue: true } })).not.toThrow(/privateValue/);
+    expect(() => validateConfig({ settings: { privateValue: true } })).toThrow(
+      /^\/settings contains unknown keys$/,
+    );
     const invalid = () => validateConfig({ filters: { reasons: ['author', 'privateValue'] } });
     expect(invalid).toThrow('/filters/reasons/1');
     expect(invalid).not.toThrow(/privateValue/);

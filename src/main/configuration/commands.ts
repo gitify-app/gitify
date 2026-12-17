@@ -1,4 +1,4 @@
-import schema from '../../shared/config.schema.json';
+import { configJsonSchema } from '../../shared/configSchema';
 
 import type { ConfigurationFile } from './file';
 
@@ -8,10 +8,10 @@ export function configurationCommand(args: string[], file: ConfigurationFile) {
     return { output: file.filename, code: 0 };
   }
   if (args.includes('--config-schema')) {
-    return { output: JSON.stringify(schema, null, 2), code: 0 };
+    return { output: JSON.stringify(configJsonSchema(), null, 2), code: 0 };
   }
   if (args.includes('--config-check')) {
-    const { error, detail, readOnly } = file.current;
+    const { error, detail, readOnly } = file.check();
     return {
       output: JSON.stringify({ path: file.filename, valid: !error, readOnly, error, detail }),
       code: error ? 1 : 0,

@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import { defaultExclude, defineConfig } from 'vite-plus';
 import { playwright } from 'vite-plus/test/browser-playwright';
 
+import { configDefaults } from './src/shared/configSchema.ts';
+
 // Set a stable timezone before any workers start so that Intl (used by
 // @primer/react's RelativeTime component) always formats dates in UTC,
 // regardless of the local system timezone (e.g. when travelling).
@@ -15,6 +17,7 @@ const MENUBAR_VIEWPORT = { width: 500, height: 400 };
 
 export default defineConfig({
   plugins: [react()],
+  define: { __GITIFY_CONFIG_DEFAULTS__: JSON.stringify(configDefaults()) },
   test: {
     globals: true,
     // happy-dom tests import CSS from @primer/react. The threads and forks pools

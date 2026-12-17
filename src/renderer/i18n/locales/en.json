@@ -550,6 +550,7 @@
       "cleared": "Configuration reset to defaults.",
       "invalid": "Fix the configuration file to resume saving changes.",
       "missing": "Restore the missing configuration file to resume saving changes.",
+      "newer_schema": "Update Gitify to edit this configuration file.",
       "open": "Open file",
       "open_error": "Couldn’t open the file. Copy the path and open it in a text editor.",
       "read_only": "This configuration file is read-only. Edit it at its source.",

@@ -1,6 +1,7 @@
 import type { Language, LanguageState } from './i18n/types';
 
 import type { ConfigPatch, ConfigSnapshot } from './configuration';
+import { TRAY_APPEARANCES, UPDATE_MODES } from './configValues';
 
 const P = 'gitify:' as const;
 
@@ -60,7 +61,7 @@ export type EventType = (typeof EVENTS)[keyof typeof EVENTS];
 /** Native appearance source, mirrors Electron's `nativeTheme.themeSource`. */
 export type NativeThemeSource = 'system' | 'light' | 'dark';
 
-export type AutomaticUpdates = 'default' | 'enabled' | 'disabled';
+export type AutomaticUpdates = (typeof UPDATE_MODES)[number];
 
 export interface UpdatePreferences {
   automaticUpdates: AutomaticUpdates;
@@ -74,16 +75,16 @@ export interface UpdatePreferences {
 export type UpdateManager = 'Scoop' | 'Flatpak' | 'Snap' | 'packager';
 
 export function isAutomaticUpdates(value: unknown): value is AutomaticUpdates {
-  return value === 'default' || value === 'enabled' || value === 'disabled';
+  return UPDATE_MODES.some((mode) => mode === value);
 }
 
-export type TrayIconAppearance = 'auto' | 'light' | 'dark';
+export type TrayIconAppearance = (typeof TRAY_APPEARANCES)[number];
 
 /** Zoom direction triggered by an application keyboard shortcut. */
 export type ZoomAction = 'in' | 'out' | 'reset';
 
 export function isTrayIconAppearance(value: unknown): value is TrayIconAppearance {
-  return value === 'auto' || value === 'light' || value === 'dark';
+  return TRAY_APPEARANCES.some((appearance) => appearance === value);
 }
 
 /** Payload for the `UPDATE_AUTO_LAUNCH` event. */

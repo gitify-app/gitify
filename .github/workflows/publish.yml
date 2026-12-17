@@ -117,6 +117,8 @@ jobs:
           APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
           APPLE_ID_TEAM_ID: ${{ secrets.APPLE_ID_TEAM_ID }}
           NOTARIZE: ${{ matrix.use-apple-notarization }}
+          # Publish the editor schema once, alongside the Linux packages.
+          GITIFY_SCHEMA_TAG: ${{ matrix.platform == 'Linux' && inputs.tag_name || '' }}
           # General
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -165,11 +167,15 @@ jobs:
             exit 1
           fi
 
-          # Packaging verifies every target against electron-builder.js, but a
-          # draft with no assets would publish a release nobody can download.
-          asset_count=$(printf '%s' "${release}" | jq -r '.assets | length')
-          if [ "${asset_count}" -eq 0 ]; then
-            echo "::error::Release ${TAG_NAME} has no assets to publish"
+          if jq -e '.draft == false' <<< "${release}" > /dev/null; then
+            exit 0
+          fi
+
+          # Update metadata and blockmaps can arrive before the packages.
+          if ! jq -e '[.assets[] | select(.state == "uploaded" and .size > 0) | .name] |
+            any(. == "config.schema.json") and
+            any(test("[.](dmg|zip|exe|AppImage|deb|rpm)$"))' <<< "${release}" > /dev/null; then
+            echo "::error::Release ${TAG_NAME} needs application assets and config.schema.json"
             exit 1
           fi
 

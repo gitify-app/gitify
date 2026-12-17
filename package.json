@@ -84,7 +84,6 @@
     "test:visual:update": "scripts/visual.sh --update"
   },
   "dependencies": {
-    "ajv": "8.20.0",
     "electron-log": "5.4.4",
     "electron-menubar": "11.1.4",
     "electron-updater": "6.8.11",
@@ -141,7 +140,7 @@
     "i18next-cli": "1.98.0",
     "playwright": "1.66.0",
     "react": "19.3.1",
-    "react-devtools": "8.0.0",
+    "react-devtools": "8.0.1",
     "react-dom": "19.3.1",
     "react-i18next": "18.0.3",
     "react-router": "8.5.4",
@@ -153,6 +152,7 @@
     "vite-plugin-electron": "1.2.0",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
+    "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devEngines": {

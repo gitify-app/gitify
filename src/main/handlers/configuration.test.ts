@@ -60,7 +60,7 @@ it('round trips edits, forwards changes to live windows and stops watching on qu
     config: { settings: { theme: 'LIGHT' } },
   });
   expect(handlers.get(EVENTS.CONFIG_RESET)!()).toMatchObject({
-    config: { $schema: expect.stringContaining('/main/src/shared/config.schema.json') },
+    config: { $schema: expect.stringMatching(/^file:\/\/.*\/config\.schema\.json$/) },
   });
   service.setLanguage('zh-Hans');
   expect(send).toHaveBeenCalledWith(

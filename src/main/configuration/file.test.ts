@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import writeFileAtomic from 'write-file-atomic';
 
@@ -10,7 +11,8 @@ import { configurationCommand } from './commands';
 import { ConfigurationFile, configurationPath } from './file';
 
 const schema = (ref: string) =>
-  `https://raw.githubusercontent.com/gitify-app/gitify/${ref}/src/shared/config.schema.json`;
+  `https://github.com/gitify-app/gitify/releases/download/${ref}/config.schema.json`;
+const devSchema = pathToFileURL(path.join(__dirname, 'config.schema.json')).href;
 
 let directory: string;
 let filename: string;
@@ -47,7 +49,7 @@ it('seeds only allowlisted preferences once, preserves explicit defaults and unr
     } as never).error,
   ).toBeNull();
   const saved = () => JSON.parse(fs.readFileSync(filename, 'utf8'));
-  expect(saved()).toEqual({ $schema: schema('main'), settings: { theme: 'DARK' } });
+  expect(saved()).toEqual({ $schema: devSchema, settings: { theme: 'DARK' } });
   fs.writeFileSync(filename, JSON.stringify({ settings: { theme: 'DARK', zoomPercentage: 110 } }));
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(saved()).toEqual({
@@ -72,24 +74,94 @@ it('never rewrites managed files on startup and refuses stale writes', () => {
   expect(fs.readFileSync(filename, 'utf8')).not.toContain('private');
 });
 
-it.each(['{', '{"version":2}', '{"accounts":[]}', '{"settings":{"openAtStartup":true}}'])(
-  'keeps the previous configuration on malformed or unsupported input %s',
-  (source) => {
-    const file = new ConfigurationFile(filename);
-    file.initialize({ settings: { theme: Theme.DARK } });
-    fs.writeFileSync(filename, source);
-    expect(file.reload()).toMatchObject({
-      error: 'invalid',
-      config: { settings: { theme: 'DARK' } },
-    });
-    expect(file.update({ settings: { playSound: true } }).error).toBe('invalid');
-    expect(file.reset().error).toBe('invalid');
-    expect(fs.readFileSync(filename, 'utf8')).toBe(source);
-    fs.writeFileSync(filename, '{}');
-    expect(file.reload().error).toBeNull();
-    expect(file.current.config).toEqual({});
-  },
-);
+it('keeps the OS login item out of configuration reads, writes and the editor schema', () => {
+  const source = '{"settings":{"openAtStartup":true,"playSound":false}}';
+  fs.writeFileSync(filename, source);
+  const file = new ConfigurationFile(filename);
+  expect(file.current.config).toEqual({ settings: { playSound: false } });
+  expect(configurationCommand(['--config-schema'], file)?.output).not.toContain('openAtStartup');
+  expect(configurationCommand(['--config-check'], file)?.code).toBe(1);
+  expect(file.update({ settings: { openAtStartup: false } } as never).error).toBe('write');
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+
+  expect(file.update({ settings: { playSound: true } }).error).toBeNull();
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ settings: { playSound: true } });
+});
+
+it('ignores unknown keys in memory and removes them only on a real save', () => {
+  const source = JSON.stringify({
+    version: 2,
+    settings: { playSounds: true, playSound: false },
+    filters: { accounts: ['local'], reasons: ['mention'] },
+  });
+  fs.writeFileSync(filename, source);
+  const file = new ConfigurationFile(filename);
+  const config = { settings: { playSound: false }, filters: { reasons: ['mention'] } };
+  expect(file.initialize({}).config).toEqual(config);
+  expect(file.update({ settings: { playSound: false } }).error).toBeNull();
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+  expect(configurationCommand(['--config-check'], file)?.code).toBe(1);
+  expect(file.update({ settings: { theme: Theme.DARK } }).error).toBeNull();
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({
+    settings: { playSound: false, theme: 'DARK' },
+    filters: config.filters,
+  });
+  expect(configurationCommand(['--config-check'], file)?.code).toBe(0);
+});
+
+it('checks the original file strictly without exposing unknown keys or changing app state', () => {
+  const source = '{"settings":{"privateKey":"privateValue","playSound":true}}';
+  fs.writeFileSync(filename, source);
+  const file = new ConfigurationFile(filename);
+  const check = configurationCommand(['--config-check'], file)!;
+  expect(check.code).toBe(1);
+  expect(JSON.parse(check.output)).toMatchObject({
+    valid: false,
+    error: 'invalid',
+    detail: '/settings contains unknown keys',
+  });
+  expect(check.output).not.toContain('private');
+  expect(file.current).toMatchObject({ error: null, config: { settings: { playSound: true } } });
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+});
+
+it('clears a file containing only unknown keys on explicit reset', () => {
+  fs.writeFileSync(filename, '{"accounts":[],"settings":{"obsolete":true}}');
+  const file = new ConfigurationFile(filename);
+  expect(file.reset().error).toBeNull();
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({});
+});
+
+it('drops unknown object keys without exposing them to app writes', () => {
+  const source = '{"__proto__":{},"settings":{"constructor":1},"filters":{"toString":true}}';
+  fs.writeFileSync(filename, source);
+  const file = new ConfigurationFile(filename);
+  expect(file.current.config).toEqual({ settings: {}, filters: {} });
+  expect(file.check().error).toBe('invalid');
+  expect(file.update({ filters: { accounts: [] } } as never).error).toBe('write');
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+});
+
+it.each([
+  '{',
+  '{"settings":null}',
+  '{"obsolete":true,"settings":{"playSound":"yes"}}',
+  '{"filters":{"old":true,"reasons":["bad"]}}',
+])('keeps the previous configuration on malformed or unsupported input %s', (source) => {
+  const file = new ConfigurationFile(filename);
+  file.initialize({ settings: { theme: Theme.DARK } });
+  fs.writeFileSync(filename, source);
+  expect(file.reload()).toMatchObject({
+    error: 'invalid',
+    config: { settings: { theme: 'DARK' } },
+  });
+  expect(file.update({ settings: { playSound: true } }).error).toBe('invalid');
+  expect(file.reset().error).toBe('invalid');
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+  fs.writeFileSync(filename, '{}');
+  expect(file.reload().error).toBeNull();
+  expect(file.current.config).toEqual({});
+});
 
 it('reports failed writes without committing optimistic changes', () => {
   const file = new ConfigurationFile(filename);
@@ -99,7 +171,7 @@ it('reports failed writes without committing optimistic changes', () => {
   });
   expect(file.update({ settings: { playSound: false } })).toMatchObject({
     error: 'write',
-    config: { $schema: schema('main') },
+    config: { $schema: devSchema },
   });
   expect(file.reload().config.settings).toBeUndefined();
   expect(file.update({ settings: { playSound: false } }).error).toBeNull();
@@ -113,13 +185,15 @@ it('preserves symlinks, respects read-only permissions and protects dangling lin
   fs.symlinkSync(target, filename);
   const file = new ConfigurationFile(filename);
   expect(file.initialize({}).error).toBe('unreadable');
-  const original = JSON.stringify({ $schema: schema('v8.4.0') });
+  const original = JSON.stringify({ $schema: schema('v8.4.0'), obsolete: true });
   fs.writeFileSync(target, original, { mode: 0o444 });
   expect(file.update({ settings: { playSound: false } }).readOnly).toBe(true);
+  expect(file.reset().readOnly).toBe(true);
   expect(fs.readFileSync(target, 'utf8')).toBe(original);
   fs.chmodSync(target, 0o600);
   expect(file.update({ settings: { playSound: false } }).error).toBeNull();
   expect(fs.lstatSync(filename).isSymbolicLink()).toBe(true);
+  expect(JSON.parse(fs.readFileSync(target, 'utf8'))).not.toHaveProperty('obsolete');
   expect(JSON.parse(fs.readFileSync(target, 'utf8')).settings.playSound).toBe(false);
 });
 
@@ -300,31 +374,92 @@ it('rejects a stale filter edit even when the watcher already loaded a new value
   expect(file.reload().config.filters?.reasons).toEqual(['author']);
 });
 
-it('pins a newly created file to the packaged release', () => {
+it('uses the local schema during development and still protects files from newer releases', () => {
+  const file = new ConfigurationFile(filename, '8.4.0', false);
+  expect(file.initialize({}).config).toEqual({ $schema: devSchema });
+  fs.writeFileSync(filename, JSON.stringify({ $schema: schema('v8.5.0') }));
+  expect(file.reload()).toMatchObject({ readOnly: true, newerSchema: true });
+});
+
+it('pins a newly created file to the packaged release asset', () => {
   const file = new ConfigurationFile(filename, '8.4.0');
   expect(file.initialize({}).config).toEqual({ $schema: schema('v8.4.0') });
   expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ $schema: schema('v8.4.0') });
 });
 
-it.each(['main', 'v8.4.0', 'v8.5.0-beta.1'])(
-  'refreshes the %s schema only with a real edit',
+it.each(['v8.10.0', 'v9.0.0-beta.1'])(
+  'protects settings from a newer release %s even after an external edit',
   (ref) => {
-    const original = JSON.stringify({ $schema: schema(ref), settings: { playSound: true } });
-    fs.writeFileSync(filename, original);
     const file = new ConfigurationFile(filename, '8.5.0');
     file.initialize({});
-    file.update({ settings: { playSound: true } });
-    expect(fs.readFileSync(filename, 'utf8')).toBe(original);
-    expect(file.update({ settings: { playSound: false } }).config).toEqual({
-      $schema: schema('v8.5.0'),
-      settings: { playSound: false },
+    const source = JSON.stringify({
+      $schema: schema(ref),
+      settings: { playSound: false, future: true },
     });
+    fs.writeFileSync(filename, source);
+    expect(file.update({ settings: { playSound: true } })).toEqual({
+      config: { $schema: schema(ref), settings: { playSound: false } },
+      readOnly: true,
+      newerSchema: true,
+      error: null,
+    });
+    expect(file.reset().readOnly).toBe(true);
+    expect(file.check()).toMatchObject({ error: 'invalid', readOnly: true });
+    expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+    fs.writeFileSync(filename, JSON.stringify({ $schema: schema('v8.5.0') }));
+    expect(file.update({ settings: { playSound: false } }).readOnly).toBe(false);
   },
 );
+
+it('recommends upgrading when a newer file uses an unsupported value for a known key', () => {
+  const file = new ConfigurationFile(filename, '8.5.0');
+  file.initialize({ settings: { theme: Theme.DARK } });
+  const source = JSON.stringify({ $schema: schema('v8.6.0'), settings: { theme: 'FUTURE' } });
+  fs.writeFileSync(filename, source);
+  expect(file.reload()).toMatchObject({
+    config: { settings: { theme: Theme.DARK } },
+    newerSchema: true,
+    error: 'invalid',
+    readOnly: true,
+  });
+  expect(file.reset().error).toBe('invalid');
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+});
+
+it('treats a newer release as read-only even when all keys are recognized', () => {
+  const source = JSON.stringify({ $schema: schema('v8.5.0') });
+  fs.writeFileSync(filename, source);
+  const file = new ConfigurationFile(filename, '8.5.0-beta.1');
+  const check = configurationCommand(['--config-check'], file)!;
+  expect(JSON.parse(check.output)).toMatchObject({ valid: true, readOnly: true });
+  expect(file.update({ settings: { playSound: true } }).readOnly).toBe(true);
+  expect(fs.readFileSync(filename, 'utf8')).toBe(source);
+});
+
+it.each([
+  devSchema,
+  'https://raw.githubusercontent.com/gitify-app/gitify/main/src/shared/config.schema.json',
+  'https://raw.githubusercontent.com/gitify-app/gitify/v8.3.0/src/shared/config.schema.json',
+  schema('v8.4.0'),
+  schema('v8.5.0-beta.1'),
+])('refreshes the %s schema only with a real edit', (ref) => {
+  const original = JSON.stringify({ $schema: ref, settings: { playSound: true } });
+  fs.writeFileSync(filename, original);
+  const file = new ConfigurationFile(filename, '8.5.0');
+  file.initialize({});
+  file.update({ settings: { playSound: true } });
+  expect(fs.readFileSync(filename, 'utf8')).toBe(original);
+  expect(file.update({ settings: { playSound: false } }).config).toEqual({
+    $schema: schema('v8.5.0'),
+    settings: { playSound: false },
+  });
+});
 
 it.each([
   undefined,
   './custom.json',
+  'file:///custom/config.schema.json',
+  'https://raw.githubusercontent.com/gitify-app/gitify/my-branch/src/shared/config.schema.json',
   schema('my-branch'),
   schema('v08.4.0'),
   schema('v8.4.0-01'),
@@ -343,7 +478,7 @@ it.each([
 
 it('does not reject an unchanged file at the size limit when the new schema URL is longer', () => {
   const config = {
-    $schema: schema('main'),
+    $schema: schema('v8.4.0'),
     settings: { playSound: true },
     filters: { includeSearchTokens: ['title:'] },
   };
@@ -351,7 +486,7 @@ it('does not reject an unchanged file at the size limit when the new schema URL 
   config.filters.includeSearchTokens[0] += 'x'.repeat(1024 * 1024 - Buffer.byteLength(serialize()));
   const original = serialize();
   fs.writeFileSync(filename, original);
-  const file = new ConfigurationFile(filename, '8.5.0');
+  const file = new ConfigurationFile(filename, '8.10.0');
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(fs.readFileSync(filename, 'utf8') === original).toBe(true);
   expect(file.update({ settings: { playSound: false } }).error).toBe('write');

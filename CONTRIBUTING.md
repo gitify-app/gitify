@@ -123,15 +123,22 @@ Test **Settings → System → Launch at startup** with an installed, signed mac
 2. Disable the entry there. Return to Gitify and check that the switch turns off. Restart Gitify and confirm the OS entry stays disabled.
 3. Turn the switch back on. If macOS requests approval, grant it and return to Gitify. Check that the switch reflects the OS state.
 
+### Configuration
+
+Define portable preferences and filters in [configSchema.ts](src/shared/configSchema.ts).
+Use `toggle`, `preference` or `filter` to specify a default and a description.
+Keep fields optional so editing one setting leaves omitted preferences untouched.
+
+Vite generates `build/config.schema.json` during development and on each production build.
+It also passes the defaults to the renderer. Edit only the TypeScript definition.
+Each GitHub release includes the schema, and `--config-schema` prints it offline.
+
 ### 📦 Dependencies and packaging
 
-The packaged app ships only the packages that are loaded from disk at runtime.
-Declare main-process runtime dependencies in `dependencies`; packages that Vite
-bundles into the renderer belong in `devDependencies`, even though the renderer
-imports them. The current runtime packages are `electron-log`,
-`electron-menubar`, and `electron-updater`. Vite bundles React and `cn` into the
-renderer and i18next into both the main process and the renderer. Keep these
-packages, the React adapter, and the translation CLI in `devDependencies`.
+Declare packages that the main process loads from disk in `dependencies`.
+Keep packages that Vite bundles in `devDependencies`. Vite bundles Zod into
+the main process, React and `cn` into the renderer, and i18next into both.
+The React adapter and translation CLI also belong in `devDependencies`.
 
 `electron-builder` collects the production closure from `dependencies` through
 its pnpm collector. Do not add `node_modules` to the `files` list in

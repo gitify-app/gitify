@@ -71,6 +71,30 @@ describe('renderer/routes/Settings visual regression', () => {
     useConfigurationStore.setState(useConfigurationStore.getInitialState());
   });
 
+  it('recommends updating Gitify only for files from a newer release', async () => {
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    const managed = { ...snapshot, readOnly: true };
+    useConfigurationStore.setState({ snapshot: { ...managed, newerSchema: true } });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('Update Gitify to edit this configuration file.');
+      expect(document.querySelector('[data-testid="select-theme"]')).toBeDisabled();
+    });
+    useConfigurationStore.setState({
+      snapshot: { ...managed, newerSchema: true, error: 'invalid', detail: '/settings/theme' },
+    });
+    await waitFor(() => {
+      expect(document.body.textContent).toContain('Update Gitify to edit this configuration file.');
+      expect(document.body.textContent).not.toContain('/settings/theme');
+    });
+    useConfigurationStore.setState({ snapshot: managed });
+    await waitFor(() => expect(document.body.textContent).toContain('Edit it at its source.'));
+    useConfigurationStore.setState({ snapshot });
+    await waitFor(() =>
+      expect(document.querySelector('[data-testid="select-theme"]')).toBeEnabled(),
+    );
+  });
+
   it('reloads a configuration file and recovers after an invalid external edit', async ({
     onTestFinished,
   }) => {
