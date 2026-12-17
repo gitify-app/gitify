@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { valid } from 'semver';
+import { gt, valid } from 'semver';
 import writeFileAtomic from 'write-file-atomic';
 
 import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/configuration';
@@ -12,12 +12,15 @@ const MAX_BYTES = 1024 * 1024;
 const SCHEMA_ROOT = 'https://raw.githubusercontent.com/gitify-app/gitify/';
 const SCHEMA_PATH = '/src/shared/config.schema.json';
 
-function isGitifySchema(url: string): boolean {
-  if (!url.startsWith(SCHEMA_ROOT) || !url.endsWith(SCHEMA_PATH)) {
-    return false;
+function gitifySchemaRef(url?: string): string | null {
+  if (!url?.startsWith(SCHEMA_ROOT) || !url.endsWith(SCHEMA_PATH)) {
+    return null;
   }
   const ref = url.slice(SCHEMA_ROOT.length, -SCHEMA_PATH.length);
-  return ref === 'main' || (ref.startsWith('v') && ref.trim() === ref && valid(ref) !== null);
+  if (ref === 'main') {
+    return ref;
+  }
+  return ref.startsWith('v') && ref.trim() === ref ? valid(ref) : null;
 }
 
 export function configurationPath(
@@ -37,7 +40,7 @@ export function configurationPath(
   return path.join(directory, packaged ? name : name + '-dev', 'config.json');
 }
 
-type FileState = Pick<ConfigSnapshot, 'config' | 'error' | 'detail' | 'readOnly'>;
+type FileState = Pick<ConfigSnapshot, 'config' | 'error' | 'detail' | 'readOnly' | 'newerSchema'>;
 
 // Include file identity for atomic replacement and symlink target changes.
 function fileStamp(stat: fs.BigIntStats): string {
@@ -71,7 +74,7 @@ function sorted<T extends object>(section: T): T {
 function serialize(document: ConfigDocument, schemaUrl: string): string {
   const { $schema, settings, filters } = document;
   const stable: ConfigDocument = {
-    ...($schema && { $schema: isGitifySchema($schema) ? schemaUrl : $schema }),
+    ...($schema && { $schema: gitifySchemaRef($schema) ? schemaUrl : $schema }),
     ...(settings && Object.keys(settings).length && { settings: sorted(settings) }),
     ...(filters && Object.keys(filters).length && { filters: sorted(filters) }),
   };
@@ -88,15 +91,29 @@ export class ConfigurationFile {
 
   constructor(
     readonly filename: string,
-    releaseVersion?: string,
+    private readonly version?: string,
+    packaged = true,
   ) {
-    const ref = releaseVersion ? `v${releaseVersion}` : 'main';
+    const ref = packaged && version ? `v${version}` : 'main';
     this.schemaUrl = SCHEMA_ROOT + ref + SCHEMA_PATH;
     this.reload();
   }
 
   get current(): FileState {
     return this.state;
+  }
+
+  /** Check the original bytes without replacing the app's filtered snapshot. */
+  check(): Omit<FileState, 'config'> {
+    const { error, detail, readOnly } = this.state;
+    if (!error && this.source !== undefined) {
+      try {
+        validateConfig(JSON.parse(this.source));
+      } catch (issue) {
+        return { error: 'invalid', detail: (issue as Error).message, readOnly };
+      }
+    }
+    return { error, detail, readOnly };
   }
 
   private fail(error: FileState['error'], detail?: string): FileState {
@@ -146,12 +163,16 @@ export class ConfigurationFile {
       return this.fail('invalid', 'Invalid JSON');
     }
     try {
-      validateConfig(config);
+      validateConfig(config, 'file');
     } catch (error) {
       return this.fail('invalid', (error as Error).message);
     }
+    const ref = gitifySchemaRef(config.$schema);
     this.source = source;
-    this.state = { config, readOnly, error: null };
+    this.state =
+      ref && ref !== 'main' && this.version && gt(ref, this.version)
+        ? { config, readOnly: true, newerSchema: true, error: null }
+        : { config, readOnly, error: null };
     return this.state;
   }
 
@@ -211,13 +232,18 @@ export class ConfigurationFile {
     if (before !== this.source) {
       return { ...this.state, error: 'changed' };
     }
-    return this.save({ $schema: config.$schema });
+    // Reset must also clear a document that contained only unknown keys.
+    return this.save({ $schema: config.$schema }, !!this.check().error);
   }
 
-  private save(config: ConfigDocument): FileState {
+  private save(config: ConfigDocument, force = false): FileState {
     const text = serialize(config, this.schemaUrl);
     // Compare with the same schema hint so an upgrade alone never rewrites a dotfile.
-    if (this.source !== undefined && serialize(this.state.config, this.schemaUrl) === text) {
+    if (
+      !force &&
+      this.source !== undefined &&
+      serialize(this.state.config, this.schemaUrl) === text
+    ) {
       return this.state;
     }
     if (Buffer.byteLength(text) > MAX_BYTES) {

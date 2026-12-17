@@ -16,6 +16,7 @@ export interface ConfigSnapshot {
   path: string;
   revision: number;
   readOnly: boolean;
+  newerSchema?: boolean;
   preserveLegacy?: boolean;
   error: 'invalid' | 'unreadable' | 'missing' | 'changed' | 'write' | 'unavailable' | null;
   detail?: string;

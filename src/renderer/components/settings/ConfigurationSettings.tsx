@@ -38,17 +38,16 @@ export function ConfigurationNotice() {
       'Configuration is unavailable. Try reloading it in Settings.',
     ),
   };
+  const readOnlyMessage = snapshot.newerSchema
+    ? t('settings.config.newer_schema', 'Update Gitify to edit this configuration file.')
+    : t(
+        'settings.config.read_only',
+        'This configuration file is read-only. Edit it at its source.',
+      );
   return (
     <div role="status">
       <Banner
-        title={
-          snapshot.error
-            ? messages[snapshot.error]
-            : t(
-                'settings.config.read_only',
-                'This configuration file is read-only. Edit it at its source.',
-              )
-        }
+        title={snapshot.error ? messages[snapshot.error] : readOnlyMessage}
         description={snapshot.detail}
         variant={snapshot.error ? 'warning' : 'info'}
       />

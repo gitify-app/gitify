@@ -5,7 +5,10 @@ import type { ConfigDocument, ConfigPatch } from '../../shared/configuration';
 
 // Keep schema defaults as editor hints. Inserting them would turn a sparse
 // dotfile into a snapshot of every default on the next settings change.
-const validate = new Ajv({ strict: true, ownProperties: true }).compile<ConfigDocument>(schema);
+const options = { strict: true, ownProperties: true };
+const validate = new Ajv(options).compile<ConfigDocument>(schema);
+// Only mutate freshly parsed file contents. CLI checks and IPC writes stay strict.
+const clean = new Ajv({ ...options, removeAdditional: true }).compile<ConfigDocument>(schema);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) {
@@ -15,11 +18,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return prototype === null || prototype === Object.prototype;
 }
 
-export function validateConfig(value: unknown): asserts value is ConfigDocument {
-  if (!validate(value)) {
+export function validateConfig(
+  value: unknown,
+  mode: 'strict' | 'file' = 'strict',
+): asserts value is ConfigDocument {
+  const check = mode === 'file' ? clean : validate;
+  if (!check(value)) {
     // Paths contain only declared properties and array indices. Never echo
     // unknown property names, submitted values or raw parser errors.
-    const error = validate.errors?.[0];
+    const error = check.errors?.[0];
     const message = error?.keyword === 'pattern' ? 'has an invalid format' : error?.message;
     throw new Error(`${error?.instancePath || '/'} ${message ?? 'is invalid'}`);
   }
