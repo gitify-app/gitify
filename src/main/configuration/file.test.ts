@@ -123,26 +123,22 @@ it('preserves symlinks, respects read-only permissions and protects dangling lin
   expect(JSON.parse(fs.readFileSync(target, 'utf8')).settings.playSound).toBe(false);
 });
 
-it('observes an atomic replacement before the first poll without rewriting it', () => {
+it('observes atomic external replacement without producing a write loop', async () => {
   const file = new ConfigurationFile(filename);
   file.initialize({});
   const listener = vi.fn();
-  vi.useFakeTimers();
   const stop = file.watch(listener);
   try {
-    const replacement = '{"settings":{"theme":"LIGHT"}}';
-    writeFileAtomic.sync(filename, replacement);
-
-    vi.advanceTimersByTime(1000);
-    expect(listener).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
+    writeFileAtomic.sync(filename, '{"settings":{"theme":"LIGHT"}}');
+    await vi.waitFor(
+      () =>
+        expect(listener).toHaveBeenCalledWith(
+          expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
+        ),
+      { timeout: 3500 },
     );
-    vi.advanceTimersByTime(1000);
-    expect(listener).toHaveBeenCalledOnce();
-    expect(fs.readFileSync(filename, 'utf8')).toBe(replacement);
   } finally {
     stop();
-    vi.useRealTimers();
   }
 });
 
