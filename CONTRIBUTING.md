@@ -115,13 +115,23 @@ A single notification uses the repository as its title, `Reason · @actor` as co
 
 Verify the notification content, body click, Mark as read, removal-on-read, and summary click on the platforms you change.
 
+### Configuration
+
+Define portable preferences and filters in [configSchema.ts](src/shared/configSchema.ts).
+Use `toggle`, `preference` or `filter` to specify a default and a description.
+Keep fields optional so editing one setting leaves omitted preferences untouched.
+
+Run `pnpm config:generate` and commit [config.schema.json](src/shared/config.schema.json).
+The renderer reads defaults from this file, and `--config-schema` prints it for editors and agents.
+The configuration tests check that it matches the Zod schema.
+
 ### 📦 Dependencies and packaging
 
 The packaged app ships only the packages that are loaded from disk at runtime.
 Declare main-process runtime dependencies in `dependencies`; packages that Vite
 bundles into the renderer belong in `devDependencies`, even though the renderer
-imports them. The current runtime packages are `electron-log`,
-`electron-menubar`, and `electron-updater`. Vite bundles React and `cn` into the
+imports them. For example, the main process loads Zod to validate configuration
+files. Vite bundles React and `cn` into the
 renderer and i18next into both the main process and the renderer. Keep these
 packages, the React adapter, and the translation CLI in `devDependencies`.
 

@@ -55,6 +55,7 @@
     "prepare": "husky",
     "build": "vp build",
     "codegen": "graphql-codegen --config codegen.ts",
+    "config:generate": "node scripts/generate-config-schema.mjs && vp fmt src/shared/config.schema.json",
     "codegen:watch": "graphql-codegen --config codegen.ts --watch",
     "dev": "vp run --log labeled dev:all",
     "devtools": "vp run --log labeled devtools:all",
@@ -84,12 +85,12 @@
     "test:visual:update": "scripts/visual.sh --update"
   },
   "dependencies": {
-    "ajv": "8.20.0",
     "electron-log": "5.4.4",
     "electron-menubar": "11.1.4",
     "electron-updater": "6.8.11",
     "semver": "7.8.6",
-    "write-file-atomic": "8.0.0"
+    "write-file-atomic": "8.0.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@discordapp/twemoji": "17.0.3",

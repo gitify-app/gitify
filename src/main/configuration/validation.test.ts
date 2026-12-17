@@ -1,4 +1,5 @@
 import schema from '../../shared/config.schema.json';
+import { configJsonSchema, configSchema } from '../../shared/configSchema';
 import { SUPPORTED_LANGUAGES } from '../../shared/i18n/types';
 
 import { Constants } from '../../renderer/constants';
@@ -26,9 +27,18 @@ const settings = schema.properties.settings.properties;
 const filters = schema.properties.filters.properties;
 
 describe('portable configuration schema', () => {
+  it('matches the generated editor schema (run pnpm config:generate after changes)', () => {
+    expect(configJsonSchema()).toEqual(schema);
+  });
+
   it('keeps sparse documents sparse and supports an editor schema reference', () => {
     const doc = { $schema: './config.schema.json', settings: { playSound: false } };
     const before = structuredClone(doc);
+    expect(configSchema.parse({ settings: {}, filters: {} })).toEqual({
+      settings: {},
+      filters: {},
+    });
+    expect(configSchema.parse(doc)).toEqual(before);
     validateConfig(doc);
     expect(doc).toEqual(before);
     expect(() => validateConfig({})).not.toThrow();
@@ -37,10 +47,10 @@ describe('portable configuration schema', () => {
   it('matches every app default except the machine-local account filter and system language', () => {
     const { accounts: _accounts, ...portable } = DEFAULT_FILTERS_STATE;
     const { language, ...preferences } = settings;
-    const defaults = (fields: Record<string, { default: unknown }>) =>
-      Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, field.default]));
-    expect(defaults(preferences)).toEqual(DEFAULT_SETTINGS_STATE);
-    expect(defaults(filters)).toEqual(portable);
+    expect(Object.keys(DEFAULT_SETTINGS_STATE)).toEqual(Object.keys(preferences));
+    expect(Object.keys(portable)).toEqual(Object.keys(filters));
+    expect(DEFAULT_SETTINGS_STATE).toMatchObject({ theme: Theme.SYSTEM, playSound: true });
+    expect(Object.values(portable).every((values) => values.length === 0)).toBe(true);
     expect(language.enum).toEqual(SUPPORTED_LANGUAGES);
     validateConfig({ settings: DEFAULT_SETTINGS_STATE, filters: portable });
   });
@@ -140,6 +150,9 @@ describe('portable configuration schema', () => {
     { $schema: 3 },
     { settings: null },
     { settings: { playSound: undefined } },
+    { settings: undefined },
+    { filters: { reasons: undefined } },
+    { $schema: undefined },
     { settings: new Date() },
     { settings: Object.create({ theme: 'DARK' }) },
     { filters: new Map() },
@@ -190,8 +203,19 @@ describe('portable configuration schema', () => {
     expect(() => validateConfig({ filters: { [field]: value } })).toThrow('/filters/' + field);
   });
 
+  it('reports the constraint that an editor or agent needs to fix', () => {
+    expect(() => validateConfig({ settings: { fetchInterval: 90000 } })).toThrow(
+      '/settings/fetchInterval must be a multiple of 60000',
+    );
+    expect(() => validateConfig({ settings: { notificationVolume: 101 } })).toThrow(
+      '/settings/notificationVolume must be <= 100',
+    );
+  });
+
   it('keeps untrusted keys and values out of errors while identifying the invalid field', () => {
-    expect(() => validateConfig({ settings: { privateValue: true } })).not.toThrow(/privateValue/);
+    expect(() => validateConfig({ settings: { privateValue: true } })).toThrow(
+      /^\/settings contains unknown keys$/,
+    );
     const invalid = () => validateConfig({ filters: { reasons: ['author', 'privateValue'] } });
     expect(invalid).toThrow('/filters/reasons/1');
     expect(invalid).not.toThrow(/privateValue/);

@@ -1,105 +1,20 @@
-import { Constants } from '../constants';
+import schema from '../../shared/config.schema.json';
+import type { PortableFilters, SettingsState } from '../../shared/configuration';
 
-import {
-  type AppearanceSettingsState,
-  DesignLanguage,
-  GroupBy,
-  type KeyboardAcceleratorShortcut,
-  type NotificationSettingsState,
-  OpenPreference,
-  type Percentage,
-  type SettingsState,
-  type SystemSettingsState,
-  Theme,
-  type TraySettingsState,
-} from '../types';
 import type { AccountsState, FiltersState } from './types';
 
-/**
- * Default accounts state
- */
-export const DEFAULT_ACCOUNTS_STATE: AccountsState = {
-  accounts: [],
-};
+export const DEFAULT_ACCOUNTS_STATE: AccountsState = { accounts: [] };
 
-/**
- * Default filters state
- */
+// Use the generated schema so the renderer doesn't need to load Zod.
+function defaults<T>(fields: Record<keyof T, { default: unknown }>): T {
+  return Object.fromEntries(
+    Object.entries<{ default: unknown }>(fields).map(([name, field]) => [name, field.default]),
+  ) as T;
+}
+
+const { language: _language, ...settings } = schema.properties.settings.properties;
+export const DEFAULT_SETTINGS_STATE = defaults<SettingsState>(settings);
 export const DEFAULT_FILTERS_STATE: FiltersState = {
-  includeSearchTokens: [],
-  excludeSearchTokens: [],
+  ...defaults<PortableFilters>(schema.properties.filters.properties),
   accounts: [],
-  userTypes: [],
-  subjectTypes: [],
-  states: [],
-  issueStatuses: [],
-  reasons: [],
-  reviewRequestTypes: [],
-};
-
-/**
- * Default appearance settings
- */
-const DEFAULT_APPEARANCE_SETTINGS: AppearanceSettingsState = {
-  designLanguage: DesignLanguage.CLASSIC,
-  theme: Theme.SYSTEM,
-  increaseContrast: false,
-  showStatusIconColors: false,
-  zoomPercentage: 100 as Percentage,
-  showAccountHeader: false,
-  wrapNotificationTitle: false,
-};
-
-/**
- * Default notification settings
- */
-const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettingsState = {
-  groupBy: GroupBy.REPOSITORY,
-  stickyRepositoryHeaders: true,
-  fetchInterval: Constants.DEFAULT_FETCH_NOTIFICATIONS_INTERVAL_MS,
-  fetchAllNotifications: true,
-  detailedNotifications: true,
-  showPills: true,
-  showNumber: true,
-  participating: false,
-  fetchReadNotifications: false,
-  markAsDoneOnOpen: false,
-  markAsDoneOnUnsubscribe: false,
-  delayNotificationState: false,
-};
-
-/**
- * Default tray settings
- */
-const DEFAULT_TRAY_SETTINGS: TraySettingsState = {
-  showNotificationsCountInTray: true,
-  useUnreadActiveIcon: true,
-  trayIconAppearance: 'auto',
-};
-
-/**
- * Default system settings
- */
-const DEFAULT_SYSTEM_SETTINGS: SystemSettingsState = {
-  openLinks: OpenPreference.FOREGROUND,
-  keyboardShortcut: true,
-  openGitifyShortcut: 'CommandOrControl+Shift+G' as KeyboardAcceleratorShortcut,
-  showNotifications: true,
-  playSound: true,
-  notificationVolume: 20 as Percentage,
-  openAtStartup: false,
-  keepWindowOnBlur: false,
-  automaticUpdates: 'default',
-  showUpdateNotifications: true,
-  useX11Backend: false,
-};
-
-/**
- * Default settings state (combined)
- */
-export const DEFAULT_SETTINGS_STATE: SettingsState = {
-  ...DEFAULT_APPEARANCE_SETTINGS,
-  ...DEFAULT_NOTIFICATION_SETTINGS,
-  ...DEFAULT_TRAY_SETTINGS,
-  ...DEFAULT_SYSTEM_SETTINGS,
 };
