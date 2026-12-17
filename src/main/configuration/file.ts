@@ -227,15 +227,31 @@ export class ConfigurationFile {
   }
 
   watch(changed: (state: FileState) => void): () => void {
-    // Watch the file name across atomic replacement and symlink target changes.
-    const listener = () => {
+    let previousStamp: string | undefined;
+    // Check the path on the first tick too: fs.watchFile can silently take an
+    // edit made during startup as its initial baseline.
+    const timer = setInterval(() => {
+      let stamp: string | undefined;
+      try {
+        // Follow symlinks; include identity so atomic replacements are detected.
+        const { dev, ino, mode, size, mtimeNs, ctimeNs } = fs.statSync(this.filename, {
+          bigint: true,
+        });
+        stamp = [dev, ino, mode, size, mtimeNs, ctimeNs].join(':');
+      } catch {
+        // Let reload distinguish missing files from dangling links and access errors.
+      }
+      if (stamp !== undefined && stamp === previousStamp) {
+        return;
+      }
+      previousStamp = stamp;
       const before = this.state;
       const current = this.reload();
       if (JSON.stringify(current) !== JSON.stringify(before)) {
         changed(current);
       }
-    };
-    fs.watchFile(this.filename, { persistent: false, interval: 1000 }, listener);
-    return () => fs.unwatchFile(this.filename, listener);
+    }, 1000);
+    timer.unref();
+    return () => clearInterval(timer);
   }
 }
