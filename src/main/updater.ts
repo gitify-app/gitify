@@ -7,6 +7,7 @@ import { logError, logInfo, toError } from '../shared/logger';
 import { isMacOS } from '../shared/platform';
 
 import { i18n } from './language';
+import { retargetAppImage } from './linux-autostart';
 import type MenuBuilder from './menu';
 
 /**
@@ -108,6 +109,14 @@ export default class AppUpdater {
    * Attach all electron-updater event listeners and wire them to menu state setters.
    */
   private registerListeners() {
+    autoUpdater.on('appimage-filename-updated', (destination) => {
+      try {
+        retargetAppImage(destination);
+      } catch (error) {
+        logError('auto updater', 'Could not update the startup entry', toError(error));
+      }
+    });
+
     autoUpdater.on('checking-for-update', () => {
       if (!this.enabled) {
         return;

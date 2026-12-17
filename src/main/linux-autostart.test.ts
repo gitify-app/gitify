@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { mkdtemp, mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -81,6 +82,31 @@ describe('Linux XDG autostart', () => {
       expect(await startup.read()).toEqual({ openAtLogin: false });
     },
   );
+
+  it('does not shadow a system-wide entry from a secondary XDG config directory', async () => {
+    const system = path.join(home, 'system');
+    await mkdir(path.join(system, 'autostart'), { recursive: true });
+    await writeFile(path.join(system, 'autostart', 'gitify.desktop'), '[Desktop Entry]');
+    expect(
+      await linuxAutostart(app, exe, {
+        XDG_CONFIG_HOME: home,
+        XDG_CONFIG_DIRS: [path.join(home, 'empty'), system].join(':'),
+      }),
+    ).toBeNull();
+  });
+
+  it('keeps an external replacement made during an update', async () => {
+    const startup = (await linuxAutostart(app, exe, { XDG_CONFIG_HOME: home }))!;
+    await startup.set(true);
+    const original = fs.writeFileSync;
+    vi.spyOn(fs, 'writeFileSync').mockImplementationOnce((...args) => {
+      original(...args);
+      fs.unlinkSync(file);
+      original(file, 'external');
+    });
+    await startup.set(true);
+    expect(await readFile(file, 'utf8')).toBe('external');
+  });
 
   it('leaves a pre-existing, independently managed desktop file alone', async () => {
     const startup = (await linuxAutostart(app, exe, { XDG_CONFIG_HOME: home }))!;
