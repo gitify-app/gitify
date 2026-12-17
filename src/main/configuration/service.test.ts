@@ -93,8 +93,7 @@ it('uses the installed Gitify version for the generated editor hint', () => {
   vi.stubEnv('GITIFY_CONFIG_PATH', filename);
   try {
     expect(getConfiguration().initialize({}).config).toEqual({
-      $schema:
-        'https://raw.githubusercontent.com/gitify-app/gitify/v8.5.0/src/shared/config.schema.json',
+      $schema: 'https://github.com/gitify-app/gitify/releases/download/v8.5.0/config.schema.json',
     });
   } finally {
     vi.unstubAllEnvs();

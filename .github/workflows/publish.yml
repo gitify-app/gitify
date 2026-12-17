@@ -145,6 +145,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the schema bundled with the app
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: src/shared
+
       # release-please creates the release as a draft so electron-builder can attach
       # signed artifacts to it. Now that every platform has uploaded, flip it to
       # published: this materialises the git tag and fires the `release: published`
@@ -165,13 +171,23 @@ jobs:
             exit 1
           fi
 
-          # Packaging verifies every target against electron-builder.js, but a
-          # draft with no assets would publish a release nobody can download.
-          asset_count=$(printf '%s' "${release}" | jq -r '.assets | length')
+          if jq -e '.draft == false' <<< "${release}" > /dev/null; then
+            echo "Release ${TAG_NAME} is already published"
+            exit 0
+          fi
+
+          # A schema left by a previous attempt is not an app download.
+          asset_count=$(jq '[.assets[] | select(.name != "config.schema.json")] | length' <<< "${release}")
           if [ "${asset_count}" -eq 0 ]; then
             echo "::error::Release ${TAG_NAME} has no assets to publish"
             exit 1
           fi
+
+          if [ "${TAG_NAME}" != "v$(jq -er '.version' package.json)" ]; then
+            echo "::error::Release tag ${TAG_NAME} does not match the app version"
+            exit 1
+          fi
+          gh release upload "${TAG_NAME}" src/shared/config.schema.json --repo "${REPO}" --clobber
 
           # Credit contributors in the release body. GitHub's generated notes
           # attribute every PR to its author; the @mentions also drive the

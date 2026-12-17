@@ -9,17 +9,19 @@ import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/c
 import { sanitizeLegacy, validateConfig } from './validation';
 
 const MAX_BYTES = 1024 * 1024;
-const SCHEMA_ROOT = 'https://raw.githubusercontent.com/gitify-app/gitify/';
-const SCHEMA_PATH = '/src/shared/config.schema.json';
+const DEV_SCHEMA =
+  'https://raw.githubusercontent.com/gitify-app/gitify/main/src/shared/config.schema.json';
+const SCHEMA_ROOT = 'https://github.com/gitify-app/gitify/releases/download/';
+const SCHEMA_PATH = '/config.schema.json';
 
 function gitifySchemaRef(url?: string): string | null {
+  if (url === DEV_SCHEMA) {
+    return 'main';
+  }
   if (!url?.startsWith(SCHEMA_ROOT) || !url.endsWith(SCHEMA_PATH)) {
     return null;
   }
   const ref = url.slice(SCHEMA_ROOT.length, -SCHEMA_PATH.length);
-  if (ref === 'main') {
-    return ref;
-  }
   return ref.startsWith('v') && ref.trim() === ref ? valid(ref) : null;
 }
 
@@ -94,8 +96,7 @@ export class ConfigurationFile {
     private readonly version?: string,
     packaged = true,
   ) {
-    const ref = packaged && version ? `v${version}` : 'main';
-    this.schemaUrl = SCHEMA_ROOT + ref + SCHEMA_PATH;
+    this.schemaUrl = packaged && version ? `${SCHEMA_ROOT}v${version}${SCHEMA_PATH}` : DEV_SCHEMA;
     this.reload();
   }
 

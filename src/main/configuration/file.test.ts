@@ -10,7 +10,9 @@ import { configurationCommand } from './commands';
 import { ConfigurationFile, configurationPath } from './file';
 
 const schema = (ref: string) =>
-  `https://raw.githubusercontent.com/gitify-app/gitify/${ref}/src/shared/config.schema.json`;
+  ref === 'main'
+    ? 'https://raw.githubusercontent.com/gitify-app/gitify/main/src/shared/config.schema.json'
+    : `https://github.com/gitify-app/gitify/releases/download/${ref}/config.schema.json`;
 
 let directory: string;
 let filename: string;
@@ -348,7 +350,14 @@ it('rejects a stale filter edit even when the watcher already loaded a new value
   expect(file.reload().config.filters?.reasons).toEqual(['author']);
 });
 
-it('pins a newly created file to the packaged release', () => {
+it('uses main during development and still protects files from newer releases', () => {
+  const file = new ConfigurationFile(filename, '8.4.0', false);
+  expect(file.initialize({}).config).toEqual({ $schema: schema('main') });
+  fs.writeFileSync(filename, JSON.stringify({ $schema: schema('v8.5.0') }));
+  expect(file.reload()).toMatchObject({ readOnly: true, newerSchema: true });
+});
+
+it('pins a newly created file to the packaged release asset', () => {
   const file = new ConfigurationFile(filename, '8.4.0');
   expect(file.initialize({}).config).toEqual({ $schema: schema('v8.4.0') });
   expect(JSON.parse(fs.readFileSync(filename, 'utf8'))).toEqual({ $schema: schema('v8.4.0') });
@@ -424,7 +433,7 @@ it.each([
 
 it('does not reject an unchanged file at the size limit when the new schema URL is longer', () => {
   const config = {
-    $schema: schema('main'),
+    $schema: schema('v8.4.0'),
     settings: { playSound: true },
     filters: { includeSearchTokens: ['title:'] },
   };
@@ -432,7 +441,7 @@ it('does not reject an unchanged file at the size limit when the new schema URL 
   config.filters.includeSearchTokens[0] += 'x'.repeat(1024 * 1024 - Buffer.byteLength(serialize()));
   const original = serialize();
   fs.writeFileSync(filename, original);
-  const file = new ConfigurationFile(filename, '8.5.0');
+  const file = new ConfigurationFile(filename, '8.10.0');
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(fs.readFileSync(filename, 'utf8') === original).toBe(true);
   expect(file.update({ settings: { playSound: false } }).error).toBe('write');

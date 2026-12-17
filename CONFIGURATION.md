@@ -18,7 +18,7 @@ On the first launch after upgrading, Gitify imports previous preferences and fil
 }
 ```
 
-Gitify adds an optional `$schema` URL to new files so editors can suggest keys. Installed builds use the release tag for the running version. Development builds use `main`. After an upgrade, Gitify refreshes its own URL the next time it saves a change. It preserves custom URLs and leaves `$schema` absent if you omit it.
+Gitify adds an optional `$schema` URL to new files so editors can suggest keys. Installed builds point to the `config.schema.json` asset on the matching GitHub release. Development builds use the schema on `main`. After an upgrade, Gitify refreshes its own URL the next time it saves a change. It preserves custom URLs and leaves `$schema` absent if you omit it.
 
 Gitify validates offline using the bundled [schema](src/shared/config.schema.json). Use UTF-8 JSON up to 1 MiB. Gitify ignores unknown keys when it reads the file and removes them the next time it saves a change. Opening or reloading the file leaves it untouched. Invalid values for supported keys still block writes.
 
