@@ -52,7 +52,7 @@ it('does not seed a custom profile with preferences from this machine', () => {
   const service = new ConfigurationService(new ConfigurationFile(filename), true);
   expect(service.initialize({ settings: { theme: Theme.DARK } })).toMatchObject({
     preserveLegacy: true,
-    config: { $schema: expect.stringContaining('/main/src/shared/config.schema.json') },
+    config: { $schema: expect.stringMatching(/^file:\/\/.*\/config\.schema\.json$/) },
   });
   expect(service.file.current.config.settings).toBeUndefined();
 });
@@ -93,8 +93,7 @@ it('uses the installed Gitify version for the generated editor hint', () => {
   vi.stubEnv('GITIFY_CONFIG_PATH', filename);
   try {
     expect(getConfiguration().initialize({}).config).toEqual({
-      $schema:
-        'https://raw.githubusercontent.com/gitify-app/gitify/v8.5.0/src/shared/config.schema.json',
+      $schema: 'https://github.com/gitify-app/gitify/releases/download/v8.5.0/config.schema.json',
     });
   } finally {
     vi.unstubAllEnvs();

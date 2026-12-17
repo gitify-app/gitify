@@ -12,6 +12,8 @@ import electron from 'vite-plugin-electron/simple';
 import type { Logger, Plugin } from 'vite-plus';
 import { createLogger, defineConfig } from 'vite-plus';
 
+import { configDefaults, configJsonSchema } from './src/shared/configSchema.ts';
+
 import { applyDevElectronBundle } from './scripts/prepare-dev-electron.mjs';
 import { Constants } from './src/renderer/constants.ts';
 
@@ -96,6 +98,11 @@ const copyStaticAssetsPlugin = (): Plugin => {
       fileURLToPath(new URL('assets', import.meta.url)),
       fileURLToPath(new URL('build/assets', import.meta.url)),
       { recursive: true },
+    );
+
+    fs.writeFileSync(
+      new URL('build/config.schema.json', import.meta.url),
+      JSON.stringify(configJsonSchema(), null, 2) + '\n',
     );
 
     // Copy individual Twemoji SVGs needed by the app into build/assets/images/twemoji/
@@ -352,16 +359,13 @@ export default defineConfig({
     outDir: fileURLToPath(new URL('build', import.meta.url)),
     emptyOutDir: true,
   },
-  // Define build-time replacements for the main process bundle.
-  // During CI builds `process.env.OAUTH_CLIENT_ID` will be injected via the environment.
-  define: isBuild
-    ? {
-        'process.env.OAUTH_CLIENT_ID': JSON.stringify(process.env.OAUTH_CLIENT_ID ?? ''),
-      }
-    : {
-        // Development Keys - See CONTRIBUTING.md
-        'process.env.OAUTH_CLIENT_ID': JSON.stringify('Ov23liQIkFs5ehQLNzHF'),
-      },
+  define: {
+    __GITIFY_CONFIG_DEFAULTS__: JSON.stringify(configDefaults()),
+    // Development keys are documented in CONTRIBUTING.md.
+    'process.env.OAUTH_CLIENT_ID': isBuild
+      ? JSON.stringify(process.env.OAUTH_CLIENT_ID ?? '')
+      : JSON.stringify('Ov23liQIkFs5ehQLNzHF'),
+  },
   // `vp run` accepts a single task, so each group below runs its members as
   // independent `dependsOn` entries, which start concurrently. The group's own
   // command is a no-op that runs only after every member succeeds.

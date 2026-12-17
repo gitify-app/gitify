@@ -250,6 +250,14 @@ export const configSchema = z
       'Portable Gitify preferences. Omit a setting to use its default. Accounts and credentials stay local.',
   });
 
+// Vite embeds just these values in the renderer so it never loads Zod.
+export function configDefaults() {
+  const defaults = (shape: Record<string, z.ZodType>) =>
+    Object.fromEntries(Object.entries(shape).map(([name, field]) => [name, field.meta()?.default]));
+  const { language: _language, ...preferences } = settings.shape;
+  return { settings: defaults(preferences), filters: defaults(filters.shape) };
+}
+
 export function configJsonSchema() {
   return z.toJSONSchema(configSchema, { target: 'draft-7' });
 }

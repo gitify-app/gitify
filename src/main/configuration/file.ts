@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { valid } from 'semver';
 import writeFileAtomic from 'write-file-atomic';
@@ -9,15 +10,25 @@ import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/c
 import { sanitizeLegacy, validateConfig } from './validation';
 
 const MAX_BYTES = 1024 * 1024;
-const SCHEMA_ROOT = 'https://raw.githubusercontent.com/gitify-app/gitify/';
-const SCHEMA_PATH = '/src/shared/config.schema.json';
+const SCHEMA_ROOT = 'https://github.com/gitify-app/gitify/releases/download/';
+const SCHEMA_PATH = '/config.schema.json';
+const SOURCE_ROOT = 'https://raw.githubusercontent.com/gitify-app/gitify/';
+const DEV_SCHEMA = pathToFileURL(path.join(__dirname, 'config.schema.json')).href;
 
 function isGitifySchema(url: string): boolean {
-  if (!url.startsWith(SCHEMA_ROOT) || !url.endsWith(SCHEMA_PATH)) {
+  if (url === DEV_SCHEMA) {
+    return true;
+  }
+  const source = url.startsWith(SOURCE_ROOT);
+  const root = source ? SOURCE_ROOT : SCHEMA_ROOT;
+  const suffix = source ? '/src/shared' + SCHEMA_PATH : SCHEMA_PATH;
+  if (!url.startsWith(root) || !url.endsWith(suffix)) {
     return false;
   }
-  const ref = url.slice(SCHEMA_ROOT.length, -SCHEMA_PATH.length);
-  return ref === 'main' || (ref.startsWith('v') && ref.trim() === ref && valid(ref) !== null);
+  const ref = url.slice(root.length, -suffix.length);
+  return (
+    (source && ref === 'main') || (ref.startsWith('v') && ref.trim() === ref && valid(ref) !== null)
+  );
 }
 
 export function configurationPath(
@@ -90,8 +101,7 @@ export class ConfigurationFile {
     readonly filename: string,
     releaseVersion?: string,
   ) {
-    const ref = releaseVersion ? `v${releaseVersion}` : 'main';
-    this.schemaUrl = SCHEMA_ROOT + ref + SCHEMA_PATH;
+    this.schemaUrl = releaseVersion ? `${SCHEMA_ROOT}v${releaseVersion}${SCHEMA_PATH}` : DEV_SCHEMA;
     this.reload();
   }
 

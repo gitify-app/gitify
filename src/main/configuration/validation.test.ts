@@ -1,4 +1,3 @@
-import schema from '../../shared/config.schema.json';
 import { configJsonSchema, configSchema } from '../../shared/configSchema';
 import { SUPPORTED_LANGUAGES } from '../../shared/i18n/types';
 
@@ -23,12 +22,28 @@ import { sanitizeLegacy, validateConfig } from './validation';
 vi.mock('../../renderer/i18n', () => ({ default: { t: (key: string) => key } }));
 vi.mock('../../renderer/stores/useFiltersStore', () => ({ default: vi.fn() }));
 
-const settings = schema.properties.settings.properties;
-const filters = schema.properties.filters.properties;
+const schema = configJsonSchema();
+function properties(section: 'settings' | 'filters') {
+  const group = schema.properties?.[section];
+  if (typeof group !== 'object' || !group.properties) {
+    throw new Error(`Missing schema properties for ${section}`);
+  }
+  return group.properties;
+}
+
+const settings = properties('settings');
+const filters = properties('filters');
 
 describe('portable configuration schema', () => {
-  it('matches the generated editor schema (run pnpm config:generate after changes)', () => {
-    expect(configJsonSchema()).toEqual(schema);
+  it('exports a strict Draft 7 schema for editors', () => {
+    expect(schema).toMatchObject({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      additionalProperties: false,
+      properties: {
+        settings: { additionalProperties: false },
+        filters: { additionalProperties: false },
+      },
+    });
   });
 
   it('keeps sparse documents sparse and supports an editor schema reference', () => {
@@ -51,15 +66,23 @@ describe('portable configuration schema', () => {
     expect(Object.keys(portable)).toEqual(Object.keys(filters));
     expect(DEFAULT_SETTINGS_STATE).toMatchObject({ theme: Theme.SYSTEM, playSound: true });
     expect(Object.values(portable).every((values) => values.length === 0)).toBe(true);
-    expect(language.enum).toEqual(SUPPORTED_LANGUAGES);
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS_STATE)) {
+      expect(preferences[key]).toMatchObject({ default: value });
+    }
+    for (const [key, value] of Object.entries(portable)) {
+      expect(filters[key]).toMatchObject({ default: value, uniqueItems: true });
+    }
+    expect(language).toMatchObject({ enum: SUPPORTED_LANGUAGES });
     validateConfig({ settings: DEFAULT_SETTINGS_STATE, filters: portable });
   });
 
   it('tracks the supported appearance, navigation and polling controls', () => {
-    expect(settings.theme.enum).toEqual(Object.values(Theme));
-    expect(settings.designLanguage.enum).toEqual(Object.values(DesignLanguage));
-    expect(settings.groupBy.enum).toEqual(Object.values(GroupBy));
-    expect(settings.openLinks.enum).toEqual(Object.values(OpenPreference));
+    expect(settings).toMatchObject({
+      theme: { enum: Object.values(Theme) },
+      designLanguage: { enum: Object.values(DesignLanguage) },
+      groupBy: { enum: Object.values(GroupBy) },
+      openLinks: { enum: Object.values(OpenPreference) },
+    });
     expect(settings.fetchInterval).toMatchObject({
       minimum: Constants.MIN_FETCH_NOTIFICATIONS_INTERVAL_MS,
       maximum: Constants.MAX_FETCH_NOTIFICATIONS_INTERVAL_MS,
@@ -77,9 +100,9 @@ describe('portable configuration schema', () => {
       reviewRequestTypes: reviewRequestTypeFilter,
     };
     for (const key of Object.keys(groups) as Array<keyof typeof groups>) {
-      expect(new Set(filters[key].items.enum)).toEqual(
-        new Set(Object.keys(groups[key].FILTER_TYPES)),
-      );
+      const values = Object.keys(groups[key].FILTER_TYPES);
+      expect(filters[key]).toMatchObject({ items: { enum: expect.arrayContaining(values) } });
+      expect(filters[key]).toHaveProperty('items.enum.length', values.length);
     }
 
     const tokens = ALL_SEARCH_QUALIFIERS.map(({ prefix }) => prefix + 'value');

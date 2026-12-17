@@ -55,7 +55,6 @@
     "prepare": "husky",
     "build": "vp build",
     "codegen": "graphql-codegen --config codegen.ts",
-    "config:generate": "node scripts/generate-config-schema.mjs && vp fmt src/shared/config.schema.json",
     "codegen:watch": "graphql-codegen --config codegen.ts --watch",
     "dev": "vp run --log labeled dev:all",
     "devtools": "vp run --log labeled devtools:all",

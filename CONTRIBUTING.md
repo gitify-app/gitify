@@ -121,9 +121,9 @@ Define portable preferences and filters in [configSchema.ts](src/shared/configSc
 Use `toggle`, `preference` or `filter` to specify a default and a description.
 Keep fields optional so editing one setting leaves omitted preferences untouched.
 
-Run `pnpm config:generate` and commit [config.schema.json](src/shared/config.schema.json).
-The renderer reads defaults from this file, and `--config-schema` prints it for editors and agents.
-The configuration tests check that it matches the Zod schema.
+Vite generates `build/config.schema.json` during development and on each production build.
+It also passes the defaults to the renderer. Edit only the TypeScript definition.
+Each GitHub release includes the schema, and `--config-schema` prints it offline.
 
 ### 📦 Dependencies and packaging
 
