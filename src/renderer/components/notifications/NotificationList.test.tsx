@@ -62,7 +62,8 @@ function renderPinnedRepository() {
       .fn<(key: string, update: () => void) => () => void>()
       .mockReturnValue(stopPosition),
   };
-  list.getState.mockReturnValue(layout);
+  // LegendList snapshots the content length on each read.
+  list.getState.mockImplementation(() => ({ ...layout }));
   const { unmount } = renderWithProviders(
     <NotificationList accountNotifications={mockMultipleAccountNotifications} showAccountHeader />,
     {
