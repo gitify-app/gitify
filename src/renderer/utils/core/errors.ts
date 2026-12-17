@@ -45,6 +45,22 @@ export function getErrorDetails(errorType: ErrorType): GitifyError {
           },
         ],
       };
+    case 'IP_ALLOWLIST':
+      return {
+        type: errorType,
+        title: i18n.t('errors.ip_allowlist.title', 'Network access restricted'),
+        descriptions: [
+          i18n.t(
+            'errors.ip_allowlist.description1',
+            'Your organization doesn’t allow access from this IP address.',
+          ),
+          i18n.t(
+            'errors.ip_allowlist.description2',
+            'Connect to your organization’s VPN or an approved network, then try again.',
+          ),
+        ],
+        emojis: Constants.EMOJIS.ERRORS.ACTION_FORBIDDEN,
+      };
     case 'MISSING_SCOPES':
       return {
         type: errorType,

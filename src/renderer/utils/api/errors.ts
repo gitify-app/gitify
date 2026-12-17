@@ -8,6 +8,9 @@ import type { GitifyError } from '../../types';
 import { getErrorDetails } from '../core/errors';
 import { rendererLogError } from '../core/logger';
 
+// GitHub uses the same denial message for organization and enterprise IP policies.
+const IP_ALLOWLIST_DENIAL = /\bIP allow ?list enabled, and your IP address is not permitted\b/i;
+
 // A later page failed after the forge responded. Retrying the whole list
 // could violate the poll interval returned with the first page.
 export class NotificationPageError extends Error {}
@@ -62,6 +65,10 @@ export function determineFailureType(
           return getErrorDetails('RATE_LIMITED');
         }
 
+        if (IP_ALLOWLIST_DENIAL.test(message)) {
+          return getErrorDetails('IP_ALLOWLIST');
+        }
+
         return getErrorDetails('ACTION_FORBIDDEN');
       case 500:
         return getErrorDetails('NETWORK');
@@ -83,6 +90,10 @@ export function determineFailureType(
       errorMessages.includes('You have exceeded a secondary rate limit')
     ) {
       return getErrorDetails('RATE_LIMITED');
+    }
+
+    if (IP_ALLOWLIST_DENIAL.test(errorMessages)) {
+      return getErrorDetails('IP_ALLOWLIST');
     }
   }
 

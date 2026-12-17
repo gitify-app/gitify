@@ -71,6 +71,11 @@
       "description": "您的凭据无效或已过期。",
       "title": "凭据无效"
     },
+    "ip_allowlist": {
+      "description1": "您的组织不允许从当前 IP 地址访问。",
+      "description2": "请连接到组织的 VPN 或获准使用的网络，然后重试。",
+      "title": "网络访问受限"
+    },
     "manage_accounts": "管理账户",
     "missing_scopes": {
       "description": "您的凭据缺少必需的 API 权限范围。",

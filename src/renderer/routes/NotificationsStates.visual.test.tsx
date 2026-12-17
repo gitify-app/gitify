@@ -8,6 +8,7 @@ import { mockGitHubCloudAccount } from '../__mocks__/account-mocks';
 
 import { DesignLanguage, Theme } from '../types';
 
+import i18n from '../i18n';
 import { getErrorDetails } from '../utils/core/errors';
 import { NotificationsRoute } from './Notifications';
 
@@ -45,6 +46,23 @@ const STATES = [
 ] as const;
 
 describe('renderer/routes/Notifications states visual regression', () => {
+  it('updates the IP allowlist guidance when the language changes', async ({ onTestFinished }) => {
+    const language = i18n.language;
+    onTestFinished(async () => {
+      await i18n.changeLanguage(language);
+    });
+    setNotificationsOverrides({ globalError: getErrorDetails('IP_ALLOWLIST'), status: 'error' });
+    renderRoute(<NotificationsRoute />, {
+      theme: Theme.LIGHT,
+      designLanguage: DesignLanguage.CLASSIC,
+      accounts: [mockGitHubCloudAccount],
+    });
+    await waitFor(() => expect(document.body.textContent).toContain('VPN or an approved network'));
+    await i18n.changeLanguage('zh-Hans');
+    await waitFor(() => expect(document.body.textContent).toContain('VPN 或获准使用的网络'));
+    expect(document.body.textContent).not.toContain('Network access restricted');
+  });
+
   describe.each(THEME_VARIANTS)('$theme $designLanguage', ({ designLanguage, theme }) => {
     it.each(STATES)('captures $name', async ({ heading, name, prepare }) => {
       prepare();

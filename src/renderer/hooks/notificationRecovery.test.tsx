@@ -154,6 +154,28 @@ it.each([
   expect(result.current.host.status).toBe('error');
 });
 
+it('explains a GitHub IP allow list denial and clears it on a successful refresh', async () => {
+  vi.mocked(fetch).mockImplementationOnce(async () =>
+    Response.json(
+      {
+        message:
+          "The 'example' organization has an IP allow list enabled, and your IP address is not permitted to access this resource.",
+      },
+      { status: 403 },
+    ),
+  );
+  const { result } = mount();
+  await advance(100);
+  expect(result.current.reader.globalError?.type).toBe('IP_ALLOWLIST');
+  expect(result.current.reader.globalError?.descriptions.join(' ')).toContain('VPN');
+  expect(fetch).toHaveBeenCalledOnce();
+
+  await act(async () => result.current.reader.refetchNotifications());
+  await advance(100);
+  expect(result.current.reader.status).toBe('success');
+  expect(result.current.reader.globalError).toBeUndefined();
+});
+
 it('keeps a partial success visible without retrying either account', async () => {
   useAccountsStore.setState({ accounts: [mockGitHubCloudAccount, mockGiteaAccount] });
   const { result } = mount();

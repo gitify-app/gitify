@@ -42,6 +42,12 @@ describe('renderer/utils/api/errors.ts', () => {
           'RATE_LIMITED',
         ],
         [
+          'an allow list administration failure is not a network denial',
+          'You cannot update this IP allow list.',
+          403,
+          'ACTION_FORBIDDEN',
+        ],
+        [
           'action forbidden - unmatched 403',
           'As an Enterprise Managed User, you cannot access this content',
           403,
@@ -70,6 +76,11 @@ describe('renderer/utils/api/errors.ts', () => {
           'rate limited - secondary rate limit',
           'You have exceeded a secondary rate limit',
           'RATE_LIMITED',
+        ],
+        [
+          'IP allowlist denial',
+          'The enterprise has an IP allow list enabled, and your IP address is not permitted to access this resource.',
+          'IP_ALLOWLIST',
         ],
         ['unknown error', 'Something went wrong', 'UNKNOWN'],
       ] as const)('%s', (_name, message, errorType) => {
