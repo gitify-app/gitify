@@ -19,7 +19,6 @@
 * **settings:** add a test desktop notification button ([#3764](https://github.com/gitify-app/gitify/issues/3764)) ([a8aa053](https://github.com/gitify-app/gitify/commit/a8aa0538c8c94085abbd7dca8a4cd5789ebf9004))
 * **settings:** support launch at startup on Linux ([#3833](https://github.com/gitify-app/gitify/issues/3833)) ([3e9982e](https://github.com/gitify-app/gitify/commit/3e9982e43dd6258771eb310a9831a648716a9726))
 * **settings:** sync Launch at startup with the operating system ([#3588](https://github.com/gitify-app/gitify/issues/3588)) ([334cb9a](https://github.com/gitify-app/gitify/commit/334cb9a547c3dace3dad38fcefa30cb40f1357e5))
-* show GitHub organization SSO guidance for missing notifications ([0bd88a9](https://github.com/gitify-app/gitify/commit/0bd88a9faa6e01b2ce6109b1e0438d8827fd7812))
 
 
 ### 🐛 Bug Fixes
