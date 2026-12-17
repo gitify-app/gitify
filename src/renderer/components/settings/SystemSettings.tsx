@@ -153,7 +153,7 @@ function OpenLoginItems({ description }: Readonly<{ description: string }>) {
   );
 }
 
-function LaunchAtStartup() {
+function LaunchAtStartup({ isLinux }: Readonly<{ isLinux: boolean }>) {
   const { t } = useTranslation();
   const { item, enabled, pending, failed, update, refresh } = useLoginItemStatus();
   const label = t('settings.system.open_at_startup', 'Launch at startup');
@@ -169,7 +169,7 @@ function LaunchAtStartup() {
       )}
       {item && (
         <SettingsToggle
-          action={failed && <OpenLoginItems description={statusId} />}
+          action={failed && !isLinux && <OpenLoginItems description={statusId} />}
           checked={enabled}
           disabled={pending}
           label={label}
@@ -182,7 +182,7 @@ function LaunchAtStartup() {
           )}
         />
       )}
-      <output className="sr-only" id={statusId}>
+      <output className={failed && isLinux ? 'text-sm' : 'sr-only'} id={statusId}>
         {item === undefined &&
           t('settings.system.login_item_unavailable', 'Couldn’t check your startup settings.')}
         {failed && t('settings.system.login_item_failed', 'Couldn’t change startup settings.')}
@@ -507,7 +507,7 @@ export function SystemSettings() {
         />
       </fieldset>
       <SettingsList>
-        {!isLinux && <LaunchAtStartup />}
+        <LaunchAtStartup isLinux={isLinux} />
         <fieldset disabled={readOnly}>
           <AutomaticUpdatesChoice />
         </fieldset>

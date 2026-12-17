@@ -146,6 +146,27 @@ describe('renderer/routes/Settings visual regression', () => {
     });
   });
 
+  it('updates Linux autostart by keyboard and reflects external changes', async () => {
+    const bridge = vi.mocked(window.gitify, true);
+    let enabled = false;
+    bridge.getLoginItemSettings.mockImplementation(async () => ({ openAtLogin: enabled }));
+    bridge.setAutoLaunch.mockImplementation((value) => {
+      enabled = value;
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const toggle = page.getByRole('button', { name: 'Launch at startup' });
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    await scrollToTestId('switch-openAtStartup');
+    (toggle.element() as HTMLElement).focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    enabled = false;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    expect(bridge.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+    expect(bridge.configuration.update).not.toHaveBeenCalled();
+  });
+
   it('changes the OS login item independently of a read-only configuration', async ({
     onTestFinished,
   }) => {

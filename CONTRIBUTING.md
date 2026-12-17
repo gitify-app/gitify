@@ -117,11 +117,13 @@ Verify the notification content, body click, Mark as read, removal-on-read, and 
 
 ### 🚪 Login-item checks
 
-Test **Settings → System → Launch at startup** with an installed, signed macOS build and an installed Windows build. Development builds skip login item reads and writes. Linux hides the switch.
+Test **Settings → System → Launch at startup** with an installed, signed macOS build and an installed Windows build. Development builds skip login item reads and writes.
 
 1. Turn on **Launch at startup**. Check the entry in macOS **System Settings → General → Login Items** or Windows **Settings → Apps → Startup**.
 2. Disable the entry there. Return to Gitify and check that the switch turns off. Restart Gitify and confirm the OS entry stays disabled.
 3. Turn the switch back on. If macOS requests approval, grant it and return to Gitify. Check that the switch reflects the OS state.
+
+On Linux, use a DEB, RPM, or AppImage build on a desktop that supports XDG Autostart. Turn on **Launch at startup**, sign out, and sign back in. Check that Gitify starts once. Disable the entry in the desktop startup settings and check that Gitify reflects the change on focus. Turn the switch on and off, then check that Gitify removed its entry from the autostart directory.
 
 ### Configuration
 

@@ -56,7 +56,11 @@ Use `--config-check` to catch typos. It checks the original file and rejects unk
 
 Development builds append `-dev` to the Gitify directory name. Set `GITIFY_CONFIG_PATH` to an absolute file path to override the location. Restart Gitify with that environment to switch files. A new custom file starts with defaults and skips migration. The override only selects the configuration file. Accounts and local data are shared with the same installation.
 
-On macOS and Windows, **Settings → System → Launch at startup** controls the OS login item on this device. Editing or resetting the configuration file leaves it unchanged.
+**Settings → System → Launch at startup** controls the login item on this device. Editing or resetting the configuration file leaves it unchanged.
+
+On Linux desktops that support XDG Autostart, the DEB, RPM, and AppImage builds manage `$XDG_CONFIG_HOME/autostart/gitify.desktop` (by default, `~/.config/autostart/gitify.desktop`). If you move or rename the AppImage, open it from its new location and turn on **Launch at startup** again.
+
+Gitify hides the switch for Flatpak, Snap, and system Electron builds, for executable paths containing `%` or `=`, and when another tool owns the entry.
 
 Gitify keeps accounts, authentication tokens and account-specific filter selections on the device. Never put credentials into the file. Search filters may reveal private repository names, organizations, authors or title keywords. Review them before sharing a dotfile.
 

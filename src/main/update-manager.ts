@@ -51,7 +51,7 @@ async function runsOnSystemElectron({
   return relative.startsWith('..') || path.isAbsolute(relative);
 }
 
-async function detectLinuxUpdateManager(
+export async function detectLinuxRuntime(
   installation: Pick<Installation, 'env' | 'executablePath' | 'appPath'>,
 ): Promise<UpdateManager | null> {
   const { env } = installation;
@@ -115,7 +115,7 @@ export async function detectUpdateManager(
   }
 
   if (platform === 'linux') {
-    return detectLinuxUpdateManager(installation);
+    return detectLinuxRuntime(installation);
   }
 
   if (platform === 'win32') {
