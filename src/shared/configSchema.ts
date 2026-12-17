@@ -258,6 +258,12 @@ export function configDefaults() {
   return { settings: defaults(preferences), filters: defaults(filters.shape) };
 }
 
+// Only file reads tolerate unknown keys. Zod strips them at each object boundary.
+export const configFileSchema = configSchema.strip().extend({
+  settings: settings.strip().exactOptional(),
+  filters: filters.strip().exactOptional(),
+});
+
 export function configJsonSchema() {
   return z.toJSONSchema(configSchema, { target: 'draft-7' });
 }

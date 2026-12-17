@@ -122,7 +122,7 @@ export function getConfiguration() {
   if (!instance) {
     const filename = configurationPath(app.getPath('home'), app.getPath('appData'), app.isPackaged);
     instance = new ConfigurationService(
-      new ConfigurationFile(filename, app.isPackaged ? app.getVersion() : undefined),
+      new ConfigurationFile(filename, app.getVersion(), app.isPackaged),
       Boolean(process.env.GITIFY_CONFIG_PATH),
     );
   }
