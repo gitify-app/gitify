@@ -127,13 +127,10 @@ The configuration tests check that it matches the Zod schema.
 
 ### 📦 Dependencies and packaging
 
-The packaged app ships only the packages that are loaded from disk at runtime.
-Declare main-process runtime dependencies in `dependencies`; packages that Vite
-bundles into the renderer belong in `devDependencies`, even though the renderer
-imports them. For example, the main process loads Zod to validate configuration
-files. Vite bundles React and `cn` into the
-renderer and i18next into both the main process and the renderer. Keep these
-packages, the React adapter, and the translation CLI in `devDependencies`.
+Declare packages that the main process loads from disk in `dependencies`.
+Keep packages that Vite bundles in `devDependencies`. Vite bundles Zod into
+the main process, React and `cn` into the renderer, and i18next into both.
+The React adapter and translation CLI also belong in `devDependencies`.
 
 `electron-builder` collects the production closure from `dependencies` through
 its pnpm collector. Do not add `node_modules` to the `files` list in

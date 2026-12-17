@@ -89,8 +89,7 @@
     "electron-menubar": "11.1.4",
     "electron-updater": "6.8.11",
     "semver": "7.8.6",
-    "write-file-atomic": "8.0.0",
-    "zod": "4.6.7"
+    "write-file-atomic": "8.0.0"
   },
   "devDependencies": {
     "@discordapp/twemoji": "17.0.3",
@@ -154,6 +153,7 @@
     "vite-plugin-electron": "1.2.0",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
+    "zod": "4.6.7",
     "zustand": "5.1.0"
   },
   "devEngines": {
