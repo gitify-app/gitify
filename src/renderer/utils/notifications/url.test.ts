@@ -4,13 +4,53 @@ import { mockGitifyNotification } from '../../__mocks__/notifications-mocks';
 import type { GitifyNotification, GitifySubject, Link, SubjectType } from '../../types';
 
 import { githubAdapter } from '../forges/github/adapter';
-import { generateNotificationReferrerId, generateNotificationWebUrl } from './url';
+import {
+  generateNotificationReferrerId,
+  generateNotificationWebUrl,
+  getShareableNotificationUrl,
+} from './url';
 
 describe('renderer/utils/notifications/url.ts', () => {
   describe('generateNotificationReferrerId', () => {
     it('generates the notification_referrer_id', () => {
       const referrerId = generateNotificationReferrerId(mockGitifyNotification);
       expect(referrerId).toBe('MDE4Ok5vdGlmaWNhdGlvblRocmVhZDEzODY2MTA5NjoxMjM0NTY3ODk=');
+    });
+  });
+
+  describe('getShareableNotificationUrl', () => {
+    const follow = vi.spyOn(githubAdapter.accountOps, 'followUrl');
+
+    afterEach(() => {
+      follow.mockReset();
+    });
+
+    it.each([404, 410])(
+      'falls back to the thread if the latest comment is gone (%s)',
+      async (status) => {
+        const html_url = 'https://github.com/gitify-app/notifications-test/issues/1';
+        follow
+          .mockRejectedValueOnce(Object.assign(new Error('Missing'), { status }))
+          .mockResolvedValueOnce({ html_url });
+        await expect(getShareableNotificationUrl(mockGitifyNotification)).resolves.toBe(html_url);
+        expect(follow).toHaveBeenNthCalledWith(
+          1,
+          mockGitHubCloudAccount,
+          mockGitifyNotification.subject.latestCommentUrl,
+        );
+        expect(follow).toHaveBeenNthCalledWith(
+          2,
+          mockGitHubCloudAccount,
+          mockGitifyNotification.subject.url,
+        );
+      },
+    );
+
+    it('does not make another request after a rate limit', async () => {
+      const error = Object.assign(new Error('Slow down'), { status: 429 });
+      follow.mockRejectedValueOnce(error);
+      await expect(getShareableNotificationUrl(mockGitifyNotification)).rejects.toBe(error);
+      expect(follow).toHaveBeenCalledOnce();
     });
   });
 

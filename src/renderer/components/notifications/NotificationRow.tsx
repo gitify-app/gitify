@@ -5,6 +5,7 @@ import { Stack, Text, Tooltip } from '@primer/react';
 
 import { cn } from 'cn';
 
+import { useCopyNotificationLink } from '../../hooks/notifications/useCopyNotificationLink';
 import { useNotificationActions } from '../../hooks/notifications/useNotificationActions';
 import {
   getNotificationFailureKey,
@@ -43,6 +44,7 @@ export function NotificationRow({
   onAnimateExit,
 }: Readonly<NotificationRowProps>) {
   const { t } = useTranslation();
+  const { copyLink, feedback } = useCopyNotificationLink(notification);
   const notificationType = formatNotificationType(notification);
   const { markNotificationsAsRead, markNotificationsAsDone, unsubscribeNotification } =
     useNotificationActions();
@@ -115,6 +117,22 @@ export function NotificationRow({
         )}
         data-animating-exit={isAnimatingExit || undefined}
         id={notification.id}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          void copyLink();
+        }}
+        onKeyDown={(event) => {
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            !event.altKey &&
+            !event.shiftKey &&
+            event.key.toLowerCase() === 'c' &&
+            !window.getSelection()?.toString()
+          ) {
+            event.preventDefault();
+            void copyLink();
+          }
+        }}
       >
         <Stack align="center" className="gitify-row-content" direction="horizontal" gap="condensed">
           <Tooltip direction="e" text={notificationType}>
@@ -167,6 +185,17 @@ export function NotificationRow({
             <NotificationFooter notification={notification} />
           </Stack>
         </Stack>
+
+        <div
+          role="status"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center"
+        >
+          {feedback && (
+            <span className="rounded-gitify-sm border border-gitify-notification-border bg-gitify-tooltip-popout px-2 py-1 text-xs shadow-gitify-sm">
+              {feedback}
+            </span>
+          )}
+        </div>
 
         {!isAnimatingExit && (
           <HoverGroup bgColor="group-hover:bg-gitify-notification-hover" fullHeight>

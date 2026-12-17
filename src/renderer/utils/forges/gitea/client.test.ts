@@ -244,6 +244,13 @@ describe('renderer/utils/forges/gitea/client.ts', () => {
       expect(fetchMock()).not.toHaveBeenCalled();
     });
 
+    it('retains the response status for a deleted comment', async () => {
+      fetchMock().mockResolvedValueOnce(new Response(null, { status: 404 }));
+      await expect(
+        giteaGetJson(mockGiteaAccount, 'https://gitea.example.com/api/v1/x'),
+      ).rejects.toMatchObject({ status: 404 });
+    });
+
     it('GETs the supplied URL with auth headers and parses JSON', async () => {
       fetchMock().mockResolvedValueOnce(jsonResponse({ html_url: 'x' }));
 

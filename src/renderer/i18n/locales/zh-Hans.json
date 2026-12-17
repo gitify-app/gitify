@@ -423,7 +423,9 @@
     "WorkflowRun": "工作流运行"
   },
   "notifications": {
+    "copy_failed": "无法复制链接",
     "failure_tooltip": "{{title}}：{{description}} 您也可以尝试在浏览器中打开此通知。",
+    "link_copied": "链接已复制",
     "mark_as_done": "标记为已完成",
     "mark_as_read": "标记为已读",
     "type_with_state": "{{type}}（{{state}}）",
