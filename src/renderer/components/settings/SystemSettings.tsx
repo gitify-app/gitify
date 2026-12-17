@@ -182,11 +182,11 @@ function LaunchAtStartup() {
           )}
         />
       )}
-      <div className="sr-only" id={statusId} role="status">
+      <output className="sr-only" id={statusId}>
         {item === undefined &&
           t('settings.system.login_item_unavailable', 'Couldn’t check your startup settings.')}
         {failed && t('settings.system.login_item_failed', 'Couldn’t change startup settings.')}
-      </div>
+      </output>
     </div>
   );
 }
