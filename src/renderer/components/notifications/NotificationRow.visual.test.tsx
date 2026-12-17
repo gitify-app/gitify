@@ -9,7 +9,7 @@ import { mockGitHubCloudGitifyNotifications } from '../../__mocks__/notification
 import { NotificationsRoute } from '../../routes/Notifications';
 import { getNotificationFailureKey, useNotificationActionFailuresStore } from '../../stores';
 
-import { type AccountNotifications, DesignLanguage, Theme } from '../../types';
+import { type AccountNotifications, DesignLanguage, type Link, Theme } from '../../types';
 
 import { getErrorDetails } from '../../utils/core/errors';
 
@@ -120,6 +120,31 @@ const THEME_VARIANTS = [
 describe('renderer/components/notifications/NotificationRow visual regression', () => {
   beforeEach(() => {
     useNotificationActionFailuresStore.getState().reset();
+  });
+
+  it('right-click copies a clean link and leaves the unread row in the inbox', async () => {
+    const first = mockGitHubCloudGitifyNotifications[0];
+    const htmlUrl = 'https://github.com/gitify-app/gitify/issues/1#issuecomment-2' as Link;
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+    try {
+      await renderNotifications(Theme.LIGHT, DesignLanguage.CLASSIC, [
+        {
+          account: first.account,
+          notifications: [{ ...first, subject: { ...first.subject, htmlUrl } }],
+          error: null,
+        },
+      ]);
+
+      await page.getByTestId('notification-row').click({ button: 'right' });
+      await expect.element(page.getByRole('status')).toHaveTextContent('Link copied');
+      expect(write).toHaveBeenCalledExactlyOnceWith(htmlUrl);
+      await expect.element(page.getByTestId('notification-mark-as-read')).toBeInTheDocument();
+      await waitFor(() => expect(document.querySelector('[role="status"]')).toBeEmptyDOMElement(), {
+        timeout: 3000,
+      });
+    } finally {
+      write.mockRestore();
+    }
   });
 
   describe.each(THEME_VARIANTS)('$theme $designLanguage', ({ designLanguage, theme }) => {

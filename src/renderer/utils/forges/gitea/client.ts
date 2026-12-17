@@ -28,7 +28,7 @@ async function authHeaders(account: Account): Promise<Record<string, string>> {
  * propagates to logs.
  */
 function apiError(status: number, statusText: string): Error {
-  return new Error(`Gitea API ${status} ${statusText}`);
+  return Object.assign(new Error(`Gitea API ${status} ${statusText}`), { status });
 }
 
 async function giteaRequest<T>(account: Account, pathname: string, init?: RequestInit): Promise<T> {

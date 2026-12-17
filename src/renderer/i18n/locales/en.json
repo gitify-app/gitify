@@ -426,7 +426,9 @@
     "WorkflowRun": "Workflow Run"
   },
   "notifications": {
+    "copy_failed": "Could not copy link",
     "failure_tooltip": "{{title}}: {{description}} You can also try opening this notification in your browser.",
+    "link_copied": "Link copied",
     "mark_as_done": "Mark as done",
     "mark_as_read": "Mark as read",
     "type_with_state": "{{state}} {{type}}",
