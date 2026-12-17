@@ -637,7 +637,7 @@
     },
     "reset": {
       "confirm": "重置",
-      "confirm_content": "这会恢复 {{appName}} 的默认设置。开机启动选项、语言和筛选条件保持不变。",
+      "confirm_content": "请确认是否将所有设置恢复为 {{appName}} 默认值",
       "confirm_title": "重置设置？",
       "title": "重置设置"
     },

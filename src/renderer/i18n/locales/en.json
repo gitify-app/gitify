@@ -637,7 +637,7 @@
     },
     "reset": {
       "confirm": "Reset",
-      "confirm_content": "This restores {{appName}} defaults. Your startup choice, language, and filters stay the same.",
+      "confirm_content": "Please confirm that you want to reset all settings to the {{appName}} defaults",
       "confirm_title": "Reset settings?",
       "title": "Reset Settings"
     },
