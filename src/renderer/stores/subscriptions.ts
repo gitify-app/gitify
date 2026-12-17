@@ -22,6 +22,48 @@ import {
 import { useAccountsStore, useFiltersStore, useSettingsStore } from './';
 import { useConfigurationStore } from './configuration';
 
+// Only a new config value should change the OS registration. Remember the
+// last request per file on this device so a restart respects OS-side changes.
+function subscribeToLoginItem() {
+  let previous: string | null = null;
+  let initialized = false;
+
+  function apply() {
+    const { snapshot } = useConfigurationStore.getState();
+    // A conflicting save returns the validated document that won on disk.
+    if (!snapshot || (snapshot.error && snapshot.error !== 'changed')) {
+      return;
+    }
+    const key = `gitify-login-item:${snapshot.path}`;
+    const requested = snapshot.config.settings?.openAtStartup;
+    const value = requested === undefined ? 'default' : String(requested);
+    if (!initialized) {
+      initialized = true;
+      try {
+        previous = localStorage.getItem(key);
+      } catch {
+        // With no reliable history, leave the OS alone until the next edit.
+        previous = value;
+      }
+    }
+    if (previous === value) {
+      return;
+    }
+    if (!snapshot.migratedLoginItem && (requested !== undefined || previous !== null)) {
+      setAutoLaunch(requested ?? false);
+    }
+    previous = value;
+    try {
+      localStorage.setItem(key, value);
+    } catch {
+      // The in-memory value still prevents duplicate writes this session.
+    }
+  }
+
+  apply();
+  return useConfigurationStore.subscribe(apply);
+}
+
 /**
  * Initialize all store side-effect subscriptions and startup values for main.
  * Should be called once on app initialization within a React useEffect hook.
@@ -37,7 +79,9 @@ export function initializeStoreSubscriptions(): () => void {
   // ========================================================================
   // Startup Initialization
   // ========================================================================
-  setAutoLaunch(useSettingsStore.getState().openAtStartup);
+  if (!window.gitify.platform.isLinux()) {
+    unsubscribers.push(subscribeToLoginItem());
+  }
   setKeepWindowOnBlur(useSettingsStore.getState().keepWindowOnBlur);
   const applyUpdatePreferences = () => {
     const { automaticUpdates, showUpdateNotifications } = useSettingsStore.getState();
@@ -50,15 +94,6 @@ export function initializeStoreSubscriptions(): () => void {
   // ========================================================================
   // Settings Store Side Effects
   // ========================================================================
-
-  // Auto launch on startup
-  const unsubAutoLaunch = useSettingsStore.subscribe(
-    (state) => state.openAtStartup,
-    (openAtStartup) => {
-      setAutoLaunch(openAtStartup);
-    },
-  );
-  unsubscribers.push(unsubAutoLaunch);
 
   // Keep window open when it loses focus
   const unsubKeepWindowOnBlur = useSettingsStore.subscribe(

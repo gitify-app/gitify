@@ -220,16 +220,35 @@ describe('main/handlers/system.ts', () => {
   });
 
   describe('UPDATE_AUTO_LAUNCH', () => {
-    it('forwards only the supported openAtLogin option to the OS', async () => {
-      const { app } = await import('electron');
+    function updateLoginItem(payload: unknown) {
       registerSystemHandlers(menubar);
-
       const handler = onMock.mock.calls.find(
         (call: unknown[]) => call[0] === EVENTS.UPDATE_AUTO_LAUNCH,
-      )?.[1];
-      handler?.({}, { openAtLogin: true });
+      )![1];
+      handler({}, payload);
+    }
 
-      expect(app.setLoginItemSettings).toHaveBeenCalledWith({ openAtLogin: true });
+    it('forwards only the supported openAtLogin option to the OS', () => {
+      updateLoginItem({ openAtLogin: true, path: 'ignored' });
+      expect(app.setLoginItemSettings).toHaveBeenCalledExactlyOnceWith({ openAtLogin: true });
+    });
+
+    it('ignores malformed and unsupported login item updates', () => {
+      updateLoginItem(null);
+      updateLoginItem({ openAtLogin: 'true' });
+      vi.mocked(isMacOS).mockReturnValue(false);
+      updateLoginItem({ openAtLogin: true });
+      expect(app.setLoginItemSettings).not.toHaveBeenCalled();
+    });
+
+    it('handles a refused registration and allows the next request', () => {
+      vi.mocked(app.setLoginItemSettings).mockImplementationOnce(() => {
+        throw new Error('denied');
+      });
+      updateLoginItem({ openAtLogin: true });
+      expect(logWarn).toHaveBeenCalledWith('main:login-item', 'Could not change the login item');
+      updateLoginItem({ openAtLogin: false });
+      expect(app.setLoginItemSettings).toHaveBeenLastCalledWith({ openAtLogin: false });
     });
   });
 
@@ -277,7 +296,7 @@ describe('main/handlers/system.ts', () => {
       mutableApp.isPackaged = false;
 
       try {
-        expect(getLoginItemHandler()()).toEqual({ openAtLogin: false });
+        expect(getLoginItemHandler()()).toBeNull();
         expect(app.getLoginItemSettings).not.toHaveBeenCalled();
       } finally {
         mutableApp.isPackaged = original;
@@ -288,7 +307,7 @@ describe('main/handlers/system.ts', () => {
       vi.mocked(isMacOS).mockReturnValue(false);
       vi.mocked(isWindows).mockReturnValue(false);
 
-      expect(getLoginItemHandler()()).toEqual({ openAtLogin: false });
+      expect(getLoginItemHandler()()).toBeNull();
       expect(app.getLoginItemSettings).not.toHaveBeenCalled();
     });
   });

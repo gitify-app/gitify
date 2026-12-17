@@ -101,7 +101,7 @@ export const api = {
   /**
    * Read the operating system's actual login-item state.
    *
-   * @returns The stored preference plus the platform-specific registration status.
+   * @returns The OS registration status, or null in development and on Linux.
    */
   getLoginItemSettings: () => invokeMainEvent(EVENTS.GET_LOGIN_ITEM_SETTINGS),
 

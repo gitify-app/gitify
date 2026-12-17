@@ -2,45 +2,32 @@ import { useEffect, useState } from 'react';
 
 import type { ILoginItemSettings } from '../../shared/events';
 
-/**
- * Read the operating system's login-item state and refresh it when the window
- * regains focus, so a change made in system settings is visible without
- * restarting the app.
- *
- * Returns `null` while the first read is in flight or when the read fails; the
- * settings screen then shows the stored preference without claiming the item
- * is active.
- */
+import { onAutoLaunchRequest } from '../utils/system/comms';
+
+// Refresh after the config bridge commits a change, after an explicit retry,
+// and on return from System Settings. Only the newest read can update the UI.
 export function useLoginItemStatus(): ILoginItemSettings | null {
   const [settings, setSettings] = useState<ILoginItemSettings | null>(null);
-
   useEffect(() => {
-    let cancelled = false;
-
-    const read = async () => {
+    let latest = 0;
+    async function read() {
+      const current = ++latest;
       try {
         const next = await window.gitify.getLoginItemSettings();
-        if (!cancelled) {
+        if (current === latest) {
           setSettings(next);
         }
       } catch {
-        if (!cancelled) {
-          setSettings(null);
-        }
+        // Keep the last known state until the next focus refresh.
       }
-    };
-
+    }
     void read();
-
-    const onFocus = () => {
-      void read();
-    };
-
-    window.addEventListener('focus', onFocus);
-
+    const unsubscribe = onAutoLaunchRequest(read);
+    window.addEventListener('focus', read);
     return () => {
-      cancelled = true;
-      window.removeEventListener('focus', onFocus);
+      latest++;
+      unsubscribe();
+      window.removeEventListener('focus', read);
     };
   }, []);
 

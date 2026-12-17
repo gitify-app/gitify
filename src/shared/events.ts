@@ -97,7 +97,6 @@ export type LoginItemStatus = 'not-registered' | 'enabled' | 'requires-approval'
  * Platform-neutral snapshot of the operating system's login-item state.
  *
  * `status` is populated on macOS and `executableWillLaunchAtLogin` on Windows.
- * Both are omitted on platforms without a supported login item.
  */
 export interface ILoginItemSettings {
   openAtLogin: boolean;
@@ -268,7 +267,7 @@ export type EventContracts = AssertEventCoverage<{
   [EVENTS.UPDATE_AUTO_LAUNCH]: { request: IAutoLaunch; response: undefined };
   [EVENTS.GET_LOGIN_ITEM_SETTINGS]: {
     request: undefined;
-    response: ILoginItemSettings;
+    response: ILoginItemSettings | null;
   };
   [EVENTS.UPDATE_KEEP_WINDOW_ON_BLUR]: {
     request: boolean;

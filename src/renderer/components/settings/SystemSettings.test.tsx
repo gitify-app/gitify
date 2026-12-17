@@ -315,97 +315,43 @@ describe('renderer/components/settings/SystemSettings.tsx', () => {
 
   describe('login item status', () => {
     it.each([
-      ['requires-approval', /requires you to approve the login item/],
-      ['not-found', /The login item could not be found/],
-      ['not-registered', /the login item is not registered/],
-    ] as const)('warns when macOS reports %s', async (status, warning) => {
+      [{ openAtLogin: true, status: 'enabled' }, false, true],
+      [{ openAtLogin: false, status: 'not-registered' }, true, false],
+      [{ openAtLogin: true, status: 'not-found' }, true, false],
+      [{ openAtLogin: true, status: 'requires-approval' }, true, false],
+      [{ openAtLogin: true, executableWillLaunchAtLogin: false }, true, false],
+      [{ openAtLogin: false, executableWillLaunchAtLogin: true }, false, true],
+      [null, true, true],
+    ] as const)('shows %o in preference to the saved value %s', async (status, saved, checked) => {
+      vi.mocked(useLoginItemStatus).mockReturnValue(status);
+      await act(async () => {
+        renderWithProviders(<SystemSettings />, { settings: { openAtStartup: saved } });
+      });
+      expect(screen.getByRole('button', { name: 'Launch at startup' })).toHaveAttribute(
+        'aria-pressed',
+        String(checked),
+      );
+      expect(window.gitify.setAutoLaunch).not.toHaveBeenCalled();
+      expect(useSettingsStore.getState().openAtStartup).toBe(saved);
+    });
+
+    it('can re-enable a login item disabled outside Gitify', async () => {
       vi.mocked(useLoginItemStatus).mockReturnValue({
-        openAtLogin: true,
-        status,
+        openAtLogin: false,
+        status: 'not-registered',
       });
-
-      await act(async () => {
-        renderWithProviders(<SystemSettings />, {
-          settings: { ...mockSettings, openAtStartup: true },
-        });
-      });
-
-      expect(screen.getByText(warning)).toBeInTheDocument();
+      renderWithProviders(<SystemSettings />, { settings: { openAtStartup: true } });
+      await userEvent.click(screen.getByRole('button', { name: 'Launch at startup' }));
+      expect(window.gitify.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true);
+      expect(useSettingsStore.getState().openAtStartup).toBe(true);
     });
 
-    it('warns when Windows has disabled the startup entry', async () => {
-      vi.mocked(window.gitify.platform.isMacOS).mockReturnValue(false);
-      vi.mocked(window.gitify.platform.isWindows).mockReturnValue(true);
-      vi.mocked(useLoginItemStatus).mockReturnValue({
-        openAtLogin: true,
-        executableWillLaunchAtLogin: false,
-      });
-
-      await act(async () => {
-        renderWithProviders(<SystemSettings />, {
-          settings: { ...mockSettings, openAtStartup: true },
-        });
-      });
-
-      expect(screen.getByText(/Windows has disabled the startup entry/)).toBeInTheDocument();
-    });
-
-    it('does not warn when the stored preference is off', async () => {
-      vi.mocked(useLoginItemStatus).mockReturnValue({
-        openAtLogin: true,
-        status: 'requires-approval',
-      });
-
-      await act(async () => {
-        renderWithProviders(<SystemSettings />, {
-          settings: { ...mockSettings, openAtStartup: false },
-        });
-      });
-
-      expect(screen.queryByText(/requires you to approve the login item/)).not.toBeInTheDocument();
-    });
-
-    it('does not warn when the login item is enabled', async () => {
-      vi.mocked(useLoginItemStatus).mockReturnValue({
-        openAtLogin: true,
-        status: 'enabled',
-      });
-
-      await act(async () => {
-        renderWithProviders(<SystemSettings />, {
-          settings: { ...mockSettings, openAtStartup: true },
-        });
-      });
-
-      expect(screen.queryByText(/login item/)).not.toBeInTheDocument();
-    });
-
-    it('does not warn when the status read fails', async () => {
-      vi.mocked(useLoginItemStatus).mockReturnValue(null);
-
-      await act(async () => {
-        renderWithProviders(<SystemSettings />, {
-          settings: { ...mockSettings, openAtStartup: true },
-        });
-      });
-
-      expect(screen.queryByText(/login item/)).not.toBeInTheDocument();
-    });
-
-    it('does not warn on Linux, where the control is hidden', async () => {
+    it('hides the control on Linux', async () => {
       vi.mocked(window.gitify.platform.isLinux).mockReturnValue(true);
-      vi.mocked(useLoginItemStatus).mockReturnValue({
-        openAtLogin: true,
-        status: 'requires-approval',
-      });
-
       await act(async () => {
-        renderWithProviders(<SystemSettings />, {
-          settings: { ...mockSettings, openAtStartup: true },
-        });
+        renderWithProviders(<SystemSettings />);
       });
-
-      expect(screen.queryByText(/requires you to approve the login item/)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Launch at startup' })).not.toBeInTheDocument();
     });
   });
 

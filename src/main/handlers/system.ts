@@ -105,23 +105,25 @@ export function registerSystemHandlers(mb: Menubar): void {
    * Skipped in development: the unsigned dev Electron binary cannot register as a
    * macOS login item, so calling this would only emit a Chromium error log.
    */
-  onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, { openAtLogin }) => {
-    if (isDevMode()) {
+  onMainEvent(EVENTS.UPDATE_AUTO_LAUNCH, (_, payload) => {
+    if (isDevMode() || !(isMacOS() || isWindows()) || typeof payload?.openAtLogin !== 'boolean') {
       return;
     }
-    app.setLoginItemSettings({ openAtLogin });
+    try {
+      app.setLoginItemSettings({ openAtLogin: payload.openAtLogin });
+    } catch {
+      logWarn('main:login-item', 'Could not change the login item');
+    }
   });
 
   /**
    * Report the operating system's actual login-item state.
    *
-   * Skipped in development and on platforms without a supported login item so
-   * the settings screen does not show a false warning. The stored preference
-   * remains the source of truth for the user's intent.
+   * An unsupported read is distinct from a disabled item.
    */
   handleMainEvent(EVENTS.GET_LOGIN_ITEM_SETTINGS, () => {
     if (isDevMode() || !(isMacOS() || isWindows())) {
-      return { openAtLogin: false };
+      return null;
     }
 
     const settings = app.getLoginItemSettings();

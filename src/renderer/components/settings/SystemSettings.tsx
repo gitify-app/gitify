@@ -14,12 +14,13 @@ import {
   useSettingsStore,
   useShortcutRegistrationStore,
 } from '../../stores';
+import { useConfigurationStore } from '../../stores/configuration';
 
 import { SectionHeading } from '../primitives/SectionHeading';
 
 import { type KeyboardAcceleratorShortcut, OpenPreference, toLink } from '../../types';
 
-import { openExternalLink } from '../../utils/system/comms';
+import { openExternalLink, setAutoLaunch } from '../../utils/system/comms';
 import {
   formatAcceleratorForDisplay,
   keyboardEventToAccelerator,
@@ -126,6 +127,63 @@ function AutomaticUpdatesChoice() {
   );
 }
 
+function LaunchAtStartup() {
+  const { t } = useTranslation();
+  const preference = useSettingsStore((s) => s.openAtStartup);
+  const toggleSetting = useSettingsStore((s) => s.toggleSetting);
+  const pending = useConfigurationStore(
+    (s) =>
+      s.snapshot !== null && (s.snapshot.config.settings?.openAtStartup ?? false) !== preference,
+  );
+  const item = useLoginItemStatus();
+  const enabled = item?.status
+    ? item.status === 'enabled'
+    : (item?.executableWillLaunchAtLogin ?? item?.openAtLogin ?? preference);
+
+  let caption: string | undefined;
+  if (item?.status === 'requires-approval') {
+    caption = t(
+      'settings.system.login_item_requires_approval',
+      'Allow {{appName}} in System Settings → General → Login Items.',
+      { appName: APPLICATION.NAME },
+    );
+  } else if (item?.status === 'not-found') {
+    caption = t(
+      'settings.system.login_item_not_found',
+      'macOS couldn’t find the login item. Turn on Launch at startup to register it again.',
+    );
+  } else if (item?.openAtLogin && item.executableWillLaunchAtLogin === false) {
+    caption = t(
+      'settings.system.login_item_windows_disabled',
+      'Enable {{appName}} in Windows Settings → Apps → Startup.',
+      { appName: APPLICATION.NAME },
+    );
+  }
+
+  return (
+    <SettingsToggle
+      caption={caption}
+      checked={enabled}
+      disabled={pending}
+      label={t('settings.system.open_at_startup', 'Launch at startup')}
+      name="openAtStartup"
+      onChange={(next) => {
+        if (preference === next) {
+          // The OS changed outside Gitify. Reapply without rewriting the file.
+          setAutoLaunch(next);
+        } else {
+          toggleSetting('openAtStartup');
+        }
+      }}
+      tooltip={t(
+        'settings.system.open_at_startup_help',
+        'Launch {{appName}} automatically at startup.',
+        { appName: APPLICATION.NAME },
+      )}
+    />
+  );
+}
+
 export function SystemSettings() {
   const { t } = useTranslation();
   const shortcutRegistrationError = useShortcutRegistrationStore(
@@ -144,7 +202,6 @@ export function SystemSettings() {
   const keyboardShortcut = useSettingsStore((s) => s.keyboardShortcut);
   const openGitifyShortcut = useSettingsStore((s) => s.openGitifyShortcut);
   const keepWindowOnBlur = useSettingsStore((s) => s.keepWindowOnBlur);
-  const openAtStartup = useSettingsStore((s) => s.openAtStartup);
   const useX11Backend = useSettingsStore((s) => s.useX11Backend);
 
   const [recordingShortcut, setRecordingShortcut] = useState(false);
@@ -152,36 +209,6 @@ export function SystemSettings() {
   const shortcutRowRef = useRef<HTMLDivElement>(null);
   const isMac = window.gitify.platform.isMacOS();
   const isLinux = window.gitify.platform.isLinux();
-  const isWindows = window.gitify.platform.isWindows();
-  const loginItemStatus = useLoginItemStatus();
-
-  let loginItemWarning: string | null = null;
-  if (openAtStartup && loginItemStatus) {
-    if (loginItemStatus.status === 'requires-approval') {
-      loginItemWarning = t(
-        'settings.system.login_item_requires_approval',
-        'macOS requires you to approve the login item before {{appName}} can launch at startup. Approve it in System Settings > General > Login Items.',
-        { appName: APPLICATION.NAME },
-      );
-    } else if (loginItemStatus.status === 'not-found') {
-      loginItemWarning = t(
-        'settings.system.login_item_not_found',
-        'The login item could not be found. Turn Launch at startup off and on again to re-register it.',
-      );
-    } else if (loginItemStatus.status === 'not-registered') {
-      loginItemWarning = t(
-        'settings.system.login_item_not_registered',
-        'Launch at startup is on, but the login item is not registered. Turn it off and on again to re-register it.',
-      );
-    } else if (isWindows && loginItemStatus.executableWillLaunchAtLogin === false) {
-      loginItemWarning = t(
-        'settings.system.login_item_windows_disabled',
-        'Windows has disabled the startup entry. Enable {{appName}} in Task Manager > Startup.',
-        { appName: APPLICATION.NAME },
-      );
-    }
-  }
-
   useEffect(() => {
     if (!recordingShortcut) {
       return;
@@ -457,27 +484,7 @@ export function SystemSettings() {
           )}
         />
 
-        <SettingsToggle
-          checked={openAtStartup}
-          label={t('settings.system.open_at_startup', 'Launch at startup')}
-          name="openAtStartup"
-          onChange={() => toggleSetting('openAtStartup')}
-          tooltip={t(
-            'settings.system.open_at_startup_help',
-            'Launch {{appName}} automatically at startup.',
-            { appName: APPLICATION.NAME },
-          )}
-          visible={!isLinux}
-        />
-
-        {!isLinux && openAtStartup && loginItemWarning && (
-          <Banner
-            description={<Text>{loginItemWarning}</Text>}
-            hideTitle
-            title={t('settings.system.login_item_warning_title', 'Launch at startup')}
-            variant="warning"
-          />
-        )}
+        {!isLinux && <LaunchAtStartup />}
 
         <SettingsToggle
           checked={useX11Backend}

@@ -50,6 +50,8 @@ These commands work while the app is running and leave the file untouched. The f
 
 Development builds append `-dev` to the Gitify directory name. Set `GITIFY_CONFIG_PATH` to an absolute file path to override the location. Restart Gitify with that environment to switch files. A new custom file starts with defaults and skips migration. The override only selects the configuration file. Accounts and local data are shared with the same installation.
 
+On macOS and Windows, changing `settings.openAtStartup` requests a change to the login item on that device. **Launch at startup** shows the OS state. Changing the login item in the OS leaves the file alone. Gitify remembers the last request on each device so restarting with the same file preserves your OS choice.
+
 Gitify keeps accounts, authentication tokens and account-specific filter selections on the device. Never put credentials into the file. Search filters may reveal private repository names, organizations, authors or title keywords. Review them before sharing a dotfile.
 
 Gitify writes changes from the app to the same file and follows symlinks. For a configuration managed outside Gitify, make the target read-only. You can still select accounts locally. If a running app encounters an invalid or missing file, it keeps the last valid values and pauses writes until the file is repaired. At startup an invalid file stays untouched and Gitify uses defaults.

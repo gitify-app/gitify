@@ -37,7 +37,10 @@ export function configurationPath(
   return path.join(directory, packaged ? name : name + '-dev', 'config.json');
 }
 
-type FileState = Pick<ConfigSnapshot, 'config' | 'error' | 'detail' | 'readOnly'>;
+type FileState = Pick<
+  ConfigSnapshot,
+  'config' | 'error' | 'detail' | 'readOnly' | 'migratedLoginItem'
+>;
 
 // Include file identity for atomic replacement and symlink target changes.
 function fileStamp(stat: fs.BigIntStats): string {
@@ -164,7 +167,11 @@ export class ConfigurationFile {
     }
     const config: ConfigDocument = { $schema: this.schemaUrl, ...sanitizeLegacy(legacy) };
     this.state = { config, readOnly: false, error: null };
-    return this.save(config);
+    const result = this.save(config);
+    if (!result.error && config.settings?.openAtStartup !== undefined) {
+      return { ...result, migratedLoginItem: true };
+    }
+    return result;
   }
 
   update(patch: ConfigPatch, previous: ConfigPatch = this.state.config): FileState {

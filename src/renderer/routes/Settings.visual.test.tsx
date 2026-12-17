@@ -9,6 +9,7 @@ import {
 } from '../__mocks__/account-mocks';
 
 import { connectConfiguration, useConfigurationStore } from '../stores/configuration';
+import { initializeStoreSubscriptions } from '../stores/subscriptions';
 import useFiltersStore from '../stores/useFiltersStore';
 
 import { DesignLanguage, type SettingsState, Theme } from '../types';
@@ -69,6 +70,7 @@ describe('renderer/routes/Settings visual regression', () => {
   });
   afterEach(() => {
     useConfigurationStore.setState(useConfigurationStore.getInitialState());
+    localStorage.removeItem('gitify-login-item:/mock/config.json');
   });
 
   it('reloads a configuration file and recovers after an invalid external edit', async ({
@@ -120,6 +122,110 @@ describe('renderer/routes/Settings visual regression', () => {
       expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.SYSTEM);
       expect(useFiltersStore.getState().reasons).toEqual([]);
     });
+  });
+
+  it('follows OS login item changes and retries the saved choice from the keyboard', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify, true);
+    bridge.platform.isLinux.mockReturnValue(false);
+    bridge.platform.isMacOS.mockReturnValue(true);
+    let enabled = false;
+    bridge.getLoginItemSettings.mockImplementation(async () => ({
+      openAtLogin: enabled,
+      status: enabled ? 'enabled' : 'not-registered',
+    }));
+    bridge.setAutoLaunch.mockImplementation((value) => {
+      enabled = value;
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    await connection.ready;
+    const stop = initializeStoreSubscriptions();
+    onTestFinished(() => {
+      stop();
+      connection.dispose();
+    });
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    bridge.configuration.update.mockResolvedValueOnce({
+      ...snapshot,
+      revision: 2,
+      config: { settings: { openAtStartup: true } },
+    });
+    await scrollToTestId('switch-openAtStartup');
+    const toggle = page.getByRole('button', { name: 'Launch at startup' });
+    await toggle.click();
+    await waitFor(() => expect(bridge.setAutoLaunch).toHaveBeenCalledExactlyOnceWith(true));
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    enabled = false;
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    expect(bridge.setAutoLaunch).toHaveBeenCalledOnce();
+    (toggle.element() as HTMLElement).focus();
+    await userEvent.keyboard(' ');
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    expect(bridge.setAutoLaunch).toHaveBeenNthCalledWith(2, true);
+    expect(bridge.configuration.update).toHaveBeenCalledExactlyOnceWith(
+      { settings: { openAtStartup: true } },
+      { settings: {} },
+    );
+    bridge.getLoginItemSettings.mockResolvedValueOnce({
+      openAtLogin: false,
+      status: 'requires-approval',
+    });
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() =>
+      expect(toggle.element()).toHaveAccessibleDescription(/Allow Gitify in System Settings/),
+    );
+  });
+
+  it('reconciles a repaired file and a conflicting save while Settings stays open', async ({
+    onTestFinished,
+  }) => {
+    const bridge = vi.mocked(window.gitify, true);
+    bridge.platform.isLinux.mockReturnValue(false);
+    let enabled = false;
+    bridge.getLoginItemSettings.mockImplementation(async () => ({
+      openAtLogin: enabled,
+      executableWillLaunchAtLogin: enabled,
+    }));
+    bridge.setAutoLaunch.mockImplementation((value) => {
+      enabled = value;
+    });
+    const snapshot = useConfigurationStore.getState().snapshot!;
+    bridge.configuration.initialize.mockResolvedValueOnce({
+      ...snapshot,
+      error: 'invalid',
+      readOnly: true,
+    });
+    renderSettings(Theme.LIGHT, DesignLanguage.CLASSIC);
+    const connection = connectConfiguration();
+    await connection.ready;
+    let stop: (() => void) | undefined;
+    onTestFinished(() => {
+      stop?.();
+      connection.dispose();
+    });
+    await scrollToTestId('switch-openAtStartup');
+    const toggle = page.getByRole('button', { name: 'Launch at startup' });
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    bridge.configuration.onChange.mock.calls[0][0]({
+      ...snapshot,
+      revision: 2,
+      config: { settings: { openAtStartup: true } },
+    });
+    await waitFor(() => expect(useConfigurationStore.getState().hasValidConfig).toBe(true));
+    // App installs subscriptions after the settings screen already mounted.
+    stop = initializeStoreSubscriptions();
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'true'));
+    const pending = Promise.withResolvers<typeof snapshot>();
+    bridge.configuration.update.mockReturnValueOnce(pending.promise);
+    await toggle.click();
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-disabled', 'true'));
+    expect(bridge.setAutoLaunch).toHaveBeenCalledOnce();
+    pending.resolve({ ...snapshot, revision: 3, error: 'changed', config: {} });
+    await waitFor(() => expect(toggle.element()).toHaveAttribute('aria-pressed', 'false'));
+    expect(bridge.setAutoLaunch).toHaveBeenNthCalledWith(2, false);
   });
 
   it('saves sticky repository headers and restores the default when the setting is removed', async ({

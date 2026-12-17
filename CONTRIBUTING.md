@@ -117,12 +117,11 @@ Verify the notification content, body click, Mark as read, removal-on-read, and 
 
 ### 🚪 Login-item checks
 
-Launch at startup is applied through Electron's login-item API and the control is hidden on Linux. The System settings screen reads the operating system's login-item state on mount and when the window regains focus, and explains a mismatch with the stored preference:
+Test **Settings → System → Launch at startup** with an installed, signed macOS build and an installed Windows build. Development builds skip login item reads and writes. Linux hides the switch.
 
-- **macOS**: `requires-approval`, `not-found`, or `not-registered` while Launch at startup is on.
-- **Windows**: the startup entry is disabled.
-
-The status read is skipped in development and on Linux, so a dev build does not show a false warning. Unsigned macOS development binaries cannot register as login items; verify the status on a signed macOS build and on Windows.
+1. Turn on **Launch at startup**. Check the entry in macOS **System Settings → General → Login Items** or Windows **Settings → Apps → Startup**.
+2. Disable the entry there. Return to Gitify and check that the switch turns off. Restart Gitify and confirm the OS entry stays disabled.
+3. Turn the switch back on. If macOS requests approval, grant it and return to Gitify. Check that the switch reflects the OS state.
 
 ### 📦 Dependencies and packaging
 
