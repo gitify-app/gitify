@@ -26,9 +26,12 @@
     "open_developer_settings": "Open developer settings ↗",
     "open_host": "Open host ↗",
     "open_profile": "Open account profile ↗",
+    "open_token_settings": "Open token settings ↗",
     "reauthenticate": "Re-authenticate {{login}}",
     "refresh": "Refresh {{login}}",
     "set_primary": "Set as primary account ({{status}})",
+    "sso_guidance": "In GitHub, select Configure SSO next to your personal access token and authorize each organization.",
+    "sso_required": "Authorize SSO to see all notifications",
     "title": "Accounts",
     "view_scopes": "View scopes for {{login}}"
   },

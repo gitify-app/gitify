@@ -1,5 +1,6 @@
-import type { AccountNotifications, GitifyError, Status } from '../../types';
+import type { Account, AccountNotifications, GitifyError, Status } from '../../types';
 
+import { getAccountUUID } from '../auth/identity';
 import {
   areAllAccountErrorsSame,
   doesAllAccountsHaveErrors,
@@ -97,4 +98,15 @@ export function deriveGlobalError({
  */
 export function hasNoAccountErrors(accountNotifications: AccountNotifications[]): boolean {
   return accountNotifications.every((account) => account.error === null);
+}
+
+// Previous query results can outlive logout or reauthentication. The account
+// UUID deliberately stays the same when only the token changes.
+export function requiresSso(group: AccountNotifications, account: Account): boolean {
+  return (
+    !!group.ssoRequired &&
+    getAccountUUID(group.account) === getAccountUUID(account) &&
+    group.account.forge === account.forge &&
+    group.account.token === account.token
+  );
 }

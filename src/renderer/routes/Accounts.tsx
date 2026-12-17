@@ -16,7 +16,7 @@ import {
   StarIcon,
   SyncIcon,
 } from '@primer/octicons-react';
-import { ActionList, ActionMenu, Button, IconButton, Stack, Text } from '@primer/react';
+import { ActionList, ActionMenu, Banner, Button, IconButton, Stack, Text } from '@primer/react';
 
 import { cn } from 'cn';
 
@@ -44,6 +44,7 @@ import {
   translateLoginMethodLabel,
 } from '../utils/forges/labels';
 import { getAdapter, listAdapters } from '../utils/forges/registry';
+import { requiresSso } from '../utils/notifications/status';
 import { openAccountProfile, openAccountSettings, openHost } from '../utils/system/links';
 import { getPlatformIcon } from '../utils/ui/icons';
 
@@ -315,6 +316,23 @@ export function AccountsRoute() {
                     />
                   </Stack>
                 </Stack>
+                {!hasBadCredentials &&
+                  notifications.some((group) => requiresSso(group, account)) && (
+                    <Banner
+                      description={t(
+                        'accounts.sso_guidance',
+                        'In GitHub, select Configure SSO next to your personal access token and authorize each organization.',
+                      )}
+                      layout="compact"
+                      primaryAction={
+                        <Banner.PrimaryAction onClick={() => openAccountSettings(account)}>
+                          {t('accounts.open_token_settings', 'Open token settings ↗')}
+                        </Banner.PrimaryAction>
+                      }
+                      title={t('accounts.sso_required', 'Authorize SSO to see all notifications')}
+                      variant="warning"
+                    />
+                  )}
               </Stack>
             </div>
           );

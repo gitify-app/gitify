@@ -1,12 +1,7 @@
 import useAccountsStore from '../../stores/useAccountsStore';
 import useSettingsStore from '../../stores/useSettingsStore';
 
-import type {
-  Account,
-  AccountNotifications,
-  GitifySubject,
-  RawGitifyNotification,
-} from '../../types';
+import type { AccountNotifications, GitifySubject, RawGitifyNotification } from '../../types';
 
 import { determineFailureType, isFetchFailure, NotificationPageError } from '../api/errors';
 import { getAccountUUID } from '../auth/utils';
@@ -94,15 +89,6 @@ export function carryForwardReviewRequestTypes(
   });
 }
 
-function getNotifications(accounts: Account[]) {
-  return accounts.map((account) => {
-    return {
-      account,
-      notifications: getAccountAdapter(account).listNotifications(),
-    };
-  });
-}
-
 /**
  * Get all notifications for all accounts.
  *
@@ -123,55 +109,59 @@ export async function getAllNotifications({ retrying = false } = {}): Promise<
   AccountNotifications[]
 > {
   const accountNotifications: AccountNotifications[] = await Promise.all(
-    getNotifications(useAccountsStore.getState().accounts)
-      .filter((response) => !!response)
-      .map(async (accountNotifications) => {
-        try {
-          const notifications: RawGitifyNotification[] = await accountNotifications.notifications;
+    useAccountsStore.getState().accounts.map(async (account) => {
+      // Keep warnings local to this poll, even if a later page fails.
+      let ssoRequired = false;
+      try {
+        const notifications = await getAccountAdapter(account).listNotifications(() => {
+          ssoRequired = true;
+        });
 
-          // All notifications are cached unfiltered; filtering happens in the
-          // notifications query `select` so filter changes apply instantly
-          // without refetching. Enrichment is limited to notifications that
-          // pass the current base filters to bound API usage - notifications
-          // hidden by an active filter are enriched on a later poll once they
-          // become visible.
-          const baseFiltered = filterBaseNotifications(notifications);
+        // All notifications are cached unfiltered; filtering happens in the
+        // notifications query `select` so filter changes apply instantly
+        // without refetching. Enrichment is limited to notifications that
+        // pass the current base filters to bound API usage - notifications
+        // hidden by an active filter are enriched on a later poll once they
+        // become visible.
+        const baseFiltered = filterBaseNotifications(notifications);
 
-          const enriched = await enrichNotifications(baseFiltered);
-          const enrichedById = new Map(
-            enriched.map((notification) => [notification.id, notification]),
+        const enriched = await enrichNotifications(baseFiltered);
+        const enrichedById = new Map(
+          enriched.map((notification) => [notification.id, notification]),
+        );
+
+        const formatted = notifications.map((notification) =>
+          formatNotification(enrichedById.get(notification.id) ?? notification),
+        );
+
+        return {
+          account,
+          ssoRequired,
+          notifications: formatted,
+          error: null,
+        };
+      } catch (err) {
+        const partial = err instanceof NotificationPageError;
+        const error = toError(partial ? err.cause : err);
+        const transportFailure = !partial && isFetchFailure(error);
+        // Log the initial outage without repeating it on each short poll.
+        if (!retrying || !transportFailure) {
+          rendererLogError(
+            'getAllNotifications',
+            'error occurred while fetching account notifications',
+            error,
           );
-
-          const formatted = notifications.map((notification) =>
-            formatNotification(enrichedById.get(notification.id) ?? notification),
-          );
-
-          return {
-            account: accountNotifications.account,
-            notifications: formatted,
-            error: null,
-          };
-        } catch (err) {
-          const partial = err instanceof NotificationPageError;
-          const error = toError(partial ? err.cause : err);
-          const transportFailure = !partial && isFetchFailure(error);
-          // Log the initial outage without repeating it on each short poll.
-          if (!retrying || !transportFailure) {
-            rendererLogError(
-              'getAllNotifications',
-              'error occurred while fetching account notifications',
-              error,
-            );
-          }
-
-          return {
-            account: accountNotifications.account,
-            notifications: [],
-            error: determineFailureType(error),
-            transportFailure,
-          };
         }
-      }),
+
+        return {
+          account,
+          ssoRequired,
+          notifications: [],
+          error: determineFailureType(error),
+          transportFailure,
+        };
+      }
+    }),
   );
 
   // Set the order property for the notifications

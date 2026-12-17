@@ -1,7 +1,10 @@
+import { RequestError } from '@octokit/request-error';
+
 import type { ExecutionResult } from 'graphql';
 
 import {
   mockGitHubCloudAccount,
+  mockGitifyOAuthAppAccount,
   mockGitHubEnterpriseServerAccount,
 } from '../../../__mocks__/account-mocks';
 import {
@@ -9,10 +12,11 @@ import {
   mockPartialGitifyNotification,
 } from '../../../__mocks__/notifications-mocks';
 
-import { useSettingsStore } from '../../../stores';
+import { useAccountsStore, useSettingsStore } from '../../../stores';
 
 import type { Link } from '../../../types';
 
+import { getAllNotifications } from '../../notifications/notifications';
 import {
   clearServerPollIntervals,
   computeRefetchIntervalMs,
@@ -131,6 +135,69 @@ describe('renderer/utils/forges/github/client.ts', () => {
   });
 
   describe('listNotificationsForAuthenticatedUser', () => {
+    describe('organization SSO', () => {
+      const partial = { 'X-GitHub-SSO': ' Partial-Results ; organizations=12,34' };
+      const list = mockOctokit.rest.activity.listNotificationsForAuthenticatedUser;
+
+      beforeEach(() => {
+        useAccountsStore.setState({ accounts: [mockGitHubCloudAccount] });
+        useSettingsStore.setState({ fetchAllNotifications: false });
+      });
+
+      it('reports partial access only for affected PATs and clears it on a clean poll', async () => {
+        useAccountsStore.setState({
+          accounts: [
+            mockGitHubCloudAccount,
+            mockGitHubEnterpriseServerAccount,
+            mockGitifyOAuthAppAccount,
+          ],
+        });
+        list
+          .mockResolvedValueOnce({ data: [], headers: partial })
+          .mockResolvedValueOnce({ data: [], headers: { 'x-github-sso': 'not-partial-results' } })
+          .mockResolvedValueOnce({ data: [], headers: partial });
+
+        const results = await getAllNotifications();
+        expect(results.map((group) => !!group.ssoRequired)).toEqual([true, false, false]);
+        expect(results[0].error).toBeNull();
+        expect((await getAllNotifications()).some((group) => group.ssoRequired)).toBe(false);
+        expect(list).toHaveBeenCalledTimes(6);
+      });
+
+      it('retains a warning from a middle page even when the last page is clean', async () => {
+        useSettingsStore.setState({ fetchAllNotifications: true });
+        mockOctokit.paginate.mockImplementationOnce(async (_endpoint, _params, mapPage) =>
+          [{}, partial, {}].flatMap((headers) => mapPage({ data: [], headers })),
+        );
+
+        const [result] = await getAllNotifications();
+        expect(result.ssoRequired).toBe(true);
+        expect(result.error).toBeNull();
+        expect(mockOctokit.paginate).toHaveBeenCalledTimes(1);
+        expect(list).not.toHaveBeenCalled();
+      });
+
+      it.each([true, false])(
+        'keeps the original 403 with SSO guidance (paginated %s)',
+        async (paginated) => {
+          useSettingsStore.setState({ fetchAllNotifications: paginated });
+          const url = 'https://api.github.com/notifications';
+          const headers = { 'x-github-sso': 'required; url=https://untrusted.invalid/' };
+          const error = new RequestError('Forbidden', 403, {
+            request: { method: 'GET', url, headers: {} },
+            response: { status: 403, url, headers, data: {} },
+          });
+          (paginated ? mockOctokit.paginate : list).mockRejectedValueOnce(error);
+
+          const [result] = await getAllNotifications();
+          expect(result.ssoRequired).toBe(true);
+          expect(result.error?.type).toBe('ACTION_FORBIDDEN');
+          expect(result.transportFailure).toBe(false);
+          expect(window.gitify.openExternalLink).not.toHaveBeenCalled();
+        },
+      );
+    });
+
     it('lists only participating notifications for user', async () => {
       useSettingsStore.setState({
         participating: true,

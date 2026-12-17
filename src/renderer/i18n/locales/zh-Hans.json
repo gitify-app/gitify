@@ -26,9 +26,12 @@
     "open_developer_settings": "打开开发者设置 ↗",
     "open_host": "打开站点 ↗",
     "open_profile": "打开账户资料 ↗",
+    "open_token_settings": "打开令牌设置 ↗",
     "reauthenticate": "重新验证 {{login}}",
     "refresh": "刷新 {{login}}",
     "set_primary": "设为主账户（{{status}}）",
+    "sso_guidance": "在 GitHub 上，选择个人访问令牌旁的“Configure SSO”，然后逐一授权各个组织。",
+    "sso_required": "授权单点登录（SSO）以查看所有通知",
     "title": "账户",
     "view_scopes": "查看 {{login}} 的权限范围"
   },
