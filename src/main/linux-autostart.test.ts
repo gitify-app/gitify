@@ -51,11 +51,11 @@ describe('Linux XDG autostart', () => {
   });
 
   it('uses the original AppImage, escapes Exec, and repairs stale paths on demand', async () => {
-    const image = path.join(home, 'Gitify $USER "test".AppImage');
+    const image = path.join(home, 'Gitify \\ $USER "test".AppImage');
     const startup = (await linuxAutostart(app, exe, { XDG_CONFIG_HOME: home, APPIMAGE: image }))!;
     await startup.set(true);
     const contents = await readFile(file, 'utf8');
-    expect(contents).toContain(String.raw`Gitify \\$USER \\"test\\".AppImage"`);
+    expect(contents).toContain(String.raw`Gitify \\\\ \\$USER \\"test\\".AppImage"`);
     expect(contents).not.toContain('Gitify App');
     const moved = (await linuxAutostart(app, exe, {
       XDG_CONFIG_HOME: home,

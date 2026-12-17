@@ -11,7 +11,9 @@ const OWNER = 'X-Gitify-Autostart=true';
 
 // Desktop entries unescape the value before parsing Exec's double-quoted arguments.
 function execLine(executable: string) {
-  const quoted = executable.replaceAll(/["\\$`]/g, '\\$&').replaceAll('\\', '\\\\');
+  const quoted = executable.replaceAll(/["\\$`]/g, (character) =>
+    character === '\\' ? String.raw`\\\\` : String.raw`\\${character}`,
+  );
   return `Exec="${quoted}"`;
 }
 
