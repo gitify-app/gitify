@@ -29,6 +29,26 @@ export function isFetchFailure(error: Error): boolean {
   return cause instanceof TypeError && cause.message === 'Failed to fetch';
 }
 
+function isRateLimited(message: string): boolean {
+  return (
+    message.includes('API rate limit exceeded') ||
+    message.includes('You have exceeded a secondary rate limit')
+  );
+}
+
+function forbiddenError(message: string): GitifyError {
+  if (message.includes("Missing the 'notifications' scope")) {
+    return getErrorDetails('MISSING_SCOPES');
+  }
+  if (isRateLimited(message)) {
+    return getErrorDetails('RATE_LIMITED');
+  }
+  if (IP_ALLOWLIST_DENIAL.test(message)) {
+    return getErrorDetails('IP_ALLOWLIST');
+  }
+  return getErrorDetails('ACTION_FORBIDDEN');
+}
+
 /**
  * Determine the failure type based on an error.
  * Handles Octokit RequestError (REST), GraphqlResponseError (GraphQL), and generic Error.
@@ -54,22 +74,7 @@ export function determineFailureType(
       case 401:
         return getErrorDetails('BAD_CREDENTIALS');
       case 403:
-        if (message.includes("Missing the 'notifications' scope")) {
-          return getErrorDetails('MISSING_SCOPES');
-        }
-
-        if (
-          message.includes('API rate limit exceeded') ||
-          message.includes('You have exceeded a secondary rate limit')
-        ) {
-          return getErrorDetails('RATE_LIMITED');
-        }
-
-        if (IP_ALLOWLIST_DENIAL.test(message)) {
-          return getErrorDetails('IP_ALLOWLIST');
-        }
-
-        return getErrorDetails('ACTION_FORBIDDEN');
+        return forbiddenError(message);
       case 500:
         return getErrorDetails('NETWORK');
       default:
@@ -85,10 +90,7 @@ export function determineFailureType(
       return getErrorDetails('BAD_CREDENTIALS');
     }
 
-    if (
-      errorMessages.includes('API rate limit exceeded') ||
-      errorMessages.includes('You have exceeded a secondary rate limit')
-    ) {
+    if (isRateLimited(errorMessages)) {
       return getErrorDetails('RATE_LIMITED');
     }
   }
