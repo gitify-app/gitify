@@ -123,22 +123,150 @@ it('preserves symlinks, respects read-only permissions and protects dangling lin
   expect(JSON.parse(fs.readFileSync(target, 'utf8')).settings.playSound).toBe(false);
 });
 
-it('observes atomic external replacement without producing a write loop', async () => {
+it('picks up a replacement between loading the config and starting the watcher', async () => {
   const file = new ConfigurationFile(filename);
-  file.initialize({});
+  file.initialize({ settings: { theme: Theme.DARK } });
+  const replacement = '{"settings":{"theme":"LIGHT"}}';
+  writeFileAtomic.sync(filename, replacement);
   const listener = vi.fn();
   const stop = file.watch(listener);
   try {
-    writeFileAtomic.sync(filename, '{"settings":{"theme":"LIGHT"}}');
     await vi.waitFor(
       () =>
-        expect(listener).toHaveBeenCalledWith(
+        expect(listener).toHaveBeenCalledExactlyOnceWith(
           expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
         ),
       { timeout: 3500 },
     );
+    expect(fs.readFileSync(filename, 'utf8')).toBe(replacement);
   } finally {
     stop();
+  }
+});
+
+it('reconciles an edit during a slow first poll and ignores late results after stop', async () => {
+  const file = new ConfigurationFile(filename);
+  file.initialize({});
+  const listener = vi.fn();
+  const first = Promise.withResolvers<fs.BigIntStats>();
+  const last = Promise.withResolvers<fs.BigIntStats>();
+  const stat = vi
+    .spyOn(fs.promises, 'stat')
+    .mockReturnValueOnce(first.promise)
+    .mockImplementationOnce(async () => fs.statSync(filename, { bigint: true }))
+    .mockReturnValueOnce(last.promise);
+  vi.useFakeTimers();
+  const stop = file.watch(listener);
+  try {
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(stat).toHaveBeenCalledOnce();
+    const replacement = '{"settings":{"theme":"LIGHT"}}';
+    writeFileAtomic.sync(filename, replacement);
+    first.resolve(fs.statSync(filename, { bigint: true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
+    );
+
+    const reload = vi.spyOn(file, 'reload');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(stat).toHaveBeenCalledTimes(2);
+    expect(reload).not.toHaveBeenCalled();
+    expect(fs.readFileSync(filename, 'utf8')).toBe(replacement);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    stop();
+    writeFileAtomic.sync(filename, '{}');
+    last.resolve(fs.statSync(filename, { bigint: true }));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(stat).toHaveBeenCalledTimes(3);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(reload).not.toHaveBeenCalled();
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
+
+it('distinguishes a missing path from a dangling link', async () => {
+  if (process.platform === 'win32') {
+    return;
+  }
+  const file = new ConfigurationFile(filename);
+  const stop = file.watch(vi.fn());
+  try {
+    expect(file.current.error).toBe('missing');
+    fs.symlinkSync(path.join(directory, 'missing-target.json'), filename);
+    await vi.waitFor(() => expect(file.current.error).toBe('unreadable'), { timeout: 3500 });
+    fs.unlinkSync(filename);
+    await vi.waitFor(() => expect(file.current.error).toBe('missing'), { timeout: 3500 });
+  } finally {
+    stop();
+  }
+});
+
+it('recovers after missing, malformed and temporarily unreadable files', async () => {
+  const file = new ConfigurationFile(filename);
+  file.initialize({ settings: { theme: Theme.DARK } });
+  const listener = vi.fn();
+  vi.spyOn(fs.promises, 'stat').mockImplementation(async () =>
+    fs.statSync(filename, { bigint: true }),
+  );
+  vi.spyOn(fs.promises, 'lstat').mockImplementation(async () => fs.lstatSync(filename));
+  vi.useFakeTimers();
+  const stop = file.watch(listener);
+  try {
+    const reload = vi.spyOn(file, 'reload');
+    fs.unlinkSync(filename);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(listener).toHaveBeenCalledOnce();
+    expect(file.current.error).toBe('missing');
+    expect(reload).toHaveBeenCalledOnce();
+
+    writeFileAtomic.sync(filename, '{');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(file.current.error).toBe('invalid');
+    expect(file.current.config.settings?.theme).toBe(Theme.DARK);
+
+    writeFileAtomic.sync(filename, '{"settings":{"theme":"LIGHT"}}');
+    vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
+      throw new Error('temporarily unavailable');
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(file.current.error).toBe('unreadable');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(file.current.error).toBeNull();
+    expect(file.current.config.settings?.theme).toBe(Theme.LIGHT);
+    expect(listener).toHaveBeenCalledTimes(4);
+  } finally {
+    stop();
+    vi.useRealTimers();
+  }
+});
+
+it('recovers from a failed manual reload even when the file has not changed', async () => {
+  const file = new ConfigurationFile(filename);
+  file.initialize({});
+  const listener = vi.fn();
+  vi.spyOn(fs.promises, 'stat').mockImplementation(async () =>
+    fs.statSync(filename, { bigint: true }),
+  );
+  vi.useFakeTimers();
+  const stop = file.watch(listener);
+  try {
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(listener).not.toHaveBeenCalled();
+    vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
+      throw new Error('temporarily unavailable');
+    });
+    expect(file.reload().error).toBe('unreadable');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error: null, readOnly: false }),
+    );
+  } finally {
+    stop();
+    vi.useRealTimers();
   }
 });
 

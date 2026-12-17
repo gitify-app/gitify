@@ -39,6 +39,29 @@ export function configurationPath(
 
 type FileState = Pick<ConfigSnapshot, 'config' | 'error' | 'detail' | 'readOnly'>;
 
+// Include file identity for atomic replacement and symlink target changes.
+function fileStamp(stat: fs.BigIntStats): string {
+  return [stat.dev, stat.ino, stat.mode, stat.size, stat.mtimeNs, stat.ctimeNs].join(':');
+}
+
+async function pollStamp(filename: string): Promise<string> {
+  try {
+    return fileStamp(await fs.promises.stat(filename, { bigint: true }));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      return 'unreadable';
+    }
+  }
+
+  // A dangling symlink and a missing path both fail stat with ENOENT.
+  try {
+    await fs.promises.lstat(filename);
+    return 'unreadable';
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'unreadable';
+  }
+}
+
 function sorted<T extends object>(section: T): T {
   return Object.fromEntries(
     Object.entries(section).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
@@ -58,6 +81,7 @@ function serialize(document: ConfigDocument, schemaUrl: string): string {
 /** Keep the last valid document while an editor is saving or a managed file is absent. */
 export class ConfigurationFile {
   private source: string | undefined;
+  private lastReadStamp: string | undefined;
   private state: FileState = { config: {}, error: 'missing', readOnly: false };
   private initialized = false;
   private readonly schemaUrl: string;
@@ -84,7 +108,8 @@ export class ConfigurationFile {
     let source: string;
     let readOnly: boolean;
     try {
-      const stat = fs.statSync(this.filename);
+      const stat = fs.statSync(this.filename, { bigint: true });
+      this.lastReadStamp = fileStamp(stat);
       if (!stat.isFile()) {
         return this.fail('unreadable');
       }
@@ -92,7 +117,7 @@ export class ConfigurationFile {
         return this.fail('invalid', 'Maximum size: 1 MiB');
       }
       source = fs.readFileSync(this.filename, 'utf8');
-      readOnly = (stat.mode & 0o222) === 0;
+      readOnly = (stat.mode & 0o222n) === 0n;
       try {
         fs.accessSync(this.filename, fs.constants.W_OK);
         fs.accessSync(path.dirname(fs.realpathSync(this.filename)), fs.constants.W_OK);
@@ -100,6 +125,8 @@ export class ConfigurationFile {
         readOnly = true;
       }
     } catch (error) {
+      // Retry when stat succeeds again, even if a failed read left the metadata unchanged.
+      this.lastReadStamp = undefined;
       // A dangling dotfile link belongs to its manager. Never replace it with a new file.
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         try {
@@ -222,20 +249,35 @@ export class ConfigurationFile {
       return { ...latest, error: latest.error === 'invalid' ? 'invalid' : 'write' };
     }
     this.source = text;
+    this.lastReadStamp = undefined;
     this.state = { config: JSON.parse(text), readOnly: false, error: null };
     return this.state;
   }
 
   watch(changed: (state: FileState) => void): () => void {
-    // Watch the file name across atomic replacement and symlink target changes.
-    const listener = () => {
+    let stopped = false;
+    // fs.watchFile can take an edit made during startup as its initial baseline.
+    // Reconcile the first poll with the config we actually loaded.
+    const timer = setTimeout(async () => {
+      const stamp = await pollStamp(this.filename);
+      if (stopped) {
+        return;
+      }
+      // Schedule only after the previous stat finishes, even on a slow volume.
+      timer.refresh();
+      if (stamp === (this.lastReadStamp ?? this.state.error)) {
+        return;
+      }
       const before = this.state;
       const current = this.reload();
       if (JSON.stringify(current) !== JSON.stringify(before)) {
         changed(current);
       }
+    }, 1000);
+    timer.unref();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
     };
-    fs.watchFile(this.filename, { persistent: false, interval: 1000 }, listener);
-    return () => fs.unwatchFile(this.filename, listener);
   }
 }
