@@ -98,11 +98,12 @@ describe('Linux XDG autostart', () => {
   it('keeps an external replacement made during an update', async () => {
     const startup = (await linuxAutostart(app, exe, { XDG_CONFIG_HOME: home }))!;
     await startup.set(true);
+    const replacement = path.join(home, 'replacement.desktop');
+    await writeFile(replacement, 'external');
     const original = fs.writeFileSync;
     vi.spyOn(fs, 'writeFileSync').mockImplementationOnce((...args) => {
       original(...args);
-      fs.unlinkSync(file);
-      original(file, 'external');
+      fs.renameSync(replacement, file);
     });
     await startup.set(true);
     expect(await readFile(file, 'utf8')).toBe('external');
