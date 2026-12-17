@@ -1,0 +1,14 @@
+pnpm-lock.yaml
+  h_ac004aadb63da9 7402,7410
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a654f9ecc9704c06f149136fd0a1940f4784fdf8",
+  "prompts": {},
+  "humans": {
+    "h_ac004aadb63da9": {
+      "author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
