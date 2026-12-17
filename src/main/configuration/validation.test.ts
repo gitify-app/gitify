@@ -204,12 +204,23 @@ describe('portable configuration schema', () => {
   });
 
   it('reports the constraint that an editor or agent needs to fix', () => {
+    expect(() => validateConfig({ filters: { states: ['open', 'open'] } })).toThrow(
+      '/filters/states must contain unique items',
+    );
     expect(() => validateConfig({ settings: { fetchInterval: 90000 } })).toThrow(
       '/settings/fetchInterval must be a multiple of 60000',
     );
     expect(() => validateConfig({ settings: { notificationVolume: 101 } })).toThrow(
       '/settings/notificationVolume must be <= 100',
     );
+  });
+
+  it.each(['reasons', 'includeSearchTokens'])('stops at the first invalid item in %s', (key) => {
+    const items = ['invalid', 'invalid'];
+    const readNext = vi.fn(() => 'invalid');
+    Object.defineProperty(items, '1', { get: readNext });
+    expect(() => validateConfig({ filters: { [key]: items } })).toThrow(`/filters/${key}/0`);
+    expect(readNext).not.toHaveBeenCalled();
   });
 
   it('keeps untrusted keys and values out of errors while identifying the invalid field', () => {

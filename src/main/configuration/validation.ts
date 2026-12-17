@@ -29,8 +29,28 @@ function describeIssue(issue: z.core.$ZodIssue): string {
       return 'has an invalid format';
     case 'invalid_value':
       return 'must be one of the allowed values';
+    case 'custom':
+      return issue.params?.uniqueItems ? 'must contain unique items' : 'has an invalid value';
     default:
       return 'has an invalid value';
+  }
+}
+
+// safeParse collects every issue. A 1 MiB file can contain hundreds of
+// thousands of invalid filter items, so diagnose those one at a time.
+function validateFilterItems(filters: Record<string, unknown>) {
+  for (const [key, field] of Object.entries(configSchema.shape.filters.unwrap().shape)) {
+    const items = filters[key];
+    if (!Array.isArray(items)) {
+      continue;
+    }
+    const item = field.unwrap().element;
+    for (let i = 0; i < items.length; i++) {
+      const result = item.safeParse(items[i]);
+      if (!result.success) {
+        throw new Error(`/filters/${key}/${i} ${describeIssue(result.error.issues[0])}`);
+      }
+    }
   }
 }
 
@@ -45,6 +65,13 @@ export function validateConfig(value: unknown): asserts value is ConfigDocument 
     }
   }
 
+  if (configSchema.validate(value)) {
+    return;
+  }
+
+  if (isRecord(value.filters)) {
+    validateFilterItems(value.filters);
+  }
   const result = configSchema.safeParse(value);
   if (!result.success) {
     const issue = result.error.issues[0];
@@ -73,11 +100,11 @@ export function sanitizeLegacy(patch: unknown): ConfigPatch {
 
       const value = source[key];
       if (section === 'filters' && Array.isArray(value)) {
-        const items = [...new Set(value)].filter((item) => field.safeParse([item]).success);
+        const items = [...new Set(value)].filter((item) => field.validate([item]));
         if (items.length) {
           fields[key] = items;
         }
-      } else if (value !== undefined && field.safeParse(value).success) {
+      } else if (value !== undefined && field.validate(value)) {
         fields[key] = value;
       }
     }

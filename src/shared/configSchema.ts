@@ -25,7 +25,7 @@ function toggle(value: boolean, description: string) {
 function filter<T extends z.ZodString | z.ZodEnum>(item: T, description: string) {
   return z
     .array(item)
-    .refine((items) => new Set(items).size === items.length)
+    .refine((items) => new Set(items).size === items.length, { params: { uniqueItems: true } })
     .exactOptional()
     .meta({ default: [], description, uniqueItems: true });
 }
@@ -145,7 +145,7 @@ const settings = z.strictObject({
 const searchToken = z
   .string()
   // oxlint-disable-next-line no-control-regex -- Search tokens exclude ASCII control characters.
-  .regex(/^(?:author|commenter|org|repo|title):[^\s\u0000-\u001f\u007f]+$/)
+  .regex(/^(?:author|commenter|org|repo|title):[^\s\u0000-\u001f\u007f]+$/, { abort: true })
   .brand<'SearchToken'>()
   .meta({
     description: 'A lowercase qualifier followed by a colon and one nonblank word.',
