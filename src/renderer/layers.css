@@ -1,0 +1,4 @@
+/* Load this before any Primer component. The first mention of a cascade layer fixes
+ * its priority, and Primer's component CSS loads ahead of Tailwind. Without this order
+ * Primer's layers rank below Tailwind's reset, which strips their padding and borders. */
+@layer theme, base, primer, components, utilities;
