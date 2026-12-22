@@ -59,9 +59,6 @@ it('round trips edits, forwards changes to live windows and stops watching on qu
   expect(handlers.get(EVENTS.CONFIG_RELOAD)!()).toMatchObject({
     config: { settings: { theme: 'LIGHT' } },
   });
-  expect(handlers.get(EVENTS.CONFIG_RESET)!()).toMatchObject({
-    config: { $schema: expect.stringMatching(/^file:\/\/.*\/config\.schema\.json$/) },
-  });
   service.setLanguage('zh-Hans');
   expect(send).toHaveBeenCalledWith(
     EVENTS.CONFIG_CHANGED,
@@ -73,14 +70,12 @@ it('round trips edits, forwards changes to live windows and stops watching on qu
   expect(app.once).toHaveBeenCalledWith('will-quit', expect.any(Function));
 });
 
-it('opens and reveals only the local JSON file and handles missing targets', async () => {
+it('opens only the local JSON file and handles a missing target', async () => {
   const open = handlers.get(EVENTS.CONFIG_OPEN)!;
   await expect(open()).resolves.toBe(false);
   service.initialize({});
   await expect(open({}, '/ignored.json')).resolves.toBe(true);
   expect(shell.openPath).toHaveBeenCalledWith(fs.realpathSync(service.file.filename));
-  expect(handlers.get(EVENTS.CONFIG_REVEAL)!()).toBe(true);
-  expect(shell.showItemInFolder).toHaveBeenCalledWith(service.file.filename);
 });
 
 it('does not open a non-JSON symlink target', async () => {

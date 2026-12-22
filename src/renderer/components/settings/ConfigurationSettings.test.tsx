@@ -14,18 +14,40 @@ afterEach(() => {
   act(() => useConfigurationStore.setState(useConfigurationStore.getInitialState()));
 });
 
-it('shows the path, handles failed editor launches and lets the user cancel a reset', async () => {
+it('shows the path only while the file cannot be opened', async () => {
   const snapshot = await window.gitify.configuration.initialize({});
-  const reset = vi.fn();
-  useConfigurationStore.setState({ snapshot, reset });
-  vi.mocked(window.gitify.configuration.open).mockRejectedValueOnce(new Error('No handler'));
+  useConfigurationStore.setState({ snapshot });
+  vi.mocked(window.gitify.configuration.open)
+    .mockRejectedValueOnce(new Error('No handler'))
+    .mockResolvedValueOnce(false)
+    .mockResolvedValueOnce(true);
   renderWithProviders(<ConfigurationSettings />);
-  expect(screen.getByText(snapshot.path)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Open file' }));
-  expect(await screen.findByText(/Copy the path/)).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Reset file' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(reset).not.toHaveBeenCalled();
+  const open = screen.getByRole('button', { name: 'Open file' });
+  expect(screen.queryByText(snapshot.path)).not.toBeInTheDocument();
+  await userEvent.click(open);
+  expect(await screen.findByRole('alert')).toHaveTextContent(snapshot.path);
+  await userEvent.click(open);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Copy this path/);
+  await userEvent.click(open);
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('offers a retry only when the configuration is unavailable', async () => {
+  const snapshot = await window.gitify.configuration.initialize({});
+  const reload = vi.fn();
+  useConfigurationStore.setState({
+    snapshot: { ...snapshot, error: 'invalid', readOnly: true },
+    reload,
+  });
+  renderWithProviders(<ConfigurationNotice />);
+  expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  act(() =>
+    useConfigurationStore.setState({
+      snapshot: { ...snapshot, error: 'unavailable', readOnly: true },
+    }),
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(reload).toHaveBeenCalledOnce();
 });
 
 it('shows the configuration failure until recovery', async () => {

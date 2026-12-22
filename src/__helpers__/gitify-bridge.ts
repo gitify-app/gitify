@@ -22,9 +22,8 @@ export function createGitifyBridgeApi(platform: TestPlatform = 'macos'): Window[
       initialize: vi.fn().mockResolvedValue(snapshot),
       update: vi.fn().mockResolvedValue(snapshot),
       reload: vi.fn().mockResolvedValue(snapshot),
-      reset: vi.fn().mockResolvedValue(snapshot),
+      resetSettings: vi.fn().mockResolvedValue(snapshot),
       open: vi.fn().mockResolvedValue(true),
-      reveal: vi.fn().mockResolvedValue(true),
       onChange: vi.fn(() => vi.fn()),
     },
     language: {

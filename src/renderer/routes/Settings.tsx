@@ -10,10 +10,7 @@ import { Page } from '../components/layout/Page';
 import { Header } from '../components/primitives/Header';
 import { AlertSettings } from '../components/settings/AlertSettings';
 import { AppearanceSettings } from '../components/settings/AppearanceSettings';
-import {
-  ConfigurationNotice,
-  ConfigurationSettings,
-} from '../components/settings/ConfigurationSettings';
+import { ConfigurationNotice } from '../components/settings/ConfigurationSettings';
 import { InboxSettings } from '../components/settings/InboxSettings';
 import { SettingsFooter } from '../components/settings/SettingsFooter';
 import { SettingsReset } from '../components/settings/SettingsReset';
@@ -40,7 +37,6 @@ export function SettingsRoute() {
             <TraySettings />
           </fieldset>
           <SystemSettings />
-          <ConfigurationSettings />
           <SettingsReset disabled={readOnly} />
         </Stack>
       </Contents>

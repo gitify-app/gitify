@@ -16,7 +16,7 @@ export function registerConfigurationHandlers(mb: Menubar) {
     service.update(patch, previous),
   );
   handleMainEvent(EVENTS.CONFIG_RELOAD, () => service.reload());
-  handleMainEvent(EVENTS.CONFIG_RESET, () => service.reset());
+  handleMainEvent(EVENTS.CONFIG_RESET_SETTINGS, () => service.resetSettings());
   handleMainEvent(EVENTS.CONFIG_OPEN, async () => {
     try {
       // Resolve managed links before asking the OS to open the document.
@@ -28,13 +28,6 @@ export function registerConfigurationHandlers(mb: Menubar) {
     } catch {
       return false;
     }
-  });
-  handleMainEvent(EVENTS.CONFIG_REVEAL, () => {
-    if (!fs.existsSync(service.file.filename)) {
-      return false;
-    }
-    shell.showItemInFolder(service.file.filename);
-    return true;
   });
   const stop = service.watch((snapshot) => {
     if (mb.window && !mb.window.isDestroyed()) {
