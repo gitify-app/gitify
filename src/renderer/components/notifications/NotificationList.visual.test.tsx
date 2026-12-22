@@ -47,13 +47,37 @@ const fixture = (count: number) =>
     subject: { ...mockGitifyNotification.subject, title: `Notification ${index}` },
   }));
 
+const pillHeavyNotification = {
+  ...mockGitifyNotification,
+  id: 'pill-heavy',
+  subject: {
+    ...mockGitifyNotification.subject,
+    issueType: { name: 'Bug', color: IconColor.RED },
+    parentIssue: {
+      number: 456,
+      title: 'Parent Epic',
+      url: 'https://github.com/gitify-app/gitify/issues/456' as Link,
+    },
+    subIssueProgress: { total: 5, completed: 2, percentCompleted: 40 },
+    labels: [
+      { name: 'needs-investigation', color: 'ff0000' },
+      { name: 'good first issue', color: '00ff00' },
+      { name: 'area/notifications', color: '0000ff' },
+      { name: 'a really long label name here', color: 'ffff00' },
+    ],
+    checks: { state: 'FAILURE' as const, passed: 9, failed: 1, pending: 0, total: 10 },
+    commentCount: 3,
+    reactionsCount: 12,
+  },
+};
+
 async function renderList(
   notifications = fixture(2),
   settings: Partial<SettingsState> = {},
   accounts: AccountNotifications[] = [{ account, notifications, error: null }],
 ) {
   const tree = renderRoute(<NotificationsRoute />, {
-    theme: Theme.LIGHT,
+    theme: settings.theme ?? Theme.LIGHT,
     designLanguage: settings.designLanguage ?? DesignLanguage.CLASSIC,
     accounts: accounts.map((entry) => entry.account),
     settings: { groupBy: GroupBy.REPOSITORY, ...settings },
@@ -392,32 +416,8 @@ describe('notification list in a browser', () => {
   });
 
   it('keeps the metric catch-all adjacent to the full-height action rail', async () => {
-    const notification = {
-      ...mockGitifyNotification,
-      id: 'pill-heavy',
-      subject: {
-        ...mockGitifyNotification.subject,
-        issueType: { name: 'Bug', color: IconColor.RED },
-        parentIssue: {
-          number: 456,
-          title: 'Parent Epic',
-          url: 'https://github.com/gitify-app/gitify/issues/456' as Link,
-        },
-        subIssueProgress: { total: 5, completed: 2, percentCompleted: 40 },
-        labels: [
-          { name: 'needs-investigation', color: 'ff0000' },
-          { name: 'good first issue', color: '00ff00' },
-          { name: 'area/notifications', color: '0000ff' },
-          { name: 'a really long label name here', color: 'ffff00' },
-        ],
-        checks: { state: 'FAILURE' as const, passed: 9, failed: 1, pending: 0, total: 10 },
-        commentCount: 3,
-        reactionsCount: 12,
-      },
-    };
-
     await renderList([], { showPills: true }, [
-      { account, notifications: [notification], error: null },
+      { account, notifications: [pillHeavyNotification], error: null },
     ]);
 
     const row = document.getElementById('pill-heavy');
@@ -543,6 +543,128 @@ describe('notification list in a browser', () => {
         .querySelector('[data-testid="metric-overflow-popover"]')
         ?.contains(document.activeElement),
     ).toBe(false);
+  });
+
+  describe.each([
+    [Theme.LIGHT, DesignLanguage.CLASSIC],
+    [Theme.LIGHT, DesignLanguage.GLASS],
+    [Theme.DARK, DesignLanguage.CLASSIC],
+    [Theme.DARK, DesignLanguage.GLASS],
+  ])('%s %s metric overlays', (theme, designLanguage) => {
+    /** Places the row directly above the next repository header. */
+    async function renderAboveHeader(notification: typeof mockGitifyNotification) {
+      await renderList(
+        [
+          notification,
+          {
+            ...mockGitifyNotification,
+            id: 'next-repository',
+            repository: { ...mockGitifyNotification.repository, fullName: 'owner/repo-1' },
+          },
+        ],
+        { theme, designLanguage, showPills: true },
+      );
+    }
+
+    async function openOverflowAboveHeader() {
+      await renderAboveHeader(pillHeavyNotification);
+      await page.getByTestId('metric-overflow').hover();
+      return waitFor(() => {
+        const element = document.querySelector<HTMLElement>(
+          '[data-testid="metric-overflow-popover"]',
+        );
+        expect(element).not.toBeNull();
+        return element!;
+      });
+    }
+
+    function topmostAtCenter(element: Element) {
+      const box = element.getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    }
+
+    it('paints the catch-all above the next repository header', async () => {
+      const popover = await openOverflowAboveHeader();
+      await waitFor(() => {
+        const box = popover.getBoundingClientRect();
+        const header = repositoryBounds(1);
+        expect(box.bottom).toBeGreaterThan(header.top);
+        expect(box.top).toBeLessThan(header.bottom);
+      });
+      expect(getComputedStyle(popover).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+      for (const pill of popover.querySelectorAll('button')) {
+        expect(pill.contains(topmostAtCenter(pill))).toBe(true);
+      }
+    });
+
+    it('wraps label chips in their tooltip above the next repository header', async () => {
+      await openOverflowAboveHeader();
+      await page
+        .getByTestId('metric-overflow-popover')
+        .getByRole('button', { name: /^4 labels/ })
+        .hover();
+      const tooltip = await waitFor(() => {
+        const element = document.querySelector<HTMLElement>('.gitify-rich-tooltip');
+        expect(element).not.toBeNull();
+        return element!;
+      });
+      // An inline shell splits around the chips and leaves them without a background.
+      expect(tooltip.getClientRects()).toHaveLength(1);
+      const box = tooltip.getBoundingClientRect();
+      for (const name of ['needs-investigation', 'a really long label name here']) {
+        const chip = Array.from(tooltip.querySelectorAll('*')).findLast(
+          (element) => element.textContent === name,
+        )!;
+        const chipBox = chip.getBoundingClientRect();
+        expect(chipBox.left).toBeGreaterThanOrEqual(box.left);
+        expect(chipBox.right).toBeLessThanOrEqual(box.right);
+        expect(chipBox.top).toBeGreaterThanOrEqual(box.top);
+        expect(chipBox.bottom).toBeLessThanOrEqual(box.bottom);
+        expect(tooltip.contains(topmostAtCenter(chip))).toBe(true);
+      }
+      await expect(page.getByTestId('visual-root')).toMatchScreenshot(
+        `label-tooltip-${theme.toLowerCase()}-${designLanguage}`,
+      );
+    });
+
+    it('paints an inline pill tooltip above the next repository header', async () => {
+      await renderAboveHeader({
+        ...mockGitifyNotification,
+        id: 'inline-pill',
+        subject: {
+          ...mockGitifyNotification.subject,
+          reviewers: undefined,
+          linkedIssues: undefined,
+          commentCount: undefined,
+          labels: [{ name: 'bug', color: 'd73a4a' }],
+        },
+      });
+      await page.getByRole('button', { name: /^1 label/ }).hover();
+      await waitFor(() => {
+        const tooltip = document.querySelector('.gitify-rich-tooltip');
+        expect(tooltip).not.toBeNull();
+        const box = tooltip!.getBoundingClientRect();
+        expect(box.bottom).toBeGreaterThan(repositoryBounds(1).top);
+        expect(box.top).toBeLessThan(repositoryBounds(1).bottom);
+        expect(tooltip!.contains(topmostAtCenter(tooltip!))).toBe(true);
+      });
+    });
+
+    it('pads a text tooltip', async () => {
+      await openOverflowAboveHeader();
+      const pill = page
+        .getByTestId('metric-overflow-popover')
+        .getByRole('button', { name: /3 comments/ });
+      await pill.hover();
+      const tooltip = document.getElementById(
+        pill.element().getAttribute('aria-describedby') ?? '',
+      )!;
+      await waitFor(() => expect(tooltip.matches(':popover-open')).toBe(true), { timeout: 3000 });
+      expect(getComputedStyle(tooltip).padding).toBe('4px 8px');
+      await expect(page.getByTestId('visual-root')).toMatchScreenshot(
+        `text-tooltip-${theme.toLowerCase()}-${designLanguage}`,
+      );
+    });
   });
 
   it('sizes the catch-all popover to the collapsed pills', async () => {

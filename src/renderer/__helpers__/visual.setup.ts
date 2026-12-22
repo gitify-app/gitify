@@ -1,3 +1,4 @@
+import '../layers.css';
 import { createGitifyBridgeApi } from '../../__helpers__/gitify-bridge';
 
 import useFiltersStore from '../stores/useFiltersStore';

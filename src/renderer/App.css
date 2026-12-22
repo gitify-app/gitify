@@ -477,9 +477,12 @@
 
 /* Rich metric-pill tooltips (label and reaction chips) use an AnchoredOverlay
  * for top-layer positioning, so they need Primer's tooltip shell explicitly.
- * `data-component='Tooltip'` lets the glass overrides above restyle them too. */
+ * `data-component='Tooltip'` lets the glass overrides above restyle them too.
+ * The auto margin centers short tooltips in the overlay's 192px minimum width. */
 .gitify-rich-tooltip {
+  display: block;
   width: max-content;
+  margin-inline: auto;
   max-width: 250px;
   padding: var(--overlay-paddingBlock-condensed, 0.25rem) var(--overlay-padding-condensed, 0.5rem);
   border: 0;

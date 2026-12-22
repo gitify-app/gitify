@@ -121,12 +121,10 @@ export function renderRoute(
   // Pinned to the viewport so the captured element is exactly the menubar
   // window, independent of how much content the route happens to render.
   //
-  // `data-portal-root` makes this the container Primer mounts its portals in
-  // (help popovers, overlays). Without it they land on `document.body`, outside
-  // the element screenshotted below.
+  // Leave `data-portal-root` to `BaseStyles`, as in the app. Primer mounts overlays in
+  // the first match, and outside `ThemeProvider` they lose every colour token.
   const container = document.createElement('div');
   container.dataset.testid = 'visual-root';
-  container.dataset.portalRoot = '';
   container.style.cssText = 'position:fixed;inset:0;overflow:hidden';
   document.body.appendChild(container);
 

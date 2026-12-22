@@ -253,7 +253,9 @@ export function NotificationList({
   }, [items, stickyRepositoryHeaders]);
 
   return (
-    <div className="grow min-h-0 overflow-hidden">
+    // LegendList gives sticky rows a z-index of 1000 or more. Isolate them so they
+    // stay below Primer's portaled overlays, which mount at z-index 1.
+    <div className="isolate grow min-h-0 overflow-hidden">
       <LegendList
         className="overflow-y-auto"
         data={items}
