@@ -20,6 +20,9 @@ catalog:
   '@vitest/coverage-v8': 5.1.2
 minimumReleaseAgeExclude:
   - electron-menubar
+patchedDependencies:
+  # Pins the wrong sticky header after rows resize without a scroll. Not fixed in 3.10.0.
+  '@legendapp/list@3.9.4': patches/@legendapp__list@3.9.4.patch
 overrides:
   react-is: '19.3.1'
   # Run React DevTools with the same Electron version as Gitify.

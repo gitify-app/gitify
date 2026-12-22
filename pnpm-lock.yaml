@@ -202,6 +202,9 @@ overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest@*: 5.1.2
 
+patchedDependencies:
+  '@legendapp/list@3.9.4': 146e377256f46e4b3b384f492fb27d96a3d861c6c5aa43320b89bf952b0e7b64
+
 importers:
 
   .:
@@ -245,7 +248,7 @@ importers:
         version: 3.3.0(graphql@17.1.0)
       '@legendapp/list':
         specifier: 3.9.4
-        version: 3.9.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 3.9.4(patch_hash=146e377256f46e4b3b384f492fb27d96a3d861c6c5aa43320b89bf952b0e7b64)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@octokit/core':
         specifier: 7.0.8
         version: 7.0.8
@@ -5578,7 +5581,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@legendapp/list@3.9.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@legendapp/list@3.9.4(patch_hash=146e377256f46e4b3b384f492fb27d96a3d861c6c5aa43320b89bf952b0e7b64)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       react: 19.3.1
       use-sync-external-store: 1.7.0(react@19.3.1)
