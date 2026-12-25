@@ -13,9 +13,9 @@ allowBuilds:
 catalog:
   electron: '45.8.1'
   # Keep the vite alias and Vitest pins at the versions bundled by vite-plus.
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4000
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest: 5.1.2
-  vite-plus: 1.11.0
+  vite-plus: 1.11.1
   '@vitest/browser-playwright': 5.1.2
   '@vitest/coverage-v8': 5.1.2
 minimumReleaseAgeExclude:
