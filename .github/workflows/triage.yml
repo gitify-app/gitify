@@ -1,15 +1,9 @@
 name: Triage PR
 
 on:
-  # `pull_request_target` is required so the labeler/title-validator can
-  # write labels and statuses on PRs from forks (under `pull_request`,
-  # GitHub forces GITHUB_TOKEN to read-only for fork PRs). Safe here
-  # because this workflow:
-  #   - never checks out PR code (no actions/checkout),
-  #   - has no `run:` steps that interpolate PR fields,
-  #   - only invokes SHA-pinned actions that read PR metadata via the API,
-  #   - is locked behind required code-owner review (see .github/CODEOWNERS)
-  #     so future edits cannot quietly add privileged execution surface.
+  # The labeler needs `pull_request_target` to write labels and statuses on fork
+  # PRs, whose `pull_request` token is read-only. Keep this workflow metadata-only:
+  # never check out or execute PR code, and keep its actions pinned in actions.lock.
   pull_request_target: # zizmor: ignore[dangerous-triggers]
     branches:
       - main
@@ -22,10 +16,8 @@ on:
 
   # release-please PRs are opened with `GITHUB_TOKEN`, for which GitHub does
   # not create `pull_request_target` workflow runs at all (only `pull_request`
-  # runs). The steps below are guarded to the release-please head branch so the
-  # real work only happens there; for every other PR the `pull_request` run is
-  # a clean no-op (steps skipped -> job succeeds) so the required checks are
-  # still satisfied and no confusing "skipped" conclusions appear.
+  # runs). Only release-please branches in this repository use this fallback;
+  # on other PRs the `pull_request` steps are skipped.
   pull_request:
     branches:
       - main
@@ -46,7 +38,10 @@ jobs:
       pull-requests: read
     steps:
       - name: Validate semantic PR title
-        if: ${{ github.event_name == 'pull_request_target' || startsWith(github.head_ref, 'release-please--') }}
+        if: >-
+          ${{ github.event_name == 'pull_request_target' ||
+              (github.event.pull_request.head.repo.full_name == github.repository &&
+               startsWith(github.head_ref, 'release-please--')) }}
         uses: amannn/action-semantic-pull-request@v6.1.4
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,8 +53,10 @@ jobs:
       contents: read # the config file
       pull-requests: write # for labeling pull requests
       statuses: write # to generate status
-      checks: write # to generate status
     steps:
       - name: Auto-label PR
-        if: ${{ github.event_name == 'pull_request_target' || startsWith(github.head_ref, 'release-please--') }}
+        if: >-
+          ${{ github.event_name == 'pull_request_target' ||
+              (github.event.pull_request.head.repo.full_name == github.repository &&
+               startsWith(github.head_ref, 'release-please--')) }}
         uses: fuxingloh/multi-labeler@v5.0.0
