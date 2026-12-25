@@ -1,0 +1,26 @@
+diff --git a/react.js b/react.js
+--- a/react.js
++++ b/react.js
+@@ -5306,7 +5306,8 @@
+       updateScroll2(state.scroll);
+       updateScrollRange();
+     }
+-    if (dataChanged) {
++    // Resized rows move the headers, so choose the pinned header from the new positions.
++    if (dataChanged || positionRecalculationStartIndex !== void 0) {
+       stickyState = resolveStickyState();
+     }
+     const phase = hasEstimatedInitialLayout ? "estimated" : suppressInitialScrollSideEffects ? "bootstrap" : queuedInitialLayout ? void 0 : "ready";
+diff --git a/react.mjs b/react.mjs
+--- a/react.mjs
++++ b/react.mjs
+@@ -5285,7 +5285,8 @@
+       updateScroll2(state.scroll);
+       updateScrollRange();
+     }
+-    if (dataChanged) {
++    // Resized rows move the headers, so choose the pinned header from the new positions.
++    if (dataChanged || positionRecalculationStartIndex !== void 0) {
+       stickyState = resolveStickyState();
+     }
+     const phase = hasEstimatedInitialLayout ? "estimated" : suppressInitialScrollSideEffects ? "bootstrap" : queuedInitialLayout ? void 0 : "ready";

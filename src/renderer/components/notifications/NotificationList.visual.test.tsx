@@ -767,6 +767,36 @@ describe('notification list in a browser', () => {
     },
   );
 
+  it('keeps the repository header pinned when a failed action restores its rows', async () => {
+    let finish: (value: boolean) => void = () => {};
+    const pending = new Promise<boolean>((resolve) => {
+      finish = resolve;
+    });
+    setNotificationsOverrides({ markNotificationsAsRead: vi.fn(() => pending) });
+    await renderList(fixture(300), {
+      delayNotificationState: false,
+      fetchReadNotifications: false,
+    });
+    const top = scrollContainer().getBoundingClientRect().top;
+
+    await page.getByTestId('repository-mark-as-read').first().click();
+    // The next header takes over the pinned position while the rows are collapsed.
+    await waitFor(() => expect(repositoryBounds(1).top).toBeCloseTo(top, 0));
+
+    // Do not scroll here. Scrolling makes the list choose the pinned header again.
+    await act(async () => {
+      finish(false);
+      await pending;
+    });
+    await waitFor(() => {
+      const row = document.getElementById('notification-0')!.getBoundingClientRect();
+      expect(row.top).toBeCloseTo(top + repositoryBounds(0).height, 0);
+      expect(
+        repositoryHeader(0).contains(document.elementFromPoint(row.left + 100, top + 12)),
+      ).toBe(true);
+    });
+  });
+
   it('renders an account error', async () => {
     await renderList([], { showAccountHeader: true }, [
       {
