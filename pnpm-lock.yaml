@@ -277,8 +277,8 @@ importers:
         specifier: 2.6.0
         version: 2.6.0
       '@primer/css':
-        specifier: 22.3.4
-        version: 22.3.4(@primer/primitives@11.10.1)
+        specifier: 22.3.5
+        version: 22.3.5(@primer/primitives@11.10.1)
       '@primer/octicons-react':
         specifier: 19.44.0
         version: 19.44.0(react@19.3.1)
@@ -1550,8 +1550,8 @@ packages:
   '@primer/behaviors@1.12.0':
     resolution: {integrity: sha512-2LmcWNTQmAPef/xSTSwPzwPK/fOeU72kcwJICfz8K2ebYQ0HVYXghOGnnhlSKYAbcPo4CkdE8lAkbYoWr1s9iA==}
 
-  '@primer/css@22.3.4':
-    resolution: {integrity: sha512-W8fxxaPNprM2vfbiQCRRVmtX8COwFxYAOZXItn+Ju/PP1S4ZoZ1TLWyB4xtJyjQxNRai/YPLnIlpEH57bYuevA==}
+  '@primer/css@22.3.5':
+    resolution: {integrity: sha512-LoofCt4N6+ERDx27aFl5jPRv2A/RvNPAbzVt1Ct++7gvWbpqk2LA3UAS7d9B5oT/f2XF2BmhsSIgbmSEJJPSAg==}
     engines: {node: '>=16.0.0'}
     peerDependencies:
       '@primer/primitives': 10.x || 11.x
@@ -5895,7 +5895,7 @@ snapshots:
 
   '@primer/behaviors@1.12.0': {}
 
-  '@primer/css@22.3.4(@primer/primitives@11.10.1)':
+  '@primer/css@22.3.5(@primer/primitives@11.10.1)':
     dependencies:
       '@primer/primitives': 11.10.1
 
