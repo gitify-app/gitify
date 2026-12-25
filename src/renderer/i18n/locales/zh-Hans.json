@@ -552,21 +552,15 @@
     },
     "config": {
       "changed": "文件已在磁盘上更改。请检查最新值，然后重试。",
-      "cleared": "配置已恢复为默认值。",
       "invalid": "请修复配置文件以继续保存更改。",
       "missing": "请恢复缺失的配置文件以继续保存更改。",
       "newer_schema": "请更新 Gitify 以编辑此配置文件。",
       "open": "打开文件",
-      "open_error": "无法打开文件。请复制路径并使用文本编辑器打开。",
+      "open_error": "无法打开文件。请复制此路径并使用文本编辑器打开。",
       "read_only": "此配置文件为只读。请在源文件中修改。",
-      "reload": "重新加载",
-      "reloaded": "已重新加载配置。",
-      "reset": "重置文件",
-      "reset_content": "这将移除文件中保存的所有设置、语言偏好和筛选条件。此设备上的账户和账户筛选条件将会保留。",
-      "reset_title": "重置配置文件？",
-      "reveal": "在文件夹中显示",
+      "retry": "重试",
       "title": "配置文件",
-      "unavailable": "配置不可用。请尝试在设置中重新加载。",
+      "unavailable": "配置不可用，更改将不会保存。",
       "unreadable": "请检查 Gitify 是否有权读取配置文件。",
       "write": "Gitify 无法保存更改。请检查文件权限和可用空间。"
     },
@@ -643,7 +637,7 @@
     },
     "reset": {
       "confirm": "重置",
-      "confirm_content": "请确认是否将所有设置恢复为 {{appName}} 默认值",
+      "confirm_content": "这将恢复默认设置和系统语言。账户和筛选条件将保持不变。",
       "confirm_title": "重置设置？",
       "title": "重置设置"
     },

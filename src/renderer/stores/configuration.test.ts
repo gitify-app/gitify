@@ -308,21 +308,17 @@ describe('renderer configuration', () => {
     expect(useSettingsStore.getState()).toMatchObject({ theme: Theme.LIGHT, playSound: true });
   });
 
-  it('sends explicit defaults on a settings reset and leaves the filters intact', async () => {
-    bridge().initialize.mockResolvedValue(
-      snapshot(1, { settings: { playSound: false }, filters: { states: ['open'] } }),
-    );
+  it('restores the defaults on a settings reset and leaves the filters intact', async () => {
+    const filters: ConfigPatch['filters'] = { states: ['open'] };
+    bridge().initialize.mockResolvedValue(snapshot(1, { settings: { playSound: false }, filters }));
     connection = connectConfiguration();
     await connection.ready;
-    bridge().update.mockResolvedValue(
-      snapshot(2, { settings: { playSound: true }, filters: { states: ['open'] } }),
-    );
-    useSettingsStore.getState().reset();
-    expect(bridge().update).toHaveBeenCalledExactlyOnceWith(
-      { settings: { playSound: true } },
-      { settings: { playSound: false } },
-    );
+    expect(useSettingsStore.getState().playSound).toBe(false);
+    bridge().resetSettings.mockResolvedValue(snapshot(2, { filters }));
+    await useConfigurationStore.getState().resetSettings();
+    expect(useSettingsStore.getState().playSound).toBe(true);
     expect(useFiltersStore.getState().states).toEqual(['open']);
+    expect(bridge().update).not.toHaveBeenCalled();
   });
 
   it('clears stale schema advice when a reload fails and recovers on retry', async () => {
@@ -366,7 +362,7 @@ describe('renderer configuration', () => {
     expect(bridge().update).toHaveBeenCalledTimes(1);
   });
 
-  it('does not allow a stale initialization or reset response to replace a newer snapshot', async () => {
+  it('does not allow a stale initialization or reload response to replace a newer snapshot', async () => {
     const initial = Promise.withResolvers<ConfigSnapshot>();
     bridge().initialize.mockReturnValueOnce(initial.promise);
     connection = connectConfiguration();
@@ -374,8 +370,8 @@ describe('renderer configuration', () => {
     initial.resolve(snapshot(1));
     await connection.ready;
     expect(useSettingsStore.getState().theme).toBe(Theme.DARK);
-    bridge().reset.mockResolvedValue(snapshot(3));
-    await useConfigurationStore.getState().reset();
+    bridge().reload.mockResolvedValue(snapshot(3));
+    await useConfigurationStore.getState().reload();
     expect(useSettingsStore.getState().theme).toBe(Theme.SYSTEM);
     external(snapshot(2, { settings: { theme: Theme.DARK } }));
     expect(useSettingsStore.getState().theme).toBe(Theme.SYSTEM);

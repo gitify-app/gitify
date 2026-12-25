@@ -31,9 +31,8 @@ export const api = {
     update: (patch: ConfigPatch, previous: ConfigPatch) =>
       invokeMainEvent(EVENTS.CONFIG_UPDATE, { patch, previous }),
     reload: () => invokeMainEvent(EVENTS.CONFIG_RELOAD),
-    reset: () => invokeMainEvent(EVENTS.CONFIG_RESET),
+    resetSettings: () => invokeMainEvent(EVENTS.CONFIG_RESET_SETTINGS),
     open: () => invokeMainEvent(EVENTS.CONFIG_OPEN),
-    reveal: () => invokeMainEvent(EVENTS.CONFIG_REVEAL),
     onChange: (listener: (snapshot: ConfigSnapshot) => void) =>
       onRendererEvent(EVENTS.CONFIG_CHANGED, (_, snapshot) => listener(snapshot)),
   },

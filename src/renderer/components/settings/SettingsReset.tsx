@@ -2,15 +2,13 @@ import { useTranslation } from 'react-i18next';
 
 import { Button, Stack, useConfirm } from '@primer/react';
 
-import { APPLICATION } from '../../../shared/constants';
-
-import { useSettingsStore } from '../../stores';
+import { useConfigurationStore } from '../../stores/configuration';
 
 import { rendererLogInfo } from '../../utils/core/logger';
 
 export function SettingsReset({ disabled = false }: Readonly<{ disabled?: boolean }>) {
   const { t } = useTranslation();
-  const resetSettings = useSettingsStore((s) => s.reset);
+  const resetSettings = useConfigurationStore((s) => s.resetSettings);
 
   const confirm = useConfirm();
 
@@ -19,8 +17,7 @@ export function SettingsReset({ disabled = false }: Readonly<{ disabled?: boolea
       title: t('settings.reset.confirm_title', 'Reset settings?'),
       content: t(
         'settings.reset.confirm_content',
-        'Please confirm that you want to reset all settings to the {{appName}} defaults',
-        { appName: APPLICATION.NAME },
+        'This restores the default settings and the system language. Accounts and filters stay as they are.',
       ),
 
       confirmButtonContent: t('settings.reset.confirm', 'Reset'),
@@ -29,8 +26,11 @@ export function SettingsReset({ disabled = false }: Readonly<{ disabled?: boolea
     });
 
     if (confirmed) {
-      resetSettings();
-      rendererLogInfo('settingsReset', 'Settings have been reset to defaults');
+      await resetSettings();
+      const { snapshot } = useConfigurationStore.getState();
+      if (!snapshot?.error && !snapshot?.readOnly) {
+        rendererLogInfo('settingsReset', 'Settings have been reset to defaults');
+      }
     }
   };
 
