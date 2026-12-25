@@ -1,0 +1,14 @@
+.github/workflows/triage.yml
+  h_ac004aadb63da9 4-6,19-20,41-44,58-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "62f7f0aaaec8ce1edf7fb4240b5c53cfd120f317",
+  "prompts": {},
+  "humans": {
+    "h_ac004aadb63da9": {
+      "author": "Adam Setch <adam.setch@outlook.com>"
+    }
+  }
+}
