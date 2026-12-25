@@ -1,5 +1,19 @@
 # Changelog
 
+## [8.4.1](https://github.com/gitify-app/gitify/compare/v8.4.0...v8.4.1) (2026-12-25)
+
+
+### 🐛 Bug Fixes
+
+* **inbox:** pin the right repository after a failed action ([#3840](https://github.com/gitify-app/gitify/issues/3840)) ([327afce](https://github.com/gitify-app/gitify/commit/327afceeab5b32a160a29d1423aa6e297aa75052))
+* **metrics:** keep popovers above headers and restore tooltip styles ([#3838](https://github.com/gitify-app/gitify/issues/3838)) ([aa557ac](https://github.com/gitify-app/gitify/commit/aa557ac1a11c21ff7a1bebf132156082030444bd))
+
+
+### 📦 Dependency Updates (Core)
+
+* **deps-core:** update @primer/css to v22.3.5 ([#3844](https://github.com/gitify-app/gitify/issues/3844)) ([eb6fde6](https://github.com/gitify-app/gitify/commit/eb6fde621e2d13bdcfd75c1a8692af1101e36833))
+* **deps-core:** update electron to v45.8.2 ([#3845](https://github.com/gitify-app/gitify/issues/3845)) ([a1087ef](https://github.com/gitify-app/gitify/commit/a1087efc86b5b4e0fce699d5105b80578d3d3830))
+
 ## [8.4.0](https://github.com/gitify-app/gitify/compare/v8.3.0...v8.4.0) (2026-12-17)
 
 
