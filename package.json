@@ -137,7 +137,7 @@
     "husky": "9.1.7",
     "i18next": "27.2.16",
     "i18next-browser-languagedetector": "8.3.1",
-    "i18next-cli": "1.98.0",
+    "i18next-cli": "1.99.2",
     "playwright": "1.66.1",
     "react": "19.3.1",
     "react-devtools": "8.0.1",
