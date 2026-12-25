@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.1
+        uses: voidzero-dev/setup-vp@v1.23.2
         with:
           cache: true
           node-version-file: '.nvmrc'
@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.1
+        uses: voidzero-dev/setup-vp@v1.23.2
         with:
           cache: true
           node-version-file: '.nvmrc'
@@ -101,7 +101,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.1
+        uses: voidzero-dev/setup-vp@v1.23.2
         with:
           cache: true
           node-version-file: '.nvmrc'
