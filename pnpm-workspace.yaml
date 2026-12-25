@@ -11,7 +11,7 @@ allowBuilds:
   esbuild: true
   unrs-resolver: true
 catalog:
-  electron: '45.8.1'
+  electron: '45.8.2'
   # Keep the vite alias and Vitest pins at the versions bundled by vite-plus.
   vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest: 5.1.2

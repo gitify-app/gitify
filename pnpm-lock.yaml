@@ -198,7 +198,7 @@ catalogs:
 
 overrides:
   react-is: 19.3.1
-  electron: 45.8.1
+  electron: 45.8.2
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.4001
   vitest@*: 5.1.2
 
@@ -211,7 +211,7 @@ importers:
         version: 5.4.4
       electron-menubar:
         specifier: 11.1.4
-        version: 11.1.4(electron@45.8.1(supports-color@7.2.0))
+        version: 11.1.4(electron@45.8.2(supports-color@7.2.0))
       electron-updater:
         specifier: 6.8.11
         version: 6.8.11(supports-color@7.2.0)
@@ -337,8 +337,8 @@ importers:
         specifier: 18.0.10
         version: 18.0.10
       electron:
-        specifier: 45.8.1
-        version: 45.8.1(supports-color@7.2.0)
+        specifier: 45.8.2
+        version: 45.8.2(supports-color@7.2.0)
       electron-builder:
         specifier: 26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@7.2.0)
@@ -2830,7 +2830,7 @@ packages:
   electron-menubar@11.1.4:
     resolution: {integrity: sha512-Zb91GlBEe49qkcFxcKsE62nQ2QhgkULmBeHavMLeldDIZ+ZuFn4+1YQaa1BA6NZ7joXQydMA1F4xyj1AxGsI0g==}
     peerDependencies:
-      electron: 45.8.1
+      electron: 45.8.2
 
   electron-publish@26.18.0:
     resolution: {integrity: sha512-MagnqaZSALSWjcdKu5HEVhYUZD/2BDL3q7XzrqWwub6gf/UfD3ItMgmthVDv9w5y9E0gH1C3JWqKaXwf6f4ROg==}
@@ -2845,8 +2845,8 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@45.8.1:
-    resolution: {integrity: sha512-3d2izUW6e6NBlGMToQLQ6PUj4/MJx2xNmxpLjIC21cLIa012dkSgjbtmBnrmASXxmxhtDdXKh2TBLUe1YX3nyA==}
+  electron@45.8.2:
+    resolution: {integrity: sha512-m8Nk0X0bvjDBzMiFaOAW55ZuL/Bd8E76RpWfKCLDnQSNck+pVjAVybLfSAd5ju6boPpZsetOKpTs/7/RND9mTQ==}
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -6986,9 +6986,9 @@ snapshots:
 
   electron-log@5.4.4: {}
 
-  electron-menubar@11.1.4(electron@45.8.1(supports-color@7.2.0)):
+  electron-menubar@11.1.4(electron@45.8.2(supports-color@7.2.0)):
     dependencies:
-      electron: 45.8.1(supports-color@7.2.0)
+      electron: 45.8.2(supports-color@7.2.0)
 
   electron-publish@26.18.0(supports-color@7.2.0):
     dependencies:
@@ -7031,7 +7031,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.8.1(supports-color@7.2.0):
+  electron@45.8.2(supports-color@7.2.0):
     dependencies:
       '@electron-internal/extract-zip': 1.0.11
       '@electron/get': 5.1.0(supports-color@7.2.0)
@@ -8131,7 +8131,7 @@ snapshots:
   react-devtools@8.0.1(supports-color@7.2.0):
     dependencies:
       cross-spawn: 7.1.2
-      electron: 45.8.1(supports-color@7.2.0)
+      electron: 45.8.2(supports-color@7.2.0)
       internal-ip: 6.2.0
       minimist: 1.2.8
       react-devtools-core: 8.0.1
