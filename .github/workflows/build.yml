@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.2
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
           cache: true
 
