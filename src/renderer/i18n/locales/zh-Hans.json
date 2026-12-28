@@ -600,6 +600,8 @@
       "group_fetch": "获取",
       "group_github": "GitHub",
       "group_list": "列表",
+      "hide_sso_warning": "隐藏收件箱中的 SSO 警告",
+      "hide_sso_warning_help": "当 GitHub 组织的单点登录（SSO）限制通知时，隐藏收件箱中的警告横幅。您仍可在账户页面查看授权说明。",
       "learn_more": "了解更多",
       "mark_done_caption": "需要 GitHub Cloud 或 GitHub Enterprise Server 3.13 及更高版本。",
       "mark_done_help": "GitHub Cloud 和 GitHub Enterprise Server 3.13 及更高版本支持标记为已完成。",

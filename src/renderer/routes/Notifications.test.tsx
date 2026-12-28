@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { navigateMock, renderWithProviders } from '../__helpers__/test-utils';
@@ -8,6 +8,8 @@ import {
 } from '../__mocks__/account-mocks';
 import { mockMultipleAccountNotifications } from '../__mocks__/notifications-mocks';
 import { mockSettings } from '../__mocks__/state-mocks';
+
+import { useSettingsStore } from '../stores';
 
 import { getAccountUUID } from '../utils/auth/utils';
 import { getErrorDetails } from '../utils/core/errors';
@@ -34,7 +36,7 @@ describe('renderer/routes/Notifications.tsx', () => {
     ['empty', 'AllRead'],
     ['populated', 'NotificationList'],
     ['denied', 'Oops'],
-  ])('links to Accounts for the %s inbox with SSO restrictions', async (state, expectedView) => {
+  ])('can hide the SSO warning in the %s inbox', async (state, expectedView) => {
     const error = state === 'denied' ? getErrorDetails('ACTION_FORBIDDEN') : null;
     renderWithProviders(<NotificationsRoute />, {
       accounts: [mockGitHubCloudAccount],
@@ -50,6 +52,16 @@ describe('renderer/routes/Notifications.tsx', () => {
     expect(screen.getByText(expectedView)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Manage Accounts' }));
     expect(navigateMock).toHaveBeenCalledWith('/accounts');
+
+    act(() => useSettingsStore.getState().updateSetting('hideInboxSsoWarning', true));
+
+    expect(screen.queryByText(/Authorize SSO to see all notifications/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Manage Accounts' })).not.toBeInTheDocument();
+    expect(screen.getByText(expectedView)).toBeInTheDocument();
+
+    act(() => useSettingsStore.getState().updateSetting('hideInboxSsoWarning', false));
+
+    expect(screen.getByText(/Authorize SSO to see all notifications/)).toBeInTheDocument();
   });
 
   it('hides SSO warnings for accounts excluded by the inbox filter', () => {

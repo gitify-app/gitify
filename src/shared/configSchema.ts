@@ -53,6 +53,7 @@ const settings = z.strictObject({
     'Window zoom percentage. 100 is the original size.',
   ),
   showAccountHeader: toggle(false, 'Show account details and quick links above the inbox.'),
+  hideInboxSsoWarning: toggle(false, 'Hide the GitHub SSO authorization warning in the inbox.'),
   wrapNotificationTitle: toggle(false, 'Wrap long notification titles onto multiple lines.'),
   groupBy: preference(
     z.enum(GroupBy),

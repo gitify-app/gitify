@@ -24,6 +24,7 @@ export function NotificationsRoute() {
   const { notifications, status, globalError, hasNotifications } = useNotifications();
 
   const filteredAccounts = useFiltersStore((s) => s.accounts);
+  const hideInboxSsoWarning = useSettingsStore((s) => s.hideInboxSsoWarning);
   const showAccountHeader = useSettingsStore((s) => s.showAccountHeader);
   const hasMultipleAccounts = useAccountsStore((s) => s.hasMultipleAccounts());
 
@@ -48,9 +49,10 @@ export function NotificationsRoute() {
     return <Loading />;
   }
 
-  const ssoWarning = visibleNotifications.some((group) =>
-    accounts.some((account) => requiresSso(group, account)),
-  ) && (
+  const showSsoWarning =
+    !hideInboxSsoWarning &&
+    visibleNotifications.some((group) => accounts.some((account) => requiresSso(group, account)));
+  const ssoWarning = showSsoWarning && (
     <Banner
       actionsLayout="inline"
       flush
@@ -69,7 +71,7 @@ export function NotificationsRoute() {
     return (
       <>
         {ssoWarning}
-        <Oops error={globalError ?? getErrorDetails('UNKNOWN')} fullHeight={!ssoWarning} />
+        <Oops error={globalError ?? getErrorDetails('UNKNOWN')} fullHeight={!showSsoWarning} />
       </>
     );
   }
@@ -78,7 +80,7 @@ export function NotificationsRoute() {
     return (
       <>
         {ssoWarning}
-        <AllRead fullHeight={!ssoWarning} />
+        <AllRead fullHeight={!showSsoWarning} />
       </>
     );
   }
