@@ -37,6 +37,7 @@ import { clearOctokitClientCacheForAccount, createOctokitClient } from './octoki
 import { getGitHubPlatform } from './platform';
 import { transformNotifications } from './transform';
 import { formatGitHubNotificationUser } from './users';
+import { deriveWebUrl } from './webUrl';
 
 async function fetchAuthenticatedUser(
   account: Account,
@@ -87,7 +88,8 @@ function getDisplayHelpers(notification: RawGitifyNotification): NotificationDis
   return {
     iconType: handler.iconType(notification),
     iconColor: handler.iconColor(notification),
-    defaultUrl: handler.defaultUrl(notification),
+    // Derived here rather than in the handlers, which Gitea and GitLab share.
+    defaultUrl: deriveWebUrl(notification) ?? handler.defaultUrl(notification),
     defaultUserType: handler.defaultUserType(),
     defaultUserIcon: handler.defaultUserIcon?.(),
   };

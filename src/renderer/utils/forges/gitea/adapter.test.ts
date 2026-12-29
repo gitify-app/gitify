@@ -241,5 +241,20 @@ describe('renderer/utils/forges/gitea/adapter.ts', () => {
       expect(helpers.defaultUrl).toBe('https://gitea.example.com/org/repo/issues');
       expect(helpers.defaultUserType).toBe('User');
     });
+
+    it('does not apply GitHub web paths to Gitea API URLs', () => {
+      const notification = mockPartialGitifyNotification(
+        {
+          type: 'PullRequest',
+          url: 'https://gitea.example.com/api/v1/repos/org/repo/pulls/3' as Link,
+        },
+        { htmlUrl: 'https://gitea.example.com/org/repo' as Link },
+      );
+      notification.account = mockGiteaAccount;
+
+      expect(giteaAdapter.getDisplayHelpers(notification).defaultUrl).toBe(
+        'https://gitea.example.com/org/repo/pulls',
+      );
+    });
   });
 });

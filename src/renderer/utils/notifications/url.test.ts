@@ -138,6 +138,16 @@ describe('renderer/utils/notifications/url.ts', () => {
       expect(result).toBe(`${mockHtmlUrl}?${mockNotificationReferrer}`);
     });
 
+    it('opens the derived comment page when the API cannot be read', async () => {
+      followUrlSpy.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      const result = await generateNotificationWebUrl(mockGitifyNotification);
+
+      expect(result).toBe(
+        `https://github.com/gitify-app/notifications-test/issues/1?${mockNotificationReferrer}#issuecomment-302888448`,
+      );
+    });
+
     it('falls back to the repository URL when a Bitbucket notification has no subject URL', async () => {
       const repositoryUrl = 'https://bitbucket.org/myorg/myrepo' as Link;
       const notification: GitifyNotification = {
