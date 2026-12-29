@@ -62,7 +62,10 @@ export async function generateNotificationWebUrl(notification: GitifyNotificatio
       toError(err),
       notification,
     );
-    url = new URL(getAdapter(notification.account).getDisplayHelpers(notification).defaultUrl);
+    const adapter = getAdapter(notification.account);
+    url = new URL(
+      adapter.deriveWebUrl?.(notification) ?? adapter.getDisplayHelpers(notification).defaultUrl,
+    );
   }
 
   url.searchParams.set('notification_referrer_id', generateNotificationReferrerId(notification));

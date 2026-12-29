@@ -396,27 +396,5 @@ describe('renderer/utils/forges/github/adapter.ts', () => {
       expect(helpers.defaultUserIcon).toBe(CopilotIcon);
       expect(helpers.defaultUrl).toBe('https://github.com/gitify-app/notifications-test/agents');
     });
-
-    it('prefers the page derived from the subject URL over the repository list', () => {
-      const notification = mockPartialGitifyNotification({
-        type: 'PullRequest',
-        url: 'https://api.github.com/repos/gitify-app/notifications-test/pulls/1' as Link,
-      });
-
-      expect(githubAdapter.getDisplayHelpers(notification).defaultUrl).toBe(
-        'https://github.com/gitify-app/notifications-test/pull/1',
-      );
-    });
-
-    it('falls back to the handler URL when no page can be derived', () => {
-      const notification = mockPartialGitifyNotification({
-        type: 'Release',
-        url: 'https://api.github.com/repos/gitify-app/notifications-test/releases/1' as Link,
-      });
-
-      expect(githubAdapter.getDisplayHelpers(notification).defaultUrl).toBe(
-        'https://github.com/gitify-app/notifications-test/releases',
-      );
-    });
   });
 });

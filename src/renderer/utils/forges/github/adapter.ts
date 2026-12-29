@@ -88,8 +88,7 @@ function getDisplayHelpers(notification: RawGitifyNotification): NotificationDis
   return {
     iconType: handler.iconType(notification),
     iconColor: handler.iconColor(notification),
-    // Derived here rather than in the handlers, which Gitea and GitLab share.
-    defaultUrl: deriveWebUrl(notification) ?? handler.defaultUrl(notification),
+    defaultUrl: handler.defaultUrl(notification),
     defaultUserType: handler.defaultUserType(),
     defaultUserIcon: handler.defaultUserIcon?.(),
   };
@@ -106,6 +105,7 @@ export const githubAdapter: ForgeAdapter = {
 
   enrichNotifications: enrichGitHubNotifications,
   getDisplayHelpers,
+  deriveWebUrl,
 
   defaultHostname: Constants.GITHUB_HOSTNAME,
   validateToken: isValidToken,

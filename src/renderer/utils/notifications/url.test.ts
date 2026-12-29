@@ -148,6 +148,34 @@ describe('renderer/utils/notifications/url.ts', () => {
       );
     });
 
+    it('does not derive a page when the API lookup succeeds', async () => {
+      const deriveSpy = vi.spyOn(githubAdapter, 'deriveWebUrl');
+      followUrlSpy.mockResolvedValueOnce({ html_url: mockHtmlUrl });
+
+      await generateNotificationWebUrl(mockGitifyNotification);
+
+      expect(deriveSpy).not.toHaveBeenCalled();
+      deriveSpy.mockRestore();
+    });
+
+    it('opens the default page when the API cannot be read and no page can be derived', async () => {
+      followUrlSpy.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      const result = await generateNotificationWebUrl({
+        ...mockGitifyNotification,
+        subject: {
+          title: 'v1.0.0',
+          type: 'Release',
+          url: 'https://api.github.com/repos/gitify-app/notifications-test/releases/1' as Link,
+          latestCommentUrl: null,
+        },
+      });
+
+      expect(result).toBe(
+        `https://github.com/gitify-app/notifications-test/releases?${mockNotificationReferrer}`,
+      );
+    });
+
     it('falls back to the repository URL when a Bitbucket notification has no subject URL', async () => {
       const repositoryUrl = 'https://bitbucket.org/myorg/myrepo' as Link;
       const notification: GitifyNotification = {
