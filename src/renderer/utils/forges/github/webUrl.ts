@@ -8,15 +8,19 @@ const SUBJECT_PATHS: Record<string, string> = {
   pulls: 'pull',
 };
 
-/** API comment resource to the anchor prefix GitHub renders on the parent page. */
+/**
+ * API comment resource to the anchor prefix GitHub renders on the parent page.
+ *
+ * Commit comments are left out: their anchor differs between inline and
+ * whole-commit comments, which the API URL does not distinguish.
+ */
 const COMMENT_ANCHORS: Record<string, string> = {
-  comments: 'commitcomment-',
   'issues/comments': 'issuecomment-',
   'pulls/comments': 'discussion_r',
 };
 
 const SUBJECT_PATTERN = /\/repos\/[^/]+\/[^/]+\/(commits|discussions|issues|pulls)\/([\da-f]+)$/;
-const COMMENT_PATTERN = /\/repos\/[^/]+\/[^/]+\/((?:issues\/|pulls\/)?comments)\/(\d+)$/;
+const COMMENT_PATTERN = /\/repos\/[^/]+\/[^/]+\/((?:issues|pulls)\/comments)\/(\d+)$/;
 
 /**
  * Derive the web page for a notification from the API URLs it already carries.
@@ -25,8 +29,11 @@ const COMMENT_PATTERN = /\/repos\/[^/]+\/[^/]+\/((?:issues\/|pulls\/)?comments)\
  * the `repo` scope. Paths are appended to the repository's own web URL, which
  * keeps the result correct on GitHub Enterprise hosts.
  *
+ * GitHub advises against parsing its URLs, so prefer an `html_url` from the API
+ * and use this only when none can be read. Unrecognised URLs are never guessed at.
+ *
  * @param notification - The notification to locate.
- * @returns The subject's page, anchored to the latest comment when there is one,
+ * @returns The subject's page, anchored to the latest comment when its anchor is known,
  * or `undefined` when the API URLs do not identify a page (e.g. releases, whose
  * API URL holds an ID that the web URL does not use).
  */

@@ -30,9 +30,12 @@ describe('renderer/utils/forges/github/webUrl.ts', () => {
     ['issues/123', 'issues/comments/456', 'issues/123#issuecomment-456'],
     ['pulls/123', 'issues/comments/456', 'pull/123#issuecomment-456'],
     ['pulls/123', 'pulls/comments/456', 'pull/123#discussion_r456'],
-    ['commits/abc123', 'comments/456', 'commit/abc123#commitcomment-456'],
   ])('anchors %s to the latest comment %s', (apiPath, commentPath, webPath) => {
     expect(derive(`${API}/${apiPath}`, `${API}/${commentPath}`)).toBe(`${WEB}/${webPath}`);
+  });
+
+  it('omits the anchor for commit comments, whose format cannot be told from the URL', () => {
+    expect(derive(`${API}/commits/abc123`, `${API}/comments/456`)).toBe(`${WEB}/commit/abc123`);
   });
 
   it('omits the anchor when the latest comment URL is the subject itself', () => {
