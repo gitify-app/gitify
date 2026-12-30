@@ -51,10 +51,25 @@ describe('renderer/utils/forges/github/webUrl.ts', () => {
     );
   });
 
-  it.each([null, `${API}/releases/789`, `${API}/issues`, API])(
-    'returns undefined when %s does not identify a page',
-    (url) => {
-      expect(derive(url, `${API}/issues/comments/456`)).toBeUndefined();
-    },
-  );
+  it('ignores a query string on the API URL', () => {
+    expect(derive(`${API}/pulls/123?page=1`)).toBe(`${WEB}/pull/123`);
+  });
+
+  it('returns undefined when the repository URL cannot be parsed', () => {
+    expect(derive(`${API}/pulls/123`, null, '')).toBeUndefined();
+  });
+
+  it.each([
+    null,
+    'not a url',
+    `${API}/releases/789`,
+    `${API}/issues`,
+    `${API}/issues/123abc`,
+    `${API}/commits/main`,
+    'https://example.com/?next=/repos/octo/private/issues/123',
+    'https://example.com/other/repos/octo/private/issues/123',
+    API,
+  ])('returns undefined when %s does not identify a page', (url) => {
+    expect(derive(url, `${API}/issues/comments/456`)).toBeUndefined();
+  });
 });

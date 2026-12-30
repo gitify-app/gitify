@@ -46,6 +46,32 @@ describe('renderer/utils/notifications/url.ts', () => {
       },
     );
 
+    it('copies the derived page when neither the comment nor the thread can be read', async () => {
+      follow.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      await expect(getShareableNotificationUrl(mockGitifyNotification)).resolves.toBe(
+        'https://github.com/gitify-app/notifications-test/issues/1#issuecomment-302888448',
+      );
+      expect(follow).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects when the API cannot be read and no page can be derived', async () => {
+      const error = Object.assign(new Error('Not Found'), { status: 404 });
+      follow.mockRejectedValueOnce(error);
+
+      await expect(
+        getShareableNotificationUrl({
+          ...mockGitifyNotification,
+          subject: {
+            title: 'v1.0.0',
+            type: 'Release',
+            url: 'https://api.github.com/repos/gitify-app/notifications-test/releases/1' as Link,
+            latestCommentUrl: null,
+          },
+        }),
+      ).rejects.toBe(error);
+    });
+
     it('does not make another request after a rate limit', async () => {
       const error = Object.assign(new Error('Slow down'), { status: 429 });
       follow.mockRejectedValueOnce(error);

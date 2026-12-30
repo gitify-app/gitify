@@ -147,11 +147,12 @@ export interface ForgeAdapter {
 
   /**
    * Derive a notification's web page without a request, for when the API lookup
-   * fails (e.g. the token cannot read a private repository). Optional: forges
-   * that omit it open `defaultUrl` instead.
+   * fails (e.g. the token cannot read a private repository). Used for opening
+   * and for copying links. Optional: without a derived page, opening uses
+   * `defaultUrl` and copying reports an error.
    *
    * @param notification - The notification to locate.
-   * @returns The web page, or `undefined` to open `defaultUrl` instead.
+   * @returns The web page, or `undefined` when it cannot be derived.
    */
   deriveWebUrl?(notification: RawGitifyNotification): Link | undefined;
 
