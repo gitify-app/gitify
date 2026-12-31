@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 
 import {
+  mockBitbucketAccount,
   mockCustomOAuthAppAccount,
   mockGiteaAccount,
   mockGitHubCliAccount,
@@ -34,6 +35,15 @@ describe('renderer/stores/useAccountsStore.ts', () => {
   });
 
   describe('sanitizeAccounts', () => {
+    it('keeps a valid Atlassian site and drops an invalid one', () => {
+      const withSite = (site: string) => ({ ...mockBitbucketAccount, site: site as Hostname });
+
+      expect(sanitizeAccounts([withSite('your-domain.atlassian.net')])[0].site).toBe(
+        'your-domain.atlassian.net',
+      );
+      expect(sanitizeAccounts([withSite('javascript:alert(1)')])[0].site).toBeUndefined();
+    });
+
     it('preserves Gitea accounts with an optional port after rehydration', async () => {
       const accounts = [
         mockGiteaAccount,

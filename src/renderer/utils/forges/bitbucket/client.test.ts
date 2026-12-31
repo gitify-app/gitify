@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { mockBitbucketAccount } from '../../../__mocks__/account-mocks';
 
+import type { Hostname } from '../../../types';
+
 import {
   fetchBitbucketAuthenticatedUser,
   listRawBitbucketNotifications,
@@ -121,6 +123,87 @@ describe('listRawBitbucketNotifications', () => {
     await expect(listRawBitbucketNotifications(accountWithoutUsername)).rejects.toThrow(
       'Bitbucket account is missing username',
     );
+  });
+});
+
+describe('Atlassian site routing', () => {
+  const mockResponses = (...bodies: unknown[]) => {
+    const fetchMock = vi.fn();
+    for (const data of bodies) {
+      fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ data }) } as Response);
+    }
+    vi.stubGlobal('fetch', fetchMock);
+  };
+
+  const requestVariables = (call: number) =>
+    JSON.parse((vi.mocked(fetch).mock.calls[call][1] as RequestInit).body as string).variables;
+
+  const emptyFeed = {
+    notifications: {
+      unseenNotificationCount: 0,
+      notificationFeed: { pageInfo: { hasNextPage: false }, nodes: [] },
+    },
+  };
+
+  const accountWithSite = (site: string) => ({ ...mockBitbucketAccount, site: site as Hostname });
+
+  it('sends no routing when the account has no site', async () => {
+    mockResponses(emptyFeed);
+
+    await listRawBitbucketNotifications(mockBitbucketAccount);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(requestVariables(0)).not.toHaveProperty('collabContextRoutingAri');
+  });
+
+  it('routes the feed to the site and looks the site up only once', async () => {
+    mockResponses(
+      { tenantContexts: [{ cloudId: 'cloud-feed', hostName: 'feed.atlassian.net' }] },
+      emptyFeed,
+      emptyFeed,
+    );
+    const account = accountWithSite('feed.atlassian.net');
+
+    await listRawBitbucketNotifications(account);
+    await listRawBitbucketNotifications(account);
+
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(requestVariables(0)).toEqual({ hostNames: ['feed.atlassian.net'] });
+    for (const call of [1, 2]) {
+      expect(requestVariables(call).collabContextRoutingAri).toBe(
+        'ari:cloud:platform::site/cloud-feed',
+      );
+    }
+  });
+
+  it.each([
+    ['read', markBitbucketNotificationsAsRead],
+    ['unread', markBitbucketNotificationsAsUnread],
+  ])('routes mark as %s to the site', async (state, mark) => {
+    const site = `${state}.atlassian.net`;
+    mockResponses(
+      { tenantContexts: [{ cloudId: `cloud-${state}`, hostName: site }] },
+      { notifications: {} },
+    );
+
+    await mark(accountWithSite(site), ['n1']);
+
+    expect(requestVariables(1)).toEqual({
+      notificationIDs: ['n1'],
+      collabContextRoutingAri: `ari:cloud:platform::site/cloud-${state}`,
+    });
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['a null entry', [null]],
+    ['no cloud ID', [{ cloudId: null, hostName: null }]],
+  ])('rejects sign in when the site lookup returns %s', async (_, tenantContexts) => {
+    mockResponses({ tenantContexts });
+
+    await expect(
+      fetchBitbucketAuthenticatedUser(accountWithSite('missing.atlassian.net')),
+    ).rejects.toThrow('Atlassian site missing.atlassian.net was not found');
   });
 });
 

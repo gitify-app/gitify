@@ -10,7 +10,7 @@ import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 import type { AccountsState, AccountsStore } from './types';
 
 import i18n from '../i18n';
-import { sanitizeCliIdentity } from '../utils/auth/identity';
+import { isValidHostname, sanitizeCliIdentity } from '../utils/auth/identity';
 import { assertAuthActive } from '../utils/auth/lifecycle';
 import { externallyManagedScopes, hasRequiredScopes } from '../utils/auth/scopes';
 import { getAccountUUID, refreshAccount } from '../utils/auth/utils';
@@ -85,6 +85,7 @@ export function sanitizeAccounts(accounts: Account[]): Account[] {
       token: a.token,
       clientId: a.clientId,
       username: a.username,
+      site: a.site && isValidHostname(a.site) ? a.site : undefined,
       cliIdentity: sanitizeCliIdentity(a.cliIdentity),
       user: a.user,
       scopes: a.scopes,
@@ -126,6 +127,7 @@ const useAccountsStore = create<AccountsStore>()(
           token: encryptedToken,
           clientId,
           username,
+          site: options?.site,
           cliIdentity,
           user: null, // Will be updated during the refresh call below
         };

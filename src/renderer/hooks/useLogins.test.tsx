@@ -14,7 +14,7 @@ import { Constants } from '../constants';
 
 import { useAccountsStore } from '../stores';
 
-import type { AccountNotifications, ClientID, Token } from '../types';
+import type { AccountNotifications, ClientID, Hostname, Token } from '../types';
 import type { AccountCreationOptions, DeviceFlowSession } from '../utils/auth/types';
 
 import { notificationsKeys } from '../utils/api/queryKeys';
@@ -387,8 +387,9 @@ describe('renderer/hooks/useLogins.ts', () => {
     expect(removeAccountSpy).toHaveBeenCalledWith(mockGitHubCloudAccount);
   });
 
-  it('loginWithPersonalAccessToken forwards username for Bitbucket accounts', async () => {
-    vi.spyOn(getAdapter('bitbucket').accountOps, 'fetchAuthenticatedUser').mockResolvedValue({
+  it('loginWithPersonalAccessToken forwards username and site for Bitbucket accounts', async () => {
+    const fetchUserSpy = vi.spyOn(getAdapter('bitbucket').accountOps, 'fetchAuthenticatedUser');
+    fetchUserSpy.mockResolvedValue({
       user: {
         id: mockBitbucketAccount.user!.id,
         login: mockBitbucketAccount.user!.login,
@@ -405,8 +406,11 @@ describe('renderer/hooks/useLogins.ts', () => {
         hostname: mockBitbucketAccount.hostname,
         forge: 'bitbucket',
         username: 'user@example.com',
+        site: 'your-domain.atlassian.net' as Hostname,
       });
     });
+
+    expect(fetchUserSpy.mock.calls[0][0].site).toBe('your-domain.atlassian.net');
 
     expect(createAccountSpy).toHaveBeenCalledWith(
       'Personal Access Token',
@@ -414,6 +418,9 @@ describe('renderer/hooks/useLogins.ts', () => {
       mockBitbucketAccount.hostname,
       'bitbucket',
       'user@example.com',
+      undefined,
+      undefined,
+      { site: 'your-domain.atlassian.net' },
     );
   });
 });

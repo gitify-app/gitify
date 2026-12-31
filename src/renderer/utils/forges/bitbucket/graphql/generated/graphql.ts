@@ -1,8 +1,8 @@
+import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 /** Internal type. DO NOT USE DIRECTLY. */
 type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
 /** Internal type. DO NOT USE DIRECTLY. */
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
-import type { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 export enum InfluentsNotificationCategory {
   Direct = 'direct',
   Watching = 'watching'
@@ -16,16 +16,20 @@ export enum InfluentsNotificationReadState {
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeQuery = { me: { user:
-      | { accountId: string, name: string, picture: string }
-      | { accountId: string, name: string, picture: string }
-      | { accountId: string, name: string, picture: string }
-     | null } };
+export type MeQuery = { me: { user: { accountId: string, name: string, picture: string } | null } };
+
+export type TenantContextsQueryVariables = Exact<{
+  hostNames: Array<string> | string;
+}>;
+
+
+export type TenantContextsQuery = { tenantContexts: Array<{ cloudId: string | null } | null> | null };
 
 export type MyNotificationsQueryVariables = Exact<{
   readState?: InfluentsNotificationReadState | null | undefined;
   flat?: boolean | null | undefined;
   first?: number | null | undefined;
+  collabContextRoutingAri?: string | null | undefined;
 }>;
 
 
@@ -35,6 +39,7 @@ export type AtlassianNotificationFragment = { groupId: string, groupSize: number
 
 export type MarkAsReadMutationVariables = Exact<{
   notificationIDs: Array<string> | string;
+  collabContextRoutingAri?: string | null | undefined;
 }>;
 
 
@@ -42,6 +47,7 @@ export type MarkAsReadMutation = { notifications: { markNotificationsByIdsAsRead
 
 export type MarkAsUnreadMutationVariables = Exact<{
   notificationIDs: Array<string> | string;
+  collabContextRoutingAri?: string | null | undefined;
 }>;
 
 
@@ -150,14 +156,22 @@ export const MeDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<MeQuery, MeQueryVariables>;
+export const TenantContextsDocument = new TypedDocumentString(`
+    query TenantContexts($hostNames: [String!]!) {
+  tenantContexts(hostNames: $hostNames) {
+    cloudId
+  }
+}
+    `) as unknown as TypedDocumentString<TenantContextsQuery, TenantContextsQueryVariables>;
 export const MyNotificationsDocument = new TypedDocumentString(`
-    query MyNotifications($readState: InfluentsNotificationReadState, $flat: Boolean = true, $first: Int) {
+    query MyNotifications($readState: InfluentsNotificationReadState, $flat: Boolean = true, $first: Int, $collabContextRoutingAri: String) {
   notifications {
-    unseenNotificationCount
+    unseenNotificationCount(collabContextRoutingAri: $collabContextRoutingAri)
     notificationFeed(
       flat: $flat
       first: $first
       filter: { readStateFilter: $readState }
+      collabContextRoutingAri: $collabContextRoutingAri
     ) {
       pageInfo {
         hasNextPage
@@ -209,16 +223,22 @@ fragment AtlassianHeadNotification on InfluentsNotificationItem {
   }
 }`) as unknown as TypedDocumentString<MyNotificationsQuery, MyNotificationsQueryVariables>;
 export const MarkAsReadDocument = new TypedDocumentString(`
-    mutation MarkAsRead($notificationIDs: [String!]!) {
+    mutation MarkAsRead($notificationIDs: [String!]!, $collabContextRoutingAri: String) {
   notifications {
-    markNotificationsByIdsAsRead(ids: $notificationIDs)
+    markNotificationsByIdsAsRead(
+      ids: $notificationIDs
+      collabContextRoutingAri: $collabContextRoutingAri
+    )
   }
 }
     `) as unknown as TypedDocumentString<MarkAsReadMutation, MarkAsReadMutationVariables>;
 export const MarkAsUnreadDocument = new TypedDocumentString(`
-    mutation MarkAsUnread($notificationIDs: [String!]!) {
+    mutation MarkAsUnread($notificationIDs: [String!]!, $collabContextRoutingAri: String) {
   notifications {
-    markNotificationsByIdsAsUnread(ids: $notificationIDs)
+    markNotificationsByIdsAsUnread(
+      ids: $notificationIDs
+      collabContextRoutingAri: $collabContextRoutingAri
+    )
   }
 }
     `) as unknown as TypedDocumentString<MarkAsUnreadMutation, MarkAsUnreadMutationVariables>;

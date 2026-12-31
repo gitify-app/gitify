@@ -217,7 +217,7 @@ export const useLogins = (): LoginsState => {
    * Login with Personal Access Token (PAT).
    */
   const loginWithPersonalAccessToken = useCallback(
-    async ({ token, hostname, forge, username }: LoginPersonalAccessTokenOptions) => {
+    async ({ token, hostname, forge, username, site }: LoginPersonalAccessTokenOptions) => {
       const resolvedForge: Forge = forge ?? 'github';
       const encryptedToken = (await encryptValue(token)) as Token;
       await getAccountAdapter({
@@ -225,6 +225,7 @@ export const useLogins = (): LoginsState => {
         hostname,
         token: encryptedToken,
         username,
+        site,
       } as Account).fetchAuthenticatedUser();
 
       const existingAccount = accounts.find(
@@ -237,7 +238,16 @@ export const useLogins = (): LoginsState => {
         removeAccountNotifications(existingAccount);
       }
 
-      await createAccount('Personal Access Token', token, hostname, resolvedForge, username);
+      await createAccount(
+        'Personal Access Token',
+        token,
+        hostname,
+        resolvedForge,
+        username,
+        undefined,
+        undefined,
+        { site },
+      );
     },
     [accounts, createAccount, removeAccountNotifications],
   );

@@ -1,4 +1,4 @@
-import type { Account } from '../../../types';
+import type { Account, Hostname } from '../../../types';
 import {
   ATLASSIAN_GRAPHQL_URL,
   type AtlassianNotificationFragment,
@@ -16,6 +16,8 @@ import type {
   MeQueryVariables,
   MyNotificationsQuery,
   MyNotificationsQueryVariables,
+  TenantContextsQuery,
+  TenantContextsQueryVariables,
   TypedDocumentString,
 } from './graphql/generated/graphql';
 import {
@@ -24,7 +26,11 @@ import {
   MarkAsUnreadDocument,
   MeDocument,
   MyNotificationsDocument,
+  TenantContextsDocument,
 } from './graphql/generated/graphql';
+
+// Cloud IDs per Atlassian site hostname. A site keeps its cloud ID, so entries never expire.
+const cloudIdCache = new Map<Hostname, string>();
 
 async function buildAuthHeaders(account: Account): Promise<HeadersInit> {
   if (!account.username) {
@@ -71,7 +77,43 @@ async function performAtlassianRequest<TResult, TVariables>(
   return json.data;
 }
 
+/**
+ * Build the routing variables that scope a notifications request to the account's site.
+ *
+ * Some Atlassian tenants return an empty feed, without an error, unless the
+ * request names the site.
+ *
+ * @param account - The Bitbucket account making the request.
+ * @returns The routing variables, or an empty object when the account has no site.
+ * @throws When Atlassian does not know the site.
+ */
+async function getSiteRouting(account: Account): Promise<{ collabContextRoutingAri?: string }> {
+  const { site } = account;
+  if (!site) {
+    return {};
+  }
+
+  let cloudId = cloudIdCache.get(site);
+  if (!cloudId) {
+    const data = await performAtlassianRequest<TenantContextsQuery, TenantContextsQueryVariables>(
+      account,
+      TenantContextsDocument,
+      { hostNames: [site] },
+    );
+    cloudId = data.tenantContexts?.[0]?.cloudId ?? undefined;
+    if (!cloudId) {
+      throw new Error(`Atlassian site ${site} was not found`);
+    }
+    cloudIdCache.set(site, cloudId);
+  }
+
+  return { collabContextRoutingAri: `ari:cloud:platform::site/${cloudId}` };
+}
+
 export async function fetchBitbucketAuthenticatedUser(account: Account): Promise<MeQuery> {
+  // Resolve the site up front so a mistyped one fails sign in, not every later poll.
+  await getSiteRouting(account);
+
   return performAtlassianRequest<MeQuery, MeQueryVariables>(account, MeDocument);
 }
 
@@ -88,6 +130,7 @@ export async function listRawBitbucketNotifications(
       first: MAX_NOTIFICATIONS,
       flat: true,
       readState,
+      ...(await getSiteRouting(account)),
     },
   );
 
@@ -108,7 +151,7 @@ export async function markBitbucketNotificationsAsRead(
   await performAtlassianRequest<MarkAsReadMutation, MarkAsReadMutationVariables>(
     account,
     MarkAsReadDocument,
-    { notificationIDs: notificationIds },
+    { notificationIDs: notificationIds, ...(await getSiteRouting(account)) },
   );
 }
 
@@ -119,6 +162,6 @@ export async function markBitbucketNotificationsAsUnread(
   await performAtlassianRequest<MarkAsUnreadMutation, MarkAsUnreadMutationVariables>(
     account,
     MarkAsUnreadDocument,
-    { notificationIDs: notificationIds },
+    { notificationIDs: notificationIds, ...(await getSiteRouting(account)) },
   );
 }

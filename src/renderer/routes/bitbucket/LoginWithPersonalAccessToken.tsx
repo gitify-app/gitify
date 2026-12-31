@@ -10,6 +10,7 @@ export function BitbucketLoginWithPersonalAccessTokenRoute() {
       docsTooltip={t('login.pat.docs_tooltip_bitbucket', 'Atlassian API token documentation')}
       forge="bitbucket"
       showHostnameField={false}
+      showSiteField
       showUsernameField
       title={t('login.pat.title_bitbucket', 'Login to Bitbucket Cloud with API Token')}
       tokenPlaceholder={t('login.pat.token_placeholder_bitbucket', 'Your Atlassian API token')}

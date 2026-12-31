@@ -9,6 +9,7 @@ export interface PersonalAccessTokenFormData {
   token: Token;
   hostname: Hostname;
   username?: string;
+  site?: Hostname;
 }
 
 /** Personal access token login form errors. */
@@ -16,6 +17,7 @@ export interface PersonalAccessTokenFormErrors {
   token?: string;
   hostname?: string;
   username?: string;
+  site?: string;
   invalidCredentialsForHost?: string;
   invalidCredentialsDetail?: string;
 }
@@ -50,6 +52,20 @@ export function summarizeLoginError(err: unknown): string | undefined {
   return firstLine ? firstLine.slice(0, ERROR_DETAIL_MAX_LENGTH) : undefined;
 }
 
+/**
+ * Reduce a site address pasted from the browser to its hostname.
+ *
+ * @param value - The hostname or URL the user entered.
+ * @returns The lowercase hostname, without protocol or path.
+ */
+export function normalizeSite(value: string): Hostname {
+  return value
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/.*$/, '')
+    .toLowerCase() as Hostname;
+}
+
 export const validatePersonalAccessTokenForm = (
   values: PersonalAccessTokenFormData,
   forge: Forge = 'github',
@@ -65,6 +81,10 @@ export const validatePersonalAccessTokenForm = (
 
   if (forge === 'bitbucket' && !values.username) {
     errors.username = i18n.t('login.pat.atlassian_email_required', 'Atlassian email is required');
+  }
+
+  if (values.site && !isValidHostname(values.site)) {
+    errors.site = i18n.t('login.pat.atlassian_site_invalid', 'Atlassian site format is invalid');
   }
 
   if (!values.token) {
