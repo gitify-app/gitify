@@ -90,7 +90,8 @@ jobs:
     needs: run-unit-tests
     permissions:
       contents: read
-    # Only analyze PRs from the same repository. Limitation of SonarQube Cloud
+    # Same-repository PRs can read SONAR_TOKEN here. Fork PRs are analyzed by
+    # the SonarCloud Fork Analysis workflow after CI completes.
     if: github.event.pull_request.head.repo.fork == false
 
     steps:
