@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { FileCodeIcon } from '@primer/octicons-react';
-import { Banner, Button, Stack, useConfirm } from '@primer/react';
+import { Banner, Button } from '@primer/react';
 
 import { useConfigurationStore } from '../../stores/configuration';
 
-import { SectionHeading } from '../primitives/SectionHeading';
+import { SettingsRow } from './controls/SettingsRow';
 
 export function ConfigurationNotice() {
   const { t } = useTranslation();
-  const snapshot = useConfigurationStore((s) => s.snapshot);
+  const { snapshot, reload } = useConfigurationStore();
   if (!snapshot || (!snapshot.error && !snapshot.readOnly)) {
     return null;
   }
@@ -35,7 +34,7 @@ export function ConfigurationNotice() {
     ),
     unavailable: t(
       'settings.config.unavailable',
-      'Configuration is unavailable. Try reloading it in Settings.',
+      'Configuration is unavailable. Changes won’t be saved.',
     ),
   };
   const readOnlyMessage = snapshot.newerSchema
@@ -49,6 +48,14 @@ export function ConfigurationNotice() {
       <Banner
         title={snapshot.error && !snapshot.newerSchema ? messages[snapshot.error] : readOnlyMessage}
         description={snapshot.newerSchema ? undefined : snapshot.detail}
+        // The file watcher or the next save clears the other states.
+        primaryAction={
+          snapshot.error === 'unavailable' ? (
+            <Banner.PrimaryAction onClick={() => void reload()}>
+              {t('settings.config.retry', 'Try again')}
+            </Banner.PrimaryAction>
+          ) : undefined
+        }
         variant={snapshot.error ? 'warning' : 'info'}
       />
     </div>
@@ -57,86 +64,33 @@ export function ConfigurationNotice() {
 
 export function ConfigurationSettings() {
   const { t } = useTranslation();
-  const { snapshot, reload, reset } = useConfigurationStore();
-  const [message, setMessage] = useState('');
-  const confirm = useConfirm();
+  const path = useConfigurationStore((s) => s.snapshot?.path);
+  const [openFailed, setOpenFailed] = useState(false);
 
-  if (!snapshot) {
-    return null;
-  }
-
-  async function showFile(action: 'open' | 'reveal') {
-    setMessage('');
-    const shown = await window.gitify.configuration[action]().catch(() => false);
-    if (!shown) {
-      setMessage(
-        t(
-          'settings.config.open_error',
-          'Couldn’t open the file. Copy the path and open it in a text editor.',
-        ),
-      );
-    }
-  }
-
-  async function changeFile(action: 'reload' | 'reset') {
-    if (action === 'reset') {
-      const confirmed = await confirm({
-        title: t('settings.config.reset_title', 'Reset the configuration file?'),
-        content: t(
-          'settings.config.reset_content',
-          'This removes all saved settings, language and filters from the file. Accounts and account filters stay on this device.',
-        ),
-        confirmButtonContent: t('settings.config.reset', 'Reset file'),
-        cancelButtonContent: t('common.cancel', 'Cancel'),
-        confirmButtonType: 'danger',
-      });
-      if (!confirmed) {
-        return;
-      }
-    }
-
-    setMessage('');
-    await (action === 'reload' ? reload() : reset());
-    const result = useConfigurationStore.getState().snapshot;
-    if (result && !result.error && (action === 'reload' || !result.readOnly)) {
-      setMessage(
-        action === 'reload'
-          ? t('settings.config.reloaded', 'Configuration reloaded.')
-          : t('settings.config.cleared', 'Configuration reset to defaults.'),
-      );
-    }
+  async function openFile() {
+    setOpenFailed(false);
+    setOpenFailed(!(await window.gitify.configuration.open().catch(() => false)));
   }
 
   return (
-    <fieldset className="min-w-0" data-testid="configuration-file">
-      <SectionHeading as="legend" icon={FileCodeIcon}>
-        {t('settings.config.title', 'Configuration file')}
-      </SectionHeading>
-      <Stack direction="vertical" gap="condensed">
-        {snapshot.path && <code className="text-sm break-all select-text">{snapshot.path}</code>}
-        <Stack direction="horizontal" gap="condensed" wrap="wrap">
-          <Button size="small" disabled={!snapshot.path} onClick={() => showFile('open')}>
-            {t('settings.config.open', 'Open file')}
-          </Button>
-          <Button size="small" disabled={!snapshot.path} onClick={() => showFile('reveal')}>
-            {t('settings.config.reveal', 'Show in folder')}
-          </Button>
-          <Button size="small" onClick={() => changeFile('reload')}>
-            {t('settings.config.reload', 'Reload')}
-          </Button>
-          <Button
-            size="small"
-            variant="danger"
-            disabled={snapshot.readOnly}
-            onClick={() => changeFile('reset')}
-          >
-            {t('settings.config.reset', 'Reset file')}
-          </Button>
-        </Stack>
-        <div role="status" className="text-sm empty:hidden">
-          {message}
-        </div>
-      </Stack>
-    </fieldset>
+    <SettingsRow
+      caption={
+        openFailed && (
+          <div role="alert">
+            {t(
+              'settings.config.open_error',
+              'Couldn’t open the file. Copy this path and open it in a text editor.',
+            )}{' '}
+            <code className="break-all select-text">{path}</code>
+          </div>
+        )
+      }
+      label={t('settings.config.title', 'Configuration file')}
+      name="configurationFile"
+    >
+      <Button data-testid="open-configuration" disabled={!path} onClick={openFile} size="small">
+        {t('settings.config.open', 'Open file')}
+      </Button>
+    </SettingsRow>
   );
 }

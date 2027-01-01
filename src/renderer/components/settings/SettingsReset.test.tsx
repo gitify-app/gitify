@@ -3,53 +3,58 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../__helpers__/test-utils';
 
-import { useSettingsStore } from '../../stores';
+import { useConfigurationStore } from '../../stores/configuration';
 
 import * as logger from '../../utils/core/logger';
 import { SettingsReset } from './SettingsReset';
 
 describe('renderer/components/settings/SettingsReset.tsx', () => {
-  let resetSpy: ReturnType<typeof vi.spyOn>;
+  const resetSettings = vi.fn();
 
   beforeEach(() => {
-    resetSpy = vi.spyOn(useSettingsStore.getState(), 'reset');
-    // Discard the reset call made by the global test setup's store cleanup
-    resetSpy.mockClear();
+    useConfigurationStore.setState({ resetSettings });
   });
 
-  it('resets default settings when `OK`', async () => {
-    const rendererLogInfoSpy = vi.spyOn(logger, 'rendererLogInfo').mockImplementation(vi.fn());
+  afterEach(() => {
+    act(() => useConfigurationStore.setState(useConfigurationStore.getInitialState()));
+  });
 
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => true),
-    ); // always click 'OK'
-
-    await act(async () => {
-      renderWithProviders(<SettingsReset />);
-    });
+  it('resets the settings after confirmation', async () => {
+    const info = vi.spyOn(logger, 'rendererLogInfo').mockImplementation(vi.fn());
+    renderWithProviders(<SettingsReset />);
 
     await userEvent.click(screen.getByTestId('settings-reset'));
     await userEvent.click(screen.getByText('Reset'));
 
-    expect(resetSpy).toHaveBeenCalled();
+    expect(resetSettings).toHaveBeenCalledOnce();
     expect(window.gitify.setAutoLaunch).not.toHaveBeenCalled();
-    expect(rendererLogInfoSpy).toHaveBeenCalled();
+    expect(info).toHaveBeenCalledOnce();
   });
 
-  it('skips reset default settings when `cancelled`', async () => {
-    vi.stubGlobal(
-      'confirm',
-      vi.fn(() => false),
-    ); // always click 'cancel'
-
-    await act(async () => {
+  it.each([{ error: 'changed' as const }, { readOnly: true }])(
+    'does not report success after a reset with %o',
+    async (failure) => {
+      const info = vi.spyOn(logger, 'rendererLogInfo').mockImplementation(vi.fn());
+      const snapshot = await window.gitify.configuration.initialize({});
+      resetSettings.mockImplementationOnce(async () =>
+        useConfigurationStore.setState({ snapshot: { ...snapshot, ...failure } }),
+      );
       renderWithProviders(<SettingsReset />);
-    });
+
+      await userEvent.click(screen.getByTestId('settings-reset'));
+      await userEvent.click(screen.getByText('Reset'));
+
+      expect(resetSettings).toHaveBeenCalledOnce();
+      expect(info).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps the settings when cancelled', async () => {
+    renderWithProviders(<SettingsReset />);
 
     await userEvent.click(screen.getByTestId('settings-reset'));
     await userEvent.click(screen.getByText('Cancel'));
 
-    expect(resetSpy).not.toHaveBeenCalled();
+    expect(resetSettings).not.toHaveBeenCalled();
   });
 });

@@ -203,18 +203,20 @@ it('picks up a replacement between loading the config and starting the watcher',
   const replacement = '{"settings":{"theme":"LIGHT"}}';
   writeFileAtomic.sync(filename, replacement);
   const listener = vi.fn();
+  vi.spyOn(fs.promises, 'stat').mockImplementation(async () =>
+    fs.statSync(filename, { bigint: true }),
+  );
+  vi.useFakeTimers();
   const stop = file.watch(listener);
   try {
-    await vi.waitFor(
-      () =>
-        expect(listener).toHaveBeenCalledExactlyOnceWith(
-          expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
-        ),
-      { timeout: 3500 },
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ config: { settings: { theme: 'LIGHT' } } }),
     );
     expect(fs.readFileSync(filename, 'utf8')).toBe(replacement);
   } finally {
     stop();
+    vi.useRealTimers();
   }
 });
 
@@ -232,7 +234,7 @@ it('reconciles an edit during a slow first poll and ignores late results after s
   vi.useFakeTimers();
   const stop = file.watch(listener);
   try {
-    await vi.advanceTimersByTimeAsync(5000);
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(stat).toHaveBeenCalledOnce();
     const replacement = '{"settings":{"theme":"LIGHT"}}';
     writeFileAtomic.sync(filename, replacement);
@@ -243,16 +245,16 @@ it('reconciles an edit during a slow first poll and ignores late results after s
     );
 
     const reload = vi.spyOn(file, 'reload');
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(stat).toHaveBeenCalledTimes(2);
     expect(reload).not.toHaveBeenCalled();
     expect(fs.readFileSync(filename, 'utf8')).toBe(replacement);
 
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     stop();
     writeFileAtomic.sync(filename, '{}');
     last.resolve(fs.statSync(filename, { bigint: true }));
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(stat).toHaveBeenCalledTimes(3);
     expect(listener).toHaveBeenCalledOnce();
     expect(reload).not.toHaveBeenCalled();
@@ -267,15 +269,25 @@ it('distinguishes a missing path from a dangling link', async () => {
     return;
   }
   const file = new ConfigurationFile(filename);
+  vi.spyOn(fs.promises, 'stat').mockImplementation(async () =>
+    fs.statSync(filename, { bigint: true }),
+  );
+  vi.spyOn(fs.promises, 'lstat').mockImplementation(async () => fs.lstatSync(filename));
+  vi.useFakeTimers();
   const stop = file.watch(vi.fn());
   try {
     expect(file.current.error).toBe('missing');
     fs.symlinkSync(path.join(directory, 'missing-target.json'), filename);
-    await vi.waitFor(() => expect(file.current.error).toBe('unreadable'), { timeout: 3500 });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(file.current.error).toBe('missing');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(file.current.error).toBe('unreadable');
     fs.unlinkSync(filename);
-    await vi.waitFor(() => expect(file.current.error).toBe('missing'), { timeout: 3500 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(file.current.error).toBe('missing');
   } finally {
     stop();
+    vi.useRealTimers();
   }
 });
 
@@ -292,13 +304,13 @@ it('recovers after missing, malformed and temporarily unreadable files', async (
   try {
     const reload = vi.spyOn(file, 'reload');
     fs.unlinkSync(filename);
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(listener).toHaveBeenCalledOnce();
     expect(file.current.error).toBe('missing');
     expect(reload).toHaveBeenCalledOnce();
 
     writeFileAtomic.sync(filename, '{');
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(file.current.error).toBe('invalid');
     expect(file.current.config.settings?.theme).toBe(Theme.DARK);
 
@@ -306,9 +318,9 @@ it('recovers after missing, malformed and temporarily unreadable files', async (
     vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
       throw new Error('temporarily unavailable');
     });
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(file.current.error).toBe('unreadable');
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(file.current.error).toBeNull();
     expect(file.current.config.settings?.theme).toBe(Theme.LIGHT);
     expect(listener).toHaveBeenCalledTimes(4);
@@ -328,13 +340,13 @@ it('recovers from a failed manual reload even when the file has not changed', as
   vi.useFakeTimers();
   const stop = file.watch(listener);
   try {
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(listener).not.toHaveBeenCalled();
     vi.spyOn(fs, 'readFileSync').mockImplementationOnce(() => {
       throw new Error('temporarily unavailable');
     });
     expect(file.reload().error).toBe('unreadable');
-    await vi.advanceTimersByTimeAsync(2000);
+    await vi.advanceTimersByTimeAsync(10_000);
     expect(listener).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ error: null, readOnly: false }),
     );
@@ -490,4 +502,33 @@ it('does not reject an unchanged file at the size limit when the new schema URL 
   expect(file.update({ settings: { playSound: true } }).error).toBeNull();
   expect(fs.readFileSync(filename, 'utf8') === original).toBe(true);
   expect(file.update({ settings: { playSound: false } }).error).toBe('write');
+});
+
+it('recovers when the folder becomes writable again', async () => {
+  if (process.platform === 'win32') {
+    return;
+  }
+  const file = new ConfigurationFile(filename);
+  file.initialize({});
+  vi.spyOn(fs.promises, 'stat').mockImplementation(async () =>
+    fs.statSync(filename, { bigint: true }),
+  );
+  const listener = vi.fn();
+  vi.useFakeTimers();
+  const stop = file.watch(listener);
+  try {
+    fs.chmodSync(path.dirname(filename), 0o500);
+    expect(file.reload().readOnly).toBe(true);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listener).not.toHaveBeenCalled();
+    fs.chmodSync(path.dirname(filename), 0o700);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(listener).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ error: null, readOnly: false }),
+    );
+  } finally {
+    fs.chmodSync(path.dirname(filename), 0o700);
+    stop();
+    vi.useRealTimers();
+  }
 });

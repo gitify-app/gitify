@@ -95,7 +95,16 @@ export class ConfigurationService {
     return this.snapshot(this.file.reset());
   }
 
+  /** Removing the settings also makes the language follow the system. */
+  resetSettings() {
+    return this.snapshot(
+      this.resetting ? this.file.current : this.file.reset({ keepFilters: true }),
+    );
+  }
+
   resetForQuit() {
+    // Read any edit the watcher has not seen, so it cannot block the reset.
+    this.file.reload();
     // A managed file must never prevent signing out. Keep it intact on disk.
     if (!this.file.current.readOnly && this.reset().error) {
       throw new Error('Unable to reset configuration');

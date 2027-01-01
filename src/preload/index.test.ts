@@ -114,16 +114,14 @@ describe('preload/index', () => {
     await api.configuration.initialize({});
     await api.configuration.update(patch, {});
     await api.configuration.reload();
-    await api.configuration.reset();
+    await api.configuration.resetSettings();
     await api.configuration.open();
-    await api.configuration.reveal();
     expect(invokeMainEventMock.mock.calls).toEqual([
       [EVENTS.CONFIG_INITIALIZE, {}],
       [EVENTS.CONFIG_UPDATE, { patch, previous: {} }],
       [EVENTS.CONFIG_RELOAD],
-      [EVENTS.CONFIG_RESET],
+      [EVENTS.CONFIG_RESET_SETTINGS],
       [EVENTS.CONFIG_OPEN],
-      [EVENTS.CONFIG_REVEAL],
     ]);
     const listener = vi.fn();
     const off = vi.fn();

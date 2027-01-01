@@ -95,7 +95,7 @@ describe('renderer/routes/Settings visual regression', () => {
     );
   });
 
-  it('reloads a configuration file and recovers after an invalid external edit', async ({
+  it('opens the configuration file and recovers after an invalid external edit', async ({
     onTestFinished,
   }) => {
     const bridge = vi.mocked(window.gitify.configuration, true);
@@ -105,11 +105,9 @@ describe('renderer/routes/Settings visual regression', () => {
       connection.dispose();
     });
     await connection.ready;
-    await scrollToTestId('configuration-file');
+    await scrollToTestId('open-configuration');
     await page.getByRole('button', { name: 'Open file' }).click();
     expect(bridge.open).toHaveBeenCalledOnce();
-    await page.getByRole('button', { name: 'Show in folder' }).click();
-    expect(bridge.reveal).toHaveBeenCalledOnce();
     const snapshot = useConfigurationStore.getState().snapshot!;
     const publish = bridge.onChange.mock.calls[0][0];
     publish({
@@ -124,26 +122,36 @@ describe('renderer/routes/Settings visual regression', () => {
       expect(document.querySelector('[data-testid="select-theme"]')).toBeDisabled();
       expect(document.querySelector('[data-testid="settings-reset"]')).toBeDisabled();
     });
-    bridge.reload.mockResolvedValue({
+    publish({
       ...snapshot,
       revision: 3,
       config: { settings: { theme: Theme.DARK }, filters: { reasons: ['mention'] } },
     });
-    await page.getByRole('button', { name: 'Reload', exact: true }).click();
     await waitFor(() => {
       expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.DARK);
       expect(document.querySelector('[data-testid="select-theme"]')).toBeEnabled();
-      expect(document.body.textContent).toContain('Configuration reloaded.');
+      expect(document.body.textContent).not.toContain('/settings/theme');
       expect(useFiltersStore.getState().reasons).toEqual(['mention']);
     });
     expect(bridge.update).not.toHaveBeenCalled();
-    bridge.reset.mockResolvedValue({ ...snapshot, revision: 4 });
-    await page.getByRole('button', { name: 'Reset file' }).click();
-    await page.getByRole('alertdialog').getByRole('button', { name: 'Reset file' }).click();
-    await waitFor(() => {
-      expect(document.querySelector('[data-testid="select-theme"]')).toHaveValue(Theme.SYSTEM);
-      expect(useFiltersStore.getState().reasons).toEqual([]);
-    });
+  });
+
+  it.each([
+    [Theme.LIGHT, DesignLanguage.CLASSIC],
+    [Theme.DARK, DesignLanguage.GLASS],
+  ])('shows the configuration path when the file cannot open in %s %s', async (theme, design) => {
+    vi.mocked(window.gitify.configuration.open).mockResolvedValue(false);
+    renderSettings(theme, design);
+    await scrollToTestId('open-configuration');
+    await expect(page.getByTestId('visual-root')).toMatchScreenshot(
+      `settings-configuration-${theme.toLowerCase()}-${design}`,
+    );
+    await page.getByTestId('open-configuration').click();
+    await expect.element(page.getByRole('alert')).toBeVisible();
+    await scrollToTestId('open-configuration');
+    await expect(page.getByTestId('visual-root')).toMatchScreenshot(
+      `settings-configuration-open-failed-${theme.toLowerCase()}-${design}`,
+    );
   });
 
   it('updates Linux autostart by keyboard and reflects external changes', async () => {

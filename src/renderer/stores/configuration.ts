@@ -21,7 +21,7 @@ interface ConfigurationStore {
   hasValidConfig: boolean;
   accountFiltersReady: boolean;
   reload: () => Promise<void>;
-  reset: () => Promise<void>;
+  resetSettings: () => Promise<void>;
 }
 
 export const useConfigurationStore = create<ConfigurationStore>()(() => ({
@@ -29,7 +29,7 @@ export const useConfigurationStore = create<ConfigurationStore>()(() => ({
   hasValidConfig: false,
   accountFiltersReady: true,
   reload: async () => {},
-  reset: async () => {},
+  resetSettings: async () => {},
 }));
 
 // A conflicting write returns the validated document that won on disk.
@@ -284,7 +284,7 @@ export function connectConfiguration(languageReady = Promise.resolve()) {
     hasValidConfig: false,
     accountFiltersReady: false,
     reload: () => request(() => (initialized ? bridge.reload() : initialize())),
-    reset: () => request(() => bridge.reset()),
+    resetSettings: () => request(() => bridge.resetSettings()),
   });
 
   const ready = Promise.all([languageReady, request(initialize)]).then(() => {

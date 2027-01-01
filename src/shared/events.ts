@@ -13,9 +13,8 @@ export const EVENTS = {
   CONFIG_INITIALIZE: `${P}config-initialize`,
   CONFIG_UPDATE: `${P}config-update`,
   CONFIG_RELOAD: `${P}config-reload`,
-  CONFIG_RESET: `${P}config-reset`,
+  CONFIG_RESET_SETTINGS: `${P}config-reset-settings`,
   CONFIG_OPEN: `${P}config-open`,
-  CONFIG_REVEAL: `${P}config-reveal`,
   CONFIG_CHANGED: `${P}config-changed`,
   LANGUAGE_GET: `${P}language-get`,
   LANGUAGE_SET: `${P}language-set`,
@@ -248,9 +247,8 @@ export type EventContracts = AssertEventCoverage<{
     response: ConfigSnapshot;
   };
   [EVENTS.CONFIG_RELOAD]: { request: undefined; response: ConfigSnapshot };
-  [EVENTS.CONFIG_RESET]: { request: undefined; response: ConfigSnapshot };
+  [EVENTS.CONFIG_RESET_SETTINGS]: { request: undefined; response: ConfigSnapshot };
   [EVENTS.CONFIG_OPEN]: { request: undefined; response: boolean };
-  [EVENTS.CONFIG_REVEAL]: { request: undefined; response: boolean };
   [EVENTS.CONFIG_CHANGED]: { request: ConfigSnapshot; response: undefined };
   [EVENTS.LANGUAGE_GET]: { request: undefined; response: LanguageState };
   [EVENTS.LANGUAGE_SET]: { request: Language; response: LanguageState };

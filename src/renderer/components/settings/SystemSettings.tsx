@@ -26,6 +26,7 @@ import {
   keyboardEventToAccelerator,
   MODIFIER_SEGMENTS,
 } from '../../utils/system/keyboardShortcut';
+import { ConfigurationSettings } from './ConfigurationSettings';
 import { SettingsChoice } from './controls/SettingsChoice';
 import { SettingsList } from './controls/SettingsList';
 import { SettingsReveal } from './controls/SettingsReveal';
@@ -511,6 +512,7 @@ export function SystemSettings() {
         <fieldset disabled={readOnly}>
           <AutomaticUpdatesChoice />
         </fieldset>
+        <ConfigurationSettings />
       </SettingsList>
 
       {isLinux && (

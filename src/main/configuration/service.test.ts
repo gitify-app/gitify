@@ -79,6 +79,37 @@ it('uses an existing file before first render, reloads language, and persists be
   }
 });
 
+it('resets the settings and language together and keeps the filters', () => {
+  const service = new ConfigurationService(new ConfigurationFile(filename), false);
+  service.initialize({
+    settings: { language: 'zh-Hans', theme: Theme.DARK },
+    filters: { states: ['open'] },
+  });
+  expect(service.resetSettings().error).toBeNull();
+  expect(getLanguageState().preference).toBeNull();
+  const saved = JSON.parse(fs.readFileSync(filename, 'utf8'));
+  expect(saved.settings).toBeUndefined();
+  expect(saved.filters).toEqual({ states: ['open'] });
+});
+
+it('reports an unseen external edit and resets nothing', () => {
+  const service = new ConfigurationService(new ConfigurationFile(filename), false);
+  service.initialize({ settings: { language: 'zh-Hans', theme: Theme.DARK } });
+  const edited = '{"settings":{"language":"zh-Hans","theme":"LIGHT"}}';
+  fs.writeFileSync(filename, edited);
+  expect(service.resetSettings().error).toBe('changed');
+  expect(fs.readFileSync(filename, 'utf8')).toBe(edited);
+  expect(service.resetSettings().error).toBeNull();
+});
+
+it('clears an unseen external edit during a full reset', () => {
+  const service = new ConfigurationService(new ConfigurationFile(filename), false);
+  service.initialize({ settings: { theme: Theme.DARK } });
+  fs.writeFileSync(filename, '{"settings":{"theme":"LIGHT"}}');
+  service.resetForQuit();
+  expect(JSON.parse(fs.readFileSync(filename, 'utf8')).settings).toBeUndefined();
+});
+
 it('preserves active language and file on invalid preference or write failure', () => {
   const service = new ConfigurationService(new ConfigurationFile(filename), false);
   service.initialize({ settings: { language: 'zh-Hans' } });

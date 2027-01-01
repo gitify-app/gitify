@@ -1,6 +1,6 @@
 # Configure Gitify with a JSON file
 
-Open **Settings → Configuration file** to find the active file, open it in your default JSON editor or show it in its folder. Gitify watches the file while running. **Reload** reads it immediately. Changing the Linux X11 backend takes effect after a restart.
+Select **Settings → System → Configuration file → Open file** to open the active file in your default JSON editor. While Gitify runs, it checks the file every five seconds and applies your edits. Changing the Linux X11 backend takes effect after a restart.
 
 On the first launch after upgrading, Gitify imports previous preferences and filters if the default file is missing. An existing file takes precedence. The smallest valid file is `{}`. Omit a key to follow its default, including the system language. Explicit values stay pinned even if defaults change.
 
@@ -22,7 +22,7 @@ Gitify adds an optional `$schema` URL to new files so editors can suggest keys. 
 
 Gitify validates offline using the bundled schema, regardless of the editor URL. Run `--config-schema` to see settings, defaults, units, search qualifiers and allowed values. Use UTF-8 JSON up to 1 MiB.
 
-Gitify ignores unknown keys when it reads the file. Opening, reloading or saving unchanged settings leaves the file untouched. Gitify removes unknown keys when it saves a change or you reset the file. Invalid values for supported keys block writes.
+Gitify ignores unknown keys when it reads the file. Opening, reloading or saving unchanged settings leaves the file untouched. Gitify removes unknown keys when it saves a change. Invalid values for supported keys block writes.
 
 If `$schema` points to a newer Gitify release, Gitify opens the file read-only. Update Gitify before editing it. Gitify cannot detect a newer release from a custom URL, a local development schema or a file without `$schema`.
 
@@ -66,4 +66,4 @@ Gitify keeps accounts, authentication tokens and account-specific filter selecti
 
 Gitify writes changes from the app to the same file and follows symlinks. For a configuration managed outside Gitify, make the target read-only. You can still select accounts locally. If a running app encounters an invalid or missing file, it keeps the last valid values and pauses writes until the file is repaired. At startup an invalid file stays untouched and Gitify uses defaults.
 
-**Reset Settings** restores preferences in the Settings screen while keeping the language and filters. **Reset file** also clears the language and portable filters after confirmation. Neither signs you out. The tray's full application reset signs you out and clears a writable configuration file.
+**Reset Settings** restores the default settings and the system language. It keeps your filters and does not sign you out. The tray's full application reset signs you out and clears a writable configuration file.

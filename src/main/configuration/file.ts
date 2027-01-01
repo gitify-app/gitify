@@ -10,6 +10,7 @@ import type { ConfigDocument, ConfigPatch, ConfigSnapshot } from '../../shared/c
 import { parseConfigFile, sanitizeLegacy, validateConfig } from './validation';
 
 const MAX_BYTES = 1024 * 1024;
+const WATCH_INTERVAL_MS = 5000;
 const SCHEMA_ROOT = 'https://github.com/gitify-app/gitify/releases/download/';
 const SCHEMA_PATH = '/config.schema.json';
 const SOURCE_ROOT = 'https://raw.githubusercontent.com/gitify-app/gitify/';
@@ -236,7 +237,7 @@ export class ConfigurationFile {
     });
   }
 
-  reset(): FileState {
+  reset({ keepFilters = false } = {}): FileState {
     const before = this.source;
     const { error, readOnly, config } = this.reload();
     if (error || readOnly) {
@@ -246,7 +247,10 @@ export class ConfigurationFile {
       return { ...this.state, error: 'changed' };
     }
     // Reset also removes unknown keys when the filtered document is already empty.
-    return this.save({ $schema: config.$schema }, !!this.check().error);
+    return this.save(
+      { $schema: config.$schema, ...(keepFilters && { filters: config.filters }) },
+      !!this.check().error,
+    );
   }
 
   private save(config: ConfigDocument, force = false): FileState {
@@ -304,7 +308,9 @@ export class ConfigurationFile {
       }
       // Schedule only after the previous stat finishes, even on a slow volume.
       timer.refresh();
-      if (stamp === (this.lastReadStamp ?? this.state.error)) {
+      // Folder permissions also make a file read-only, and its stamp does not include them.
+      const recheckAccess = this.state.readOnly && !this.state.error;
+      if (stamp === (this.lastReadStamp ?? this.state.error) && !recheckAccess) {
         return;
       }
       const before = this.state;
@@ -312,7 +318,7 @@ export class ConfigurationFile {
       if (JSON.stringify(current) !== JSON.stringify(before)) {
         changed(current);
       }
-    }, 1000);
+    }, WATCH_INTERVAL_MS);
     timer.unref();
     return () => {
       stopped = true;
