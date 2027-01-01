@@ -22,6 +22,7 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       release_pr_title: ${{ steps.pr.outputs.prs_created == 'true' && fromJSON(steps.pr.outputs.pr).title || '' }}
+      draft_releases_count: ${{ steps.drafts.outputs.count }}
     steps:
       - name: Run release-please (releases)
         id: release
@@ -48,7 +49,10 @@ jobs:
   milestones:
     name: Milestones
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_created != 'true' }}
+    # Do not sync while an unpublished draft release exists: the latest published
+    # release tag would still point at the previous version, so pull requests
+    # merged after the release PR would be attached to the release already cut.
+    if: ${{ needs.release-please.outputs.release_created != 'true' && needs.release-please.outputs.draft_releases_count == '0' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
