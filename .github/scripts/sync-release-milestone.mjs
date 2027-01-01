@@ -1,11 +1,15 @@
 const RELEASE_PLEASE_BRANCH_PREFIX = 'release-please--';
 const COMMIT_BATCH_SIZE = 50;
 
+export function isReleasePleasePullRequest(pullRequest) {
+  return Boolean(
+    pullRequest.headRefName && pullRequest.headRefName.startsWith(RELEASE_PLEASE_BRANCH_PREFIX),
+  );
+}
+
 export function isEligiblePullRequest(pullRequest) {
   return Boolean(
-    pullRequest.merged &&
-    pullRequest.headRefName &&
-    !pullRequest.headRefName.startsWith(RELEASE_PLEASE_BRANCH_PREFIX),
+    pullRequest.merged && pullRequest.headRefName && !isReleasePleasePullRequest(pullRequest),
   );
 }
 
@@ -102,7 +106,7 @@ export async function listMergedPullRequests(github, { owner, repo, commitShas }
     for (let index = 0; index < batch.length; index += 1) {
       const nodes = response.repository[`commit_${index}`]?.associatedPullRequests?.nodes ?? [];
       for (const pullRequest of nodes) {
-        if (isEligiblePullRequest(pullRequest)) {
+        if (pullRequest.merged && pullRequest.headRefName) {
           pullRequests.set(pullRequest.number, pullRequest);
         }
       }
@@ -128,10 +132,41 @@ export async function syncReleaseMilestone(
   });
 
   let attached = 0;
+  let detached = 0;
   let skipped = 0;
   const failures = [];
 
   for (const pullRequest of pullRequests) {
+    if (isReleasePleasePullRequest(pullRequest)) {
+      if (pullRequest.milestone?.number !== milestoneNumber) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        await github.rest.issues.update({
+          owner,
+          repo,
+          issue_number: pullRequest.number,
+          milestone: null,
+        });
+        detached += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        failures.push(
+          new Error(`Pull request #${pullRequest.number}: ${message}`, {
+            cause: error,
+          }),
+        );
+      }
+      continue;
+    }
+
+    if (!isEligiblePullRequest(pullRequest)) {
+      skipped += 1;
+      continue;
+    }
+
     if (pullRequest.milestone?.number === milestoneNumber) {
       skipped += 1;
       continue;
@@ -158,9 +193,9 @@ export async function syncReleaseMilestone(
   if (failures.length > 0) {
     throw new AggregateError(
       failures,
-      `Failed to attach ${failures.length} pull request(s) to '${milestoneTitle}'; ${attached} succeeded`,
+      `Failed to update ${failures.length} pull request(s) for '${milestoneTitle}'; ${attached} attached, ${detached} detached`,
     );
   }
 
-  return { attached, skipped };
+  return { attached, detached, skipped };
 }

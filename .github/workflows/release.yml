@@ -146,7 +146,7 @@ jobs:
               milestoneTitle: process.env.MILESTONE_TITLE,
             });
             core.info(
-              `Release milestone '${process.env.MILESTONE_TITLE}': attached ${result.attached} pull request(s), skipped ${result.skipped}`,
+              `Release milestone '${process.env.MILESTONE_TITLE}': attached ${result.attached} pull request(s), detached ${result.detached}, skipped ${result.skipped}`,
             );
         env:
           HEAD_SHA: ${{ github.sha }}
