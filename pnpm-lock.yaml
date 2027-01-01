@@ -232,8 +232,8 @@ importers:
         specifier: 3.1.2
         version: 3.1.2(supports-color@7.2.0)
       '@graphql-codegen/cli':
-        specifier: 8.0.0
-        version: 8.0.0(@parcel/watcher@2.6.0)(@types/node@26.6.12)(graphql@17.2.0)(typescript@7.1.2)(ws@8.23.4)
+        specifier: 8.0.1
+        version: 8.0.1(@parcel/watcher@2.6.0)(@types/node@26.6.12)(graphql@17.2.0)(typescript@7.1.2)(ws@8.23.4)
       '@graphql-codegen/schema-ast':
         specifier: 7.0.0
         version: 7.0.0(graphql@17.2.0)
@@ -619,8 +619,8 @@ packages:
     peerDependencies:
       graphql: ^16.0.0 || ^17.0.0
 
-  '@graphql-codegen/cli@8.0.0':
-    resolution: {integrity: sha512-7CyOVEvpalfA6HdW7KH0WCdb9Piu5sGrNvvaqZY6xZOQRMSXt20UwSf4gxAep7FKkA10a7z5iihiPmKLAlErBg==}
+  '@graphql-codegen/cli@8.0.1':
+    resolution: {integrity: sha512-rhF+FTKVy3cw7tbZgiGPQr5ML9E29n/xeHZOp7k1V2/deXPCDi9LtducjE+gzaZtoFdA+ppkZY3Q4n7grw7l0w==}
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -5005,7 +5005,7 @@ snapshots:
       graphql: 17.2.0
       tslib: 2.9.1
 
-  '@graphql-codegen/cli@8.0.0(@parcel/watcher@2.6.0)(@types/node@26.6.12)(graphql@17.2.0)(typescript@7.1.2)(ws@8.23.4)':
+  '@graphql-codegen/cli@8.0.1(@parcel/watcher@2.6.0)(@types/node@26.6.12)(graphql@17.2.0)(typescript@7.1.2)(ws@8.23.4)':
     dependencies:
       '@babel/generator': 7.29.21
       '@babel/template': 7.29.17
