@@ -1,5 +1,35 @@
 # Changelog
 
+## [8.5.0](https://github.com/gitify-app/gitify/compare/v8.4.0...v8.5.0) (2027-01-01)
+
+
+### 🚀 Features
+
+* add an option to hide the inbox SSO warning ([#3868](https://github.com/gitify-app/gitify/issues/3868)) ([694ed24](https://github.com/gitify-app/gitify/commit/694ed24fd36892e4c8a53bfe074e903cdb139d6f))
+* **windows:** add an Arm64 installer ([#3881](https://github.com/gitify-app/gitify/issues/3881)) ([e90c61c](https://github.com/gitify-app/gitify/commit/e90c61c3c3ec518b9c40ce1639fa5eabf41741c5))
+
+
+### 🐛 Bug Fixes
+
+* **bitbucket:** read notifications from the account's Atlassian site ([#3871](https://github.com/gitify-app/gitify/issues/3871)) ([b43b266](https://github.com/gitify-app/gitify/commit/b43b266d2ce728b0f1d3df000584660df1366733))
+* **ci:** skip SonarCloud analysis on fork PRs ([#3885](https://github.com/gitify-app/gitify/issues/3885)) ([1fc7674](https://github.com/gitify-app/gitify/commit/1fc7674ba9dc8fa0b9210d15606fb108649993ce))
+* **ci:** unblock required checks on fork PRs ([#3883](https://github.com/gitify-app/gitify/issues/3883)) ([68761b2](https://github.com/gitify-app/gitify/commit/68761b2cf12ecb8391075c237468358069092821))
+* **github:** open the right page when the API cannot be read ([#3869](https://github.com/gitify-app/gitify/issues/3869)) ([9d45759](https://github.com/gitify-app/gitify/commit/9d457595d03a1e0180caaa86bd0e64be633f54cb))
+* **inbox:** pin the right repository after a failed action ([#3840](https://github.com/gitify-app/gitify/issues/3840)) ([327afce](https://github.com/gitify-app/gitify/commit/327afceeab5b32a160a29d1423aa6e297aa75052))
+* **metrics:** keep popovers above headers and restore tooltip styles ([#3838](https://github.com/gitify-app/gitify/issues/3838)) ([aa557ac](https://github.com/gitify-app/gitify/commit/aa557ac1a11c21ff7a1bebf132156082030444bd))
+
+
+### 🤖 Continuous Integration
+
+* harden PR triage for forks ([#3859](https://github.com/gitify-app/gitify/issues/3859)) ([da1b301](https://github.com/gitify-app/gitify/commit/da1b3010f2ca507cb95b14b7b873353daf039e05))
+
+
+### 📦 Dependency Updates (Core)
+
+* **deps-core:** update @primer/css to v22.3.5 ([#3844](https://github.com/gitify-app/gitify/issues/3844)) ([eb6fde6](https://github.com/gitify-app/gitify/commit/eb6fde621e2d13bdcfd75c1a8692af1101e36833))
+* **deps-core:** update electron to v45.8.2 ([#3845](https://github.com/gitify-app/gitify/issues/3845)) ([a1087ef](https://github.com/gitify-app/gitify/commit/a1087efc86b5b4e0fce699d5105b80578d3d3830))
+* **deps-core:** update electron-log to v5.5.0 ([#3874](https://github.com/gitify-app/gitify/issues/3874)) ([7d1a37d](https://github.com/gitify-app/gitify/commit/7d1a37d26072943ef881fd27ab0b9119db809a54))
+
 ## [8.4.0](https://github.com/gitify-app/gitify/compare/v8.3.0...v8.4.0) (2026-12-17)
 
 
