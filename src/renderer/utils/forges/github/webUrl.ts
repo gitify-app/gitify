@@ -54,7 +54,8 @@ export function deriveWebUrl(notification: RawGitifyNotification): Link | undefi
   }
 
   const [resource, id] = subject[1].split('/');
-  webUrl.pathname += `/${SUBJECT_PATHS[resource]}/${id}`;
+  const repositoryPath = webUrl.pathname.replace(/\/+$/, '');
+  webUrl.pathname = `${repositoryPath}/${SUBJECT_PATHS[resource]}/${id}`;
 
   const comment = matchPath(latestCommentUrl, COMMENT_PATTERN);
   if (comment) {

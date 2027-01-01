@@ -55,6 +55,10 @@ describe('renderer/utils/forges/github/webUrl.ts', () => {
     expect(derive(`${API}/pulls/123?page=1`)).toBe(`${WEB}/pull/123`);
   });
 
+  it('ignores a trailing slash on the repository URL', () => {
+    expect(derive(`${API}/pulls/123`, null, `${WEB}/`)).toBe(`${WEB}/pull/123`);
+  });
+
   it('returns undefined when the repository URL cannot be parsed', () => {
     expect(derive(`${API}/pulls/123`, null, '')).toBeUndefined();
   });

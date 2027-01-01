@@ -176,12 +176,15 @@ describe('renderer/utils/notifications/url.ts', () => {
 
     it('does not derive a page when the API lookup succeeds', async () => {
       const deriveSpy = vi.spyOn(githubAdapter, 'deriveWebUrl');
-      followUrlSpy.mockResolvedValueOnce({ html_url: mockHtmlUrl });
+      try {
+        followUrlSpy.mockResolvedValueOnce({ html_url: mockHtmlUrl });
 
-      await generateNotificationWebUrl(mockGitifyNotification);
+        await generateNotificationWebUrl(mockGitifyNotification);
 
-      expect(deriveSpy).not.toHaveBeenCalled();
-      deriveSpy.mockRestore();
+        expect(deriveSpy).not.toHaveBeenCalled();
+      } finally {
+        deriveSpy.mockRestore();
+      }
     });
 
     it('opens the default page when the API cannot be read and no page can be derived', async () => {
