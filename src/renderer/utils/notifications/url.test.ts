@@ -86,6 +86,12 @@ describe('renderer/utils/notifications/url.ts', () => {
       'notification_referrer_id=MDE4Ok5vdGlmaWNhdGlvblRocmVhZDEzODY2MTA5NjoxMjM0NTY3ODk%3D';
 
     const followUrlSpy = vi.spyOn(githubAdapter.accountOps, 'followUrl');
+    const deriveWebUrlSpy = vi.spyOn(githubAdapter, 'deriveWebUrl');
+
+    afterEach(() => {
+      followUrlSpy.mockReset();
+      deriveWebUrlSpy.mockReset();
+    });
 
     it('Subject HTML URL: prefer if available from enrichment stage', async () => {
       const mockSubjectHtmlUrl = 'https://gitify.io/' as Link;
@@ -175,16 +181,11 @@ describe('renderer/utils/notifications/url.ts', () => {
     });
 
     it('does not derive a page when the API lookup succeeds', async () => {
-      const deriveSpy = vi.spyOn(githubAdapter, 'deriveWebUrl');
-      try {
-        followUrlSpy.mockResolvedValueOnce({ html_url: mockHtmlUrl });
+      followUrlSpy.mockResolvedValueOnce({ html_url: mockHtmlUrl });
 
-        await generateNotificationWebUrl(mockGitifyNotification);
+      await generateNotificationWebUrl(mockGitifyNotification);
 
-        expect(deriveSpy).not.toHaveBeenCalled();
-      } finally {
-        deriveSpy.mockRestore();
-      }
+      expect(deriveWebUrlSpy).not.toHaveBeenCalled();
     });
 
     it('opens the default page when the API cannot be read and no page can be derived', async () => {
