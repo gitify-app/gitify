@@ -4,8 +4,8 @@ const COMMIT_BATCH_SIZE = 50;
 export function isEligiblePullRequest(pullRequest) {
   return Boolean(
     pullRequest.merged &&
-      pullRequest.headRefName &&
-      !pullRequest.headRefName.startsWith(RELEASE_PLEASE_BRANCH_PREFIX),
+    pullRequest.headRefName &&
+    !pullRequest.headRefName.startsWith(RELEASE_PLEASE_BRANCH_PREFIX),
   );
 }
 
@@ -15,28 +15,31 @@ async function resolveTagCommitSha(github, { owner, repo, tag }) {
     repo,
     ref: `tags/${tag}`,
   });
-  if (ref.object.type === 'commit') return ref.object.sha;
+  if (ref.object.type === 'commit') {
+    return ref.object.sha;
+  }
   if (ref.object.type === 'tag') {
     const { data: annotatedTag } = await github.rest.git.getTag({
       owner,
       repo,
       tag_sha: ref.object.sha,
     });
-    if (annotatedTag.object.type === 'commit') return annotatedTag.object.sha;
+    if (annotatedTag.object.type === 'commit') {
+      return annotatedTag.object.sha;
+    }
   }
   throw new Error(`Unsupported release tag object type for ${tag}`);
 }
 
-export async function listCommitShasSinceLatestRelease(
-  github,
-  { owner, repo, headSha },
-) {
+export async function listCommitShasSinceLatestRelease(github, { owner, repo, headSha }) {
   let release;
   try {
     const response = await github.rest.repos.getLatestRelease({ owner, repo });
     release = response.data;
   } catch (error) {
-    if (error.status !== 404) throw error;
+    if (error.status !== 404) {
+      throw error;
+    }
     return [headSha];
   }
 
@@ -55,7 +58,9 @@ export async function listCommitShasSinceLatestRelease(
       per_page: 100,
       page,
     });
-    if (commits.length === 0) break;
+    if (commits.length === 0) {
+      break;
+    }
 
     let foundBase = false;
     for (const commit of commits) {
@@ -65,19 +70,18 @@ export async function listCommitShasSinceLatestRelease(
       }
       commitShas.push(commit.sha);
     }
-    if (foundBase) return [...new Set(commitShas)];
-    if (commits.length < 100) break;
+    if (foundBase) {
+      return [...new Set(commitShas)];
+    }
+    if (commits.length < 100) {
+      break;
+    }
   }
 
-  throw new Error(
-    `Release base commit ${baseSha} is not an ancestor of ${headSha}`,
-  );
+  throw new Error(`Release base commit ${baseSha} is not an ancestor of ${headSha}`);
 }
 
-export async function listMergedPullRequests(
-  github,
-  { owner, repo, commitShas },
-) {
+export async function listMergedPullRequests(github, { owner, repo, commitShas }) {
   const pullRequests = new Map();
 
   for (let start = 0; start < commitShas.length; start += COMMIT_BATCH_SIZE) {
@@ -94,9 +98,7 @@ export async function listMergedPullRequests(
     );
 
     for (let index = 0; index < batch.length; index += 1) {
-      const nodes =
-        response.repository[`commit_${index}`]?.associatedPullRequests
-          ?.nodes ?? [];
+      const nodes = response.repository[`commit_${index}`]?.associatedPullRequests?.nodes ?? [];
       for (const pullRequest of nodes) {
         if (isEligiblePullRequest(pullRequest)) {
           pullRequests.set(pullRequest.number, pullRequest);
