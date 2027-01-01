@@ -78,7 +78,7 @@ const config = {
     target: [
       {
         target: 'nsis',
-        arch: ['x64'],
+        arch: ['x64', 'arm64'],
       },
     ],
     icon: 'assets/images/app-icon.ico',
@@ -86,6 +86,7 @@ const config = {
   nsis: {
     oneClick: false,
     uninstallDisplayName: 'Gitify',
+    buildUniversalInstaller: false, // one installer per architecture
   },
   linux: {
     target: ['AppImage', 'deb', 'rpm'],

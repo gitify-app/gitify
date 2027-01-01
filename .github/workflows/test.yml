@@ -90,8 +90,9 @@ jobs:
     needs: run-unit-tests
     permissions:
       contents: read
-    # Same-repository PRs can read SONAR_TOKEN here. Fork PRs are analyzed by
-    # the SonarCloud Fork Analysis workflow after CI completes.
+    # Fork PRs cannot read SONAR_TOKEN, so they skip this job. GitHub treats a
+    # skipped job as success, keeping fork PRs unblocked while same-repository
+    # PRs still wait for the SonarQube Cloud quality gate below.
     if: github.event.pull_request.head.repo.fork == false
 
     steps:
@@ -115,6 +116,8 @@ jobs:
 
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@v9.0.0
+        with:
+          args: -Dsonar.qualitygate.wait=true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
