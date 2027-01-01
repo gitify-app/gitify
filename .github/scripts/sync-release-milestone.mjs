@@ -50,35 +50,37 @@ export async function listCommitShasSinceLatestRelease(github, { owner, repo, he
   });
 
   const commitShas = [];
-  for (let page = 1; ; page += 1) {
-    const { data: commits } = await github.rest.repos.listCommits({
+  let totalCommits = Infinity;
+  for (let page = 1; commitShas.length < totalCommits; page += 1) {
+    const { data: comparison } = await github.rest.repos.compareCommitsWithBasehead({
       owner,
       repo,
-      sha: headSha,
+      basehead: `${baseSha}...${headSha}`,
       per_page: 100,
       page,
     });
-    if (commits.length === 0) {
-      break;
+    if (comparison.status === 'identical') {
+      return [];
+    }
+    if (comparison.status !== 'ahead') {
+      throw new Error(`Release base commit ${baseSha} is not an ancestor of ${headSha}`);
     }
 
-    let foundBase = false;
-    for (const commit of commits) {
-      if (commit.sha === baseSha) {
-        foundBase = true;
-        break;
-      }
-      commitShas.push(commit.sha);
-    }
-    if (foundBase) {
-      return [...new Set(commitShas)];
-    }
-    if (commits.length < 100) {
+    totalCommits = comparison.total_commits;
+    const pageShas = comparison.commits.map((commit) => commit.sha);
+    if (pageShas.length === 0) {
       break;
     }
+    commitShas.push(...pageShas);
   }
 
-  throw new Error(`Release base commit ${baseSha} is not an ancestor of ${headSha}`);
+  if (commitShas.length < totalCommits) {
+    throw new Error(
+      `Expected ${totalCommits} commits between ${baseSha} and ${headSha}, received ${commitShas.length}`,
+    );
+  }
+
+  return [...new Set(commitShas)];
 }
 
 export async function listMergedPullRequests(github, { owner, repo, commitShas }) {
