@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/jdx/arbitre/main/schema/arbitre-config.json
+
+# Strict migration baseline: the pedantic profile enables every rule, and
+# strict-exit fails CI for findings at warn/info as well as error.
+profile: pedantic
+strict-exit: true
+
+rules:
+  unpinned-uses:
+    policies:
+      # Migrated from .github/zizmor.yml: first-party reusable workflow is
+      # allowed to follow main.
+      '*': hash-pin
+      gitify-app/renovate-config/.github/workflows/renovate-config-validator.yml: ref-pin
+  secrets-outside-env:
+    # zizmor previously disabled this rule. Keep the repository's existing
+    # secrets explicitly allowed so new secrets still fail until they move to
+    # protected environments.
+    allow:
+      - APPLE_ID_PASSWORD
+      - APPLE_ID_TEAM_ID
+      - APPLE_ID_USERNAME
+      - CSC_KEY_PASSWORD
+      - CSC_LINK
+      - NETLIFY_BUILD_HOOK_URL
+      - OAUTH_CLIENT_ID
+      - SONAR_TOKEN
+      - WIN_CSC_KEY_PASSWORD
+      - WIN_CSC_LINK

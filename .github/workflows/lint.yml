@@ -5,10 +5,15 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   lint-code:
     name: Lint Code [vite-plus]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
 
@@ -37,8 +42,9 @@ jobs:
         run: vp run i18n:lint
 
   lint-actions:
-    name: Lint GitHub Actions [actionlint]
-    runs-on: ubuntu-latest
+    name: Lint GitHub Actions [arbitre]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read
 
@@ -50,24 +56,20 @@ jobs:
           sparse-checkout: .github/
 
       - name: GitHub Actions linter
-        shell: bash
         env:
           # Update both pins together using the release's Linux amd64 archive checksum.
-          ACTIONLINT_VERSION: '1.7.12'
-          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          ARBITRE_VERSION: '3.3.0'
+          ARBITRE_SHA256: 56bae65c472f5ab3ce72501dbd3d8fa335a78d7f2148f01c1de57de71f437c76
         run: |
           set -euo pipefail
-          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          archive="arbitre_${ARBITRE_VERSION}_linux_amd64.tar.gz"
           curl --fail --silent --show-error --location --retry 3 --max-time 60 \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/${archive}" \
+            "https://github.com/jdx/arbitre/releases/download/v${ARBITRE_VERSION}/${archive}" \
             --output "$RUNNER_TEMP/$archive"
-          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
-          pipx install pyflakes==3.2.0
-          export PATH="$HOME/.local/bin:$PATH"
-          shellcheck --version
-          pyflakes --version
-          "$RUNNER_TEMP/actionlint"
+          echo "$ARBITRE_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/arbitre"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/arbitre" arbitre
+          "$RUNNER_TEMP/arbitre/arbitre" --profile correctness
 
       - name: Install GitHub Actions lockfile verifier
         run: gh extension install github/gh-actions-lock --pin "$GH_ACTIONS_LOCK_VERSION"

@@ -3,8 +3,6 @@ name: Build
 on:
   workflow_call:
     secrets:
-      OAUTH_CLIENT_ID:
-        required: true
       # Signing certificates
       CSC_LINK:
         required: true
@@ -17,29 +15,34 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   build:
     name: Build ${{ matrix.platform }} [electron-builder]
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-26
             platform: macOS
             package-cmd: vp run package:macos --publish=never -c.mac.identity=null
             cleanup-path: dist/mac-universal
             verify-path: dist/mac-universal/Gitify.app
             fuse-path: dist/mac-universal/Gitify.app
             artifact-name: Gitify-dist-mac
-          - os: windows-latest
+          - os: windows-2025
             platform: Windows
             package-cmd: vp run package:win --publish=never
             cleanup-path: dist/win-unpacked dist/win-arm64-unpacked
             verify-path: dist/win-unpacked dist/win-arm64-unpacked
             fuse-path: dist/win-unpacked/Gitify.exe dist/win-arm64-unpacked/Gitify.exe
             artifact-name: Gitify-dist-win
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: Linux
             package-cmd: vp run package:linux --publish=never
             cleanup-path: dist/linux-unpacked
@@ -63,22 +66,35 @@ jobs:
         run: vp run build
 
       - name: Package for ${{ matrix.platform }}
-        run: ${{ matrix.package-cmd }}
         env:
+          PACKAGE_CMD: ${{ matrix.package-cmd }}
           # Signing certificates - important to use the correct cert per platform
           CSC_LINK: ${{ matrix.platform == 'macOS' && secrets.CSC_LINK || (matrix.platform == 'windows' && secrets.WIN_CSC_LINK || '') }}
           CSC_KEY_PASSWORD: ${{ matrix.platform == 'macOS' && secrets.CSC_KEY_PASSWORD || (matrix.platform == 'windows' && secrets.WIN_CSC_KEY_PASSWORD || '') }}
+        run: |
+          read -r -a package_cmd <<< "$PACKAGE_CMD"
+          "${package_cmd[@]}"
 
       - name: Verify packaged dependencies
-        shell: bash
-        run: node scripts/verifyPackagedDependencies.js ${{ matrix.verify-path }}
+        env:
+          VERIFY_PATH: ${{ matrix.verify-path }}
+        run: |
+          read -r -a paths <<< "$VERIFY_PATH"
+          node scripts/verifyPackagedDependencies.js "${paths[@]}"
 
       - name: Verify Electron fuses
-        run: node scripts/verifyFuses.js ${{ matrix.fuse-path }}
+        env:
+          FUSE_PATH: ${{ matrix.fuse-path }}
+        run: |
+          read -r -a paths <<< "$FUSE_PATH"
+          node scripts/verifyFuses.js "${paths[@]}"
 
       - name: Clean up builds
-        shell: bash
-        run: rm -rfv ${{ matrix.cleanup-path }}
+        env:
+          CLEANUP_PATH: ${{ matrix.cleanup-path }}
+        run: |
+          read -r -a paths <<< "$CLEANUP_PATH"
+          rm -rfv "${paths[@]}"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7.0.2

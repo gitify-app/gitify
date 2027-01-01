@@ -5,6 +5,9 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/apple-notarization-readiness.yml':
         - 'actions/checkout@v7.0.1'
+    '.github/workflows/arbitre.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'jdx/arbitre@v3.3.0'
     '.github/workflows/build.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
@@ -35,9 +38,6 @@ workflows:
         - 'amannn/action-semantic-pull-request@v6.1.5'
         - 'fuxingloh/multi-labeler@v5.0.0'
     '.github/workflows/website.yml': []
-    '.github/workflows/zizmor.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'zizmorcore/zizmor-action@v0.10.0'
 dependencies:
     'actions/checkout@v7.0.1':
         ref: 'v7.0.1'
@@ -84,6 +84,13 @@ dependencies:
         commit: 'sha1-27f1e904f8f8f51ba798e71484ab92895a74d0dc'
         owner_id: 16785467
         repo_id: 262236530
+    'jdx/arbitre@v3.3.0':
+        ref: 'v3.3.0'
+        commit: 'sha1-7a7f6425ae6be844ae1f26b08d837b41a190ba15'
+        owner_id: 216188
+        repo_id: 1404951382
+        uses:
+            - 'github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
     'sonarsource/sonarqube-scan-action@v9.0.0':
         ref: 'v9.0.0'
         commit: 'sha1-df8fcbf68e4d0aa897a60b23717c13dec6bfe079'
@@ -94,10 +101,3 @@ dependencies:
         commit: 'sha1-4cbb64a53e7dfdd97c7d96a8ba859a70b38ed060'
         owner_id: 149750581
         repo_id: 1133264797
-    'zizmorcore/zizmor-action@v0.10.0':
-        ref: 'v0.10.0'
-        commit: 'sha1-1e39f8d373aa54ec2f761ee0c382a90848d21b38'
-        owner_id: 210636713
-        repo_id: 985558803
-        uses:
-            - 'github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c'

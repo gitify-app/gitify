@@ -6,7 +6,7 @@
     "lokalise.i18n-ally",
     "oxc.oxc-vscode",
     "SonarSource.sonarlint-vscode",
-    "vitest.explorer",
-    "zizmor.zizmor-vscode"
+    "redhat.vscode-yaml",
+    "vitest.explorer"
   ]
 }

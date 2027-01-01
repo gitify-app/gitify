@@ -9,29 +9,42 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   add-milestone:
-    if: github.event.pull_request.merged == true
-    runs-on: ubuntu-latest
+    name: Add milestone on PR merge
+    if: ${{ github.event.pull_request.merged == true }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
-      pull-requests: write
+      pull-requests: write # add or update the PR milestone
     steps:
       - name: Get open milestone
         id: milestone
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
-          milestone=$(gh api repos/${{ github.repository }}/milestones \
+          milestone=$(gh api "repos/${REPO}/milestones" \
             --jq '.[] | select(.state=="open") | .title' | head -n 1)
           echo "Found milestone: $milestone"
           echo "milestone=$milestone" >> "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Add milestone to PR
-        if: steps.milestone.outputs.milestone != ''
-        run: |
-          gh pr edit ${{ github.event.pull_request.number }} \
-            --repo ${{ github.repository }} \
-            --milestone "${STEPS_MILESTONE_OUTPUTS_MILESTONE}"
+        if: ${{ steps.milestone.outputs.milestone != '' }}
         env:
-          STEPS_MILESTONE_OUTPUTS_MILESTONE: ${{ steps.milestone.outputs.milestone }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          STEPS_MILESTONE_OUTPUTS_MILESTONE: ${{ steps.milestone.outputs.milestone }}
+        run: |
+          gh pr edit "${PR_NUMBER}" \
+            --repo "${REPO}" \
+            --milestone "${STEPS_MILESTONE_OUTPUTS_MILESTONE}"

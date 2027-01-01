@@ -8,10 +8,15 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   run-unit-tests:
     name: Run Tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
 
@@ -35,12 +40,14 @@ jobs:
         with:
           name: code-coverage-report
           path: coverage/lcov.info
+          if-no-files-found: error
 
   visual-regression:
     name: Visual Regression
     # arm64, where the baselines were first generated. `scripts/visual.sh` also
     # runs on amd64 hosts, whose renders differ only within the tolerance.
     runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
     permissions:
       contents: read
 
@@ -76,7 +83,7 @@ jobs:
       # Vitest writes the actual and diff images here; the reference stays in
       # __screenshots__. Download this to see what changed.
       - name: Archive visual diffs
-        if: failure()
+        if: ${{ failure() }}
         uses: actions/upload-artifact@v7.0.2
         with:
           name: visual-regression-diffs
@@ -86,14 +93,15 @@ jobs:
 
   sonarqube:
     name: SonarQube Cloud Analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     needs: run-unit-tests
     permissions:
       contents: read
     # Fork PRs cannot read SONAR_TOKEN, so they skip this job. GitHub treats a
     # skipped job as success, keeping fork PRs unblocked while same-repository
     # PRs still wait for the SonarQube Cloud quality gate below.
-    if: github.event.pull_request.head.repo.fork == false
+    if: ${{ github.event.pull_request.head.repo.fork == false }}
 
     steps:
       - name: Checkout

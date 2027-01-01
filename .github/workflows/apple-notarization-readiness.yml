@@ -7,6 +7,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: apple-notarization-${{ github.event.pull_request.number }}
   cancel-in-progress: true
@@ -18,7 +22,7 @@ jobs:
     # `main`. Only release PRs need the macOS-only notary service check; every
     # other PR gets a fast no-op on Ubuntu. Running it everywhere would block
     # unrelated work whenever an Apple agreement lapses.
-    runs-on: ${{ startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && 'macos-latest' || 'ubuntu-latest' }}
+    runs-on: ${{ startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository && 'macos-26' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
