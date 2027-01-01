@@ -1,0 +1,107 @@
+name: SonarCloud Fork Analysis
+
+on:
+  # Fork PRs cannot read SONAR_TOKEN under `pull_request`, so CI (untrusted)
+  # uploads coverage and this trusted `workflow_run` workflow runs the scanner.
+  # It only reads the pull request source and never executes pull request code.
+  workflow_run: # zizmor: ignore[dangerous-triggers]
+    workflows:
+      - CI
+    types:
+      - completed
+
+permissions: {}
+
+concurrency:
+  group: sonarcloud-fork-${{ github.event.workflow_run.id }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze fork pull request
+    # Fork PRs cannot read SONAR_TOKEN or report checks from a `pull_request`
+    # workflow. CI runs the untrusted code and uploads the coverage report;
+    # this trusted `workflow_run` workflow hands the pull request source to the
+    # Sonar scanner and never executes code or scripts from the pull request.
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_repository.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read # download the coverage artifact from the CI run
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Resolve pull request metadata
+        id: pr
+        uses: actions/github-script@v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const headRepository = run.head_repository;
+            const { data: pullRequests } = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              head: `${headRepository.owner.login}:${run.head_branch}`,
+              per_page: 100,
+            });
+            const pullRequest = pullRequests.find(
+              (candidate) =>
+                candidate.head.sha === run.head_sha &&
+                candidate.head.repo.full_name === headRepository.full_name &&
+                candidate.base.repo.full_name === `${context.repo.owner}/${context.repo.repo}`,
+            );
+            if (!pullRequest) {
+              core.setFailed(
+                `No open pull request found for ${headRepository.full_name}:${run.head_branch} at ${run.head_sha}`,
+              );
+              return;
+            }
+            core.setOutput('number', String(pullRequest.number));
+            core.setOutput('head_sha', pullRequest.head.sha);
+            core.setOutput('head_ref', pullRequest.head.ref);
+            core.setOutput('base_ref', pullRequest.base.ref);
+
+      - name: Checkout pull request source for scanning
+        uses: actions/checkout@v7.0.1
+        with:
+          # Read-only checkout of the pull request head. No pull request code
+          # is executed by this workflow.
+          ref: refs/pull/${{ steps.pr.outputs.number }}/head
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Restore trusted Sonar configuration
+        env:
+          BASE_REF: ${{ steps.pr.outputs.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          git show "refs/remotes/origin/${BASE_REF}:sonar-project.properties" > sonar-project.properties
+          rm -f .sonarcloud.properties
+
+      - name: Download coverage report
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: code-coverage-report
+          path: coverage
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: SonarQube Cloud Scan
+        uses: SonarSource/sonarqube-scan-action@v9.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >-
+            -Dsonar.ci.autoconfig.disabled=true
+            -Dsonar.pullrequest.provider=github
+            -Dsonar.pullrequest.github.repository=${{ github.repository }}
+            -Dsonar.pullrequest.key=${{ steps.pr.outputs.number }}
+            -Dsonar.pullrequest.branch=${{ steps.pr.outputs.head_ref }}
+            -Dsonar.pullrequest.base=${{ steps.pr.outputs.base_ref }}
+            -Dsonar.scm.revision=${{ steps.pr.outputs.head_sha }}

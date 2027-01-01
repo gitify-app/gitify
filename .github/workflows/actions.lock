@@ -10,6 +10,9 @@ workflows:
         - 'actions/upload-artifact@v7.0.2'
         - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/ci.yml': []
+    '.github/workflows/codeql.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'github/codeql-action@v4.39.7'
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'voidzero-dev/setup-vp@v1.23.3'
@@ -22,6 +25,11 @@ workflows:
     '.github/workflows/release.yml':
         - 'googleapis/release-please-action@v5.0.4'
     '.github/workflows/renovate.yml': []
+    '.github/workflows/sonarcloud-fork.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/download-artifact@v8.0.2'
+        - 'actions/github-script@v9.0.0'
+        - 'sonarsource/sonarqube-scan-action@v9.0.0'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/download-artifact@v8.0.2'
@@ -67,6 +75,11 @@ dependencies:
         owner_id: 4266087
         repo_id: 329257641
     'github/codeql-action@536ab0cf61cdc964bbc218ac93b5274e7c297b2c':
+        ref: 'v4.39.7'
+        commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
+        owner_id: 9919
+        repo_id: 259445878
+    'github/codeql-action@v4.39.7':
         ref: 'v4.39.7'
         commit: 'sha1-536ab0cf61cdc964bbc218ac93b5274e7c297b2c'
         owner_id: 9919
