@@ -16,13 +16,14 @@ workflows:
     '.github/workflows/lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'voidzero-dev/setup-vp@v1.23.3'
-    '.github/workflows/milestone.yml': []
     '.github/workflows/publish.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/github-script@v9.0.0'
         - 'actions/upload-artifact@v7.0.2'
         - 'voidzero-dev/setup-vp@v1.23.3'
     '.github/workflows/release.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/github-script@v9.0.0'
         - 'googleapis/release-please-action@v5.0.4'
     '.github/workflows/renovate.yml': []
     '.github/workflows/test.yml':

@@ -22,6 +22,7 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
       release_pr_title: ${{ steps.pr.outputs.prs_created == 'true' && fromJSON(steps.pr.outputs.pr).title || '' }}
+      draft_releases_count: ${{ steps.drafts.outputs.count }}
     steps:
       - name: Run release-please (releases)
         id: release
@@ -48,11 +49,14 @@ jobs:
   milestones:
     name: Milestones
     needs: release-please
-    if: ${{ needs.release-please.outputs.release_pr_title != '' }}
+    # Do not sync while an unpublished draft release exists: the latest published
+    # release tag would still point at the previous version, so pull requests
+    # merged after the release PR would be attached to the release already cut.
+    if: ${{ needs.release-please.outputs.release_created != 'true' && needs.release-please.outputs.draft_releases_count == '0' }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       issues: write
-      pull-requests: write
     steps:
       - name: Ensure open milestone for upcoming release
         id: ensure
@@ -62,74 +66,91 @@ jobs:
           TITLE: ${{ needs.release-please.outputs.release_pr_title }}
         run: |
           # The release-please release PR title is `chore(main): release X.Y.Z`.
-          # Parse the version so the open milestone always tracks the next release.
-          version=$(printf '%s' "${TITLE}" | sed -n -E 's/.*release[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')
-          if [ -z "${version}" ]; then
-            echo "::warning::Could not parse a version from the release-please PR title '${TITLE}'"
-            exit 0
-          fi
-
-          target="Release ${version}"
-          description="Upcoming release; merged pull requests ship in v${version}."
+          # When it is available, keep the open milestone in sync with the next
+          # version. Otherwise reuse the single existing open milestone.
           open=$(gh api --method GET "repos/${REPO}/milestones?state=open&per_page=100" \
             --jq '[.[] | {number, title, description: (.description // "")}]')
           count=$(printf '%s' "${open}" | jq 'length')
 
-          if [ "${count}" -eq 0 ]; then
-            gh api --method POST "repos/${REPO}/milestones" \
-              -f "title=${target}" \
-              -f "description=${description}"
-            echo "Created open milestone '${target}'"
-          elif [ "${count}" -eq 1 ]; then
-            current=$(printf '%s' "${open}" | jq -r '.[0].title')
-            current_description=$(printf '%s' "${open}" | jq -r '.[0].description')
-            if [ "${current}" != "${target}" ] || [ "${current_description}" != "${description}" ]; then
-              number=$(printf '%s' "${open}" | jq -r '.[0].number')
-              # Rename (not recreate): pull requests already attached stay attached
-              # and still ship in the bumped version.
-              gh api --method PATCH "repos/${REPO}/milestones/${number}" \
+          if [ -n "${TITLE}" ]; then
+            version=$(printf '%s' "${TITLE}" | sed -n -E 's/.*release[[:space:]]+([0-9]+\.[0-9]+\.[0-9]+).*/\1/p')
+            if [ -z "${version}" ]; then
+              echo "::warning::Could not parse a version from the release-please PR title '${TITLE}'"
+              exit 0
+            fi
+
+            target="Release ${version}"
+            description="Upcoming release; merged pull requests ship in v${version}."
+
+            if [ "${count}" -eq 0 ]; then
+              number=$(gh api --method POST "repos/${REPO}/milestones" \
                 -f "title=${target}" \
-                -f "description=${description}"
-              echo "Updated open milestone '${current}' to '${target}'"
+                -f "description=${description}" \
+                --jq '.number')
+              echo "Created open milestone '${target}'"
+            elif [ "${count}" -eq 1 ]; then
+              number=$(printf '%s' "${open}" | jq -r '.[0].number')
+              current=$(printf '%s' "${open}" | jq -r '.[0].title')
+              current_description=$(printf '%s' "${open}" | jq -r '.[0].description')
+              if [ "${current}" != "${target}" ] || [ "${current_description}" != "${description}" ]; then
+                # Rename (not recreate): pull requests already attached stay attached
+                # and still ship in the bumped version.
+                gh api --method PATCH "repos/${REPO}/milestones/${number}" \
+                  -f "title=${target}" \
+                  -f "description=${description}"
+                echo "Updated open milestone '${current}' to '${target}'"
+              else
+                echo "Open milestone '${target}' already exists"
+              fi
             else
-              echo "Open milestone '${target}' already exists"
+              echo "::warning::Expected at most one open milestone, found ${count}; leaving them untouched"
+              exit 0
             fi
+          elif [ "${count}" -eq 1 ]; then
+            number=$(printf '%s' "${open}" | jq -r '.[0].number')
+            target=$(printf '%s' "${open}" | jq -r '.[0].title')
+            echo "Using existing open milestone '${target}'"
           else
-            echo "::warning::Expected at most one open milestone, found ${count}; leaving them untouched"
+            echo "::warning::No release PR title and expected one open milestone, found ${count}; skipping"
             exit 0
           fi
 
-          echo "target=${target}" >> "$GITHUB_OUTPUT"
+          {
+            echo "target=${target}"
+            echo "number=${number}"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Attach triggering pull request(s)
+      - name: Checkout trusted release automation
         if: steps.ensure.outputs.target != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-          TARGET: ${{ steps.ensure.outputs.target }}
-        run: |
-          # milestone.yml can lose a race with this job: it evaluates the open
-          # milestone on `pull_request: closed`, before release-please has opened
-          # the next release PR and this job has created the milestone. Resolve the
-          # pull request(s) for the push tip and attach any that shipped without one,
-          # so they are neither missing from the cycle's milestone nor the notify job.
-          prs=$(gh api "repos/${REPO}/commits/${SHA}/pulls" \
-            --jq '.[] | select(.merged_at != null) | [.number, (.milestone.title // "")] | @tsv')
-          if [ -z "${prs}" ]; then
-            echo "No merged pull request associated with ${SHA}; nothing to attach"
-            exit 0
-          fi
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
 
-          while IFS=$'\t' read -r number current; do
-            if [ -z "${number}" ]; then continue; fi
-            if [ "${current}" = "${TARGET}" ]; then
-              echo "Pull request #${number} already on '${TARGET}'; skipping"
-              continue
-            fi
-            gh pr edit "${number}" --repo "${REPO}" --milestone "${TARGET}"
-            echo "Attached pull request #${number} to '${TARGET}'"
-          done <<< "${prs}"
+      - name: Attach merged pull requests to release milestone
+        if: steps.ensure.outputs.target != ''
+        uses: actions/github-script@v9.0.0
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const { pathToFileURL } = await import('node:url');
+            const scriptUrl = pathToFileURL(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/sync-release-milestone.mjs`,
+            );
+            const { syncReleaseMilestone } = await import(scriptUrl);
+            const result = await syncReleaseMilestone(github, {
+              ...context.repo,
+              headSha: process.env.HEAD_SHA,
+              milestoneNumber: Number(process.env.MILESTONE_NUMBER),
+              milestoneTitle: process.env.MILESTONE_TITLE,
+            });
+            core.info(
+              `Release milestone '${process.env.MILESTONE_TITLE}': attached ${result.attached} pull request(s), detached ${result.detached}, skipped ${result.skipped}`,
+            );
+        env:
+          HEAD_SHA: ${{ github.sha }}
+          MILESTONE_NUMBER: ${{ steps.ensure.outputs.number }}
+          MILESTONE_TITLE: ${{ steps.ensure.outputs.target }}
 
   lint:
     name: Lint App
