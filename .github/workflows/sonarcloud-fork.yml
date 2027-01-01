@@ -82,6 +82,9 @@ jobs:
           ref: refs/pull/${{ steps.pr.outputs.number }}/head
           fetch-depth: 0
           persist-credentials: false
+          # This workflow only reads fork source for the scanner. It restores
+          # trusted config from the base branch and never executes fork code.
+          allow-unsafe-pr-checkout: true # zizmor: ignore[dangerous-checkout]
 
       - name: Restore trusted Sonar configuration
         env:
