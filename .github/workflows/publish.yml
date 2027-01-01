@@ -35,13 +35,21 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   # Fail in seconds instead of after a build, sign, and notarize cycle. The
   # release PR gate should already have caught this, but manual dispatches and
   # expired agreements still deserve a clear, early error.
   preflight:
     name: Apple notarization preflight
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 10
     permissions:
       contents: read
@@ -61,26 +69,27 @@ jobs:
   release:
     name: Publish ${{ matrix.platform }} [electron-builder]
     needs: preflight
+    timeout-minutes: 60
     permissions:
-      contents: write
+      contents: write # upload release assets
     strategy:
       matrix:
         include:
-          - os: macos-latest
+          - os: macos-26
             platform: macOS
             package-cmd: vp run package:macos --publish onTagOrDraft
             verify-path: dist/mac-universal/Gitify.app
             fuse-path: dist/mac-universal/Gitify.app
             artifact-name: Gitify-release-mac
             use-apple-notarization: true
-          - os: windows-latest
+          - os: windows-2025
             platform: Windows
             package-cmd: vp run package:win --publish onTagOrDraft
             verify-path: dist/win-unpacked dist/win-arm64-unpacked
             fuse-path: dist/win-unpacked/Gitify.exe dist/win-arm64-unpacked/Gitify.exe
             artifact-name: Gitify-release-win
             use-apple-notarization: false
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             platform: Linux
             package-cmd: vp run package:linux --publish onTagOrDraft
             verify-path: dist/linux-unpacked
@@ -107,8 +116,8 @@ jobs:
           OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
 
       - name: Package and publish for ${{ matrix.platform }}
-        run: ${{ matrix.package-cmd }}
         env:
+          PACKAGE_CMD: ${{ matrix.package-cmd }}
           # Signing certificates - important to use the correct cert per platform
           CSC_LINK: ${{ matrix.platform == 'macOS' && secrets.CSC_LINK || (matrix.platform == 'windows' && secrets.WIN_CSC_LINK || '') }}
           CSC_KEY_PASSWORD: ${{ matrix.platform == 'macOS' && secrets.CSC_KEY_PASSWORD || (matrix.platform == 'windows' && secrets.WIN_CSC_KEY_PASSWORD || '') }}
@@ -121,13 +130,23 @@ jobs:
           GITIFY_SCHEMA_TAG: ${{ matrix.platform == 'Linux' && inputs.tag_name || '' }}
           # General
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          read -r -a package_cmd <<< "$PACKAGE_CMD"
+          "${package_cmd[@]}"
 
       - name: Verify packaged dependencies
-        shell: bash
-        run: node scripts/verifyPackagedDependencies.js ${{ matrix.verify-path }}
+        env:
+          VERIFY_PATH: ${{ matrix.verify-path }}
+        run: |
+          read -r -a paths <<< "$VERIFY_PATH"
+          node scripts/verifyPackagedDependencies.js "${paths[@]}"
 
       - name: Verify Electron fuses
-        run: node scripts/verifyFuses.js ${{ matrix.fuse-path }}
+        env:
+          FUSE_PATH: ${{ matrix.fuse-path }}
+        run: |
+          read -r -a paths <<< "$FUSE_PATH"
+          node scripts/verifyFuses.js "${paths[@]}"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7.0.2
@@ -143,9 +162,10 @@ jobs:
     name: Publish release
     needs: release
     if: ${{ inputs.tag_name != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
-      contents: write
+      contents: write # publish the draft release
     steps:
       # release-please creates the release as a draft so electron-builder can attach
       # signed artifacts to it. Now that every platform has uploaded, flip it to
@@ -218,11 +238,12 @@ jobs:
   notify-pull-requests:
     name: Notify included pull requests
     needs: publish-release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
-      issues: write
-      pull-requests: write
+      issues: write # close the release milestone
+      pull-requests: write # comment on released pull requests
     steps:
       - name: Close milestone for released version
         env:

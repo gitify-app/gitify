@@ -10,6 +10,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-caller-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     name: Lint App
@@ -33,7 +37,6 @@ jobs:
     permissions:
       contents: read
     secrets:
-      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
       # Signing certificates
       CSC_LINK: ${{ secrets.CSC_LINK }}
       WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}

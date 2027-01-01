@@ -7,6 +7,10 @@ on:
 
 permissions: {}
 
+defaults:
+  run:
+    shell: bash
+
 concurrency:
   group: release
   cancel-in-progress: false
@@ -14,10 +18,11 @@ concurrency:
 jobs:
   release-please:
     name: Release Please
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # create releases and tags
+      pull-requests: write # open and update the release PR
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
@@ -49,10 +54,11 @@ jobs:
     name: Milestones
     needs: release-please
     if: ${{ needs.release-please.outputs.release_pr_title != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
-      issues: write
-      pull-requests: write
+      issues: write # manage the release milestone
+      pull-requests: write # attach pull requests to the release milestone
     steps:
       - name: Ensure open milestone for upcoming release
         id: ensure
@@ -102,7 +108,7 @@ jobs:
           echo "target=${target}" >> "$GITHUB_OUTPUT"
 
       - name: Attach triggering pull request(s)
-        if: steps.ensure.outputs.target != ''
+        if: ${{ steps.ensure.outputs.target != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -153,9 +159,9 @@ jobs:
     uses: $/.github/workflows/publish.yml
     needs: [release-please, tests]
     permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+      contents: write # publish release assets
+      issues: write # close the release milestone
+      pull-requests: write # comment on released pull requests
     with:
       tag_name: ${{ needs.release-please.outputs.tag_name }}
     secrets:

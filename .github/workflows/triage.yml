@@ -8,7 +8,7 @@ on:
   #   - keep its actions pinned in actions.lock,
   #   - keep it gated by required code-owner review (.github/CODEOWNERS)
   #     so future edits cannot add privileged execution surface.
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  pull_request_target: # arbitre ignore=dangerous-triggers
     branches:
       - main
     types:
@@ -35,12 +35,17 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pr-title:
     name: Validate PR title
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
-      pull-requests: read
+      pull-requests: read # validate the pull request title
     steps:
       - name: Validate semantic PR title
         if: >-
@@ -53,7 +58,8 @@ jobs:
 
   pr-labeler:
     name: Auto-label PR
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: read # the config file
       pull-requests: write # for labeling pull requests
