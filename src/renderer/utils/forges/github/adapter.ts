@@ -37,6 +37,7 @@ import { clearOctokitClientCacheForAccount, createOctokitClient } from './octoki
 import { getGitHubPlatform } from './platform';
 import { transformNotifications } from './transform';
 import { formatGitHubNotificationUser } from './users';
+import { deriveWebUrl } from './webUrl';
 
 async function fetchAuthenticatedUser(
   account: Account,
@@ -104,6 +105,7 @@ export const githubAdapter: ForgeAdapter = {
 
   enrichNotifications: enrichGitHubNotifications,
   getDisplayHelpers,
+  deriveWebUrl,
 
   defaultHostname: Constants.GITHUB_HOSTNAME,
   validateToken: isValidToken,

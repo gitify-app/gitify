@@ -8,6 +8,13 @@ export function generateNotificationReferrerId(notification: GitifyNotification)
   return btoa(raw);
 }
 
+/** Whether the API reported a resource as gone, or hid it from a token that cannot read it. */
+function isMissing(error: unknown): boolean {
+  return (
+    error instanceof Error && 'status' in error && (error.status === 404 || error.status === 410)
+  );
+}
+
 async function resolveNotificationTarget(
   notification: GitifyNotification,
   intent: 'open' | 'copy',
@@ -28,11 +35,7 @@ async function resolveNotificationTarget(
       return await follow(latestCommentUrl);
     } catch (error) {
       // A deleted comment can still have a shareable parent thread.
-      const missing =
-        error instanceof Error &&
-        'status' in error &&
-        (error.status === 404 || error.status === 410);
-      if (intent !== 'copy' || !missing || !url || url === latestCommentUrl) {
+      if (intent !== 'copy' || !isMissing(error) || !url || url === latestCommentUrl) {
         throw error;
       }
     }
@@ -45,7 +48,19 @@ async function resolveNotificationTarget(
 }
 
 export async function getShareableNotificationUrl(notification: GitifyNotification): Promise<Link> {
-  const url = await resolveNotificationTarget(notification, 'copy');
+  let url: URL;
+  try {
+    url = await resolveNotificationTarget(notification, 'copy');
+  } catch (error) {
+    // Other failures, such as rate limits, are temporary, so report them instead.
+    const derivedUrl = isMissing(error)
+      ? getAdapter(notification.account).deriveWebUrl?.(notification)
+      : undefined;
+    if (!derivedUrl) {
+      throw error;
+    }
+    url = new URL(derivedUrl);
+  }
   // A shared link must not identify the recipient or their notification thread.
   url.searchParams.delete('notification_referrer_id');
   return url.href as Link;
@@ -62,7 +77,10 @@ export async function generateNotificationWebUrl(notification: GitifyNotificatio
       toError(err),
       notification,
     );
-    url = new URL(getAdapter(notification.account).getDisplayHelpers(notification).defaultUrl);
+    const adapter = getAdapter(notification.account);
+    url = new URL(
+      adapter.deriveWebUrl?.(notification) ?? adapter.getDisplayHelpers(notification).defaultUrl,
+    );
   }
 
   url.searchParams.set('notification_referrer_id', generateNotificationReferrerId(notification));

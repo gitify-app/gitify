@@ -320,6 +320,9 @@
     "pat": {
       "atlassian_email": "Atlassian Email",
       "atlassian_email_required": "Atlassian email is required",
+      "atlassian_site": "Atlassian site",
+      "atlassian_site_caption": "Optional. Set this if your notifications do not appear.",
+      "atlassian_site_invalid": "Atlassian site format is invalid",
       "docs_tooltip_bitbucket": "Atlassian API token documentation",
       "docs_tooltip_gitea": "Gitea API documentation",
       "docs_tooltip_github": "GitHub documentation",
@@ -594,6 +597,8 @@
       "group_fetch": "Fetch",
       "group_github": "GitHub",
       "group_list": "List",
+      "hide_sso_warning": "Hide SSO warning in inbox",
+      "hide_sso_warning_help": "Hide the inbox banner when GitHub organization SSO limits notifications. You can still find authorization guidance in Accounts.",
       "learn_more": "Learn more",
       "mark_done_caption": "Requires GitHub Cloud or GitHub Enterprise Server 3.13 or later.",
       "mark_done_help": "Mark as done is supported by GitHub Cloud and GitHub Enterprise Server 3.13 or later.",

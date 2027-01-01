@@ -1,7 +1,7 @@
 import type { GitHubCliIdentity } from '../../../shared/events';
 import { isValidGitHubCliLogin } from '../../../shared/githubCli';
 
-import type { Account, AccountUUID } from '../../types';
+import type { Account, AccountUUID, Hostname } from '../../types';
 
 /**
  * Validate a CLI identity loaded from persisted state.
@@ -39,6 +39,20 @@ export function sanitizeCliIdentity(value: unknown): GitHubCliIdentity | undefin
  */
 export function isValidHostname(hostname: string) {
   return /^([A-Z0-9]([A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z]{2,6}$/i.test(hostname);
+}
+
+/**
+ * Reduce a site address pasted from the browser to its hostname.
+ *
+ * @param value - The hostname or URL the user entered.
+ * @returns The lowercase hostname, without protocol, path, query or hash.
+ */
+export function normalizeSite(value: string): Hostname {
+  return value
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/[/?#].*$/, '')
+    .toLowerCase() as Hostname;
 }
 
 /**

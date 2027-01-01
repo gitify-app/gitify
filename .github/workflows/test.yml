@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.2
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
           cache: true
           node-version-file: '.nvmrc'
@@ -61,7 +61,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.2
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
           cache: true
           node-version-file: '.nvmrc'
@@ -90,7 +90,9 @@ jobs:
     needs: run-unit-tests
     permissions:
       contents: read
-    # Only analyze PRs from the same repository. Limitation of SonarQube Cloud
+    # Fork PRs cannot read SONAR_TOKEN, so they skip this job. GitHub treats a
+    # skipped job as success, keeping fork PRs unblocked while same-repository
+    # PRs still wait for the SonarQube Cloud quality gate below.
     if: github.event.pull_request.head.repo.fork == false
 
     steps:
@@ -101,7 +103,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.2
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
           cache: true
           node-version-file: '.nvmrc'
@@ -114,6 +116,8 @@ jobs:
 
       - name: SonarQube Cloud Scan
         uses: SonarSource/sonarqube-scan-action@v9.0.0
+        with:
+          args: -Dsonar.qualitygate.wait=true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # Needed to get PR information, if any
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}

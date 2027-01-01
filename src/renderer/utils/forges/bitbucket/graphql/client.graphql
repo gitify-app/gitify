@@ -8,14 +8,26 @@ query Me {
   }
 }
 
+query TenantContexts($hostNames: [String!]!) {
+  tenantContexts(hostNames: $hostNames) {
+    cloudId
+  }
+}
+
 query MyNotifications(
   $readState: InfluentsNotificationReadState
   $flat: Boolean = true
   $first: Int
+  $collabContextRoutingAri: String
 ) {
   notifications {
-    unseenNotificationCount
-    notificationFeed(flat: $flat, first: $first, filter: { readStateFilter: $readState }) {
+    unseenNotificationCount(collabContextRoutingAri: $collabContextRoutingAri)
+    notificationFeed(
+      flat: $flat
+      first: $first
+      filter: { readStateFilter: $readState }
+      collabContextRoutingAri: $collabContextRoutingAri
+    ) {
       pageInfo {
         hasNextPage
       }
@@ -38,15 +50,21 @@ fragment AtlassianNotification on InfluentsNotificationHeadItem {
   }
 }
 
-mutation MarkAsRead($notificationIDs: [String!]!) {
+mutation MarkAsRead($notificationIDs: [String!]!, $collabContextRoutingAri: String) {
   notifications {
-    markNotificationsByIdsAsRead(ids: $notificationIDs)
+    markNotificationsByIdsAsRead(
+      ids: $notificationIDs
+      collabContextRoutingAri: $collabContextRoutingAri
+    )
   }
 }
 
-mutation MarkAsUnread($notificationIDs: [String!]!) {
+mutation MarkAsUnread($notificationIDs: [String!]!, $collabContextRoutingAri: String) {
   notifications {
-    markNotificationsByIdsAsUnread(ids: $notificationIDs)
+    markNotificationsByIdsAsUnread(
+      ids: $notificationIDs
+      collabContextRoutingAri: $collabContextRoutingAri
+    )
   }
 }
 

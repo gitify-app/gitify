@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 
 import {
+  mockBitbucketAccount,
   mockCustomOAuthAppAccount,
   mockGiteaAccount,
   mockGitHubCliAccount,
@@ -16,6 +17,8 @@ import type { GetAuthenticatedUserResponse } from '../utils/forges/github/types'
 import { getRecommendedScopeNames } from '../utils/auth/scopes';
 import { getAccountUUID } from '../utils/auth/utils';
 import * as logger from '../utils/core/logger';
+import * as bitbucketClient from '../utils/forges/bitbucket/client';
+import type { MeQuery } from '../utils/forges/bitbucket/graphql/generated/graphql';
 import * as apiClient from '../utils/forges/github/client';
 import { getAdapter } from '../utils/forges/registry';
 import * as comms from '../utils/system/comms';
@@ -34,6 +37,32 @@ describe('renderer/stores/useAccountsStore.ts', () => {
   });
 
   describe('sanitizeAccounts', () => {
+    it('keeps a valid Atlassian site and drops an invalid one', () => {
+      const withSite = (site: string) => ({ ...mockBitbucketAccount, site: site as Hostname });
+
+      expect(sanitizeAccounts([withSite('your-domain.atlassian.net')])[0].site).toBe(
+        'your-domain.atlassian.net',
+      );
+      expect(sanitizeAccounts([withSite('javascript:alert(1)')])[0].site).toBeUndefined();
+    });
+
+    it('normalizes a persisted Atlassian site', () => {
+      const site = ' https://Your-Domain.atlassian.net/jira ' as Hostname;
+
+      expect(sanitizeAccounts([{ ...mockBitbucketAccount, site }])[0].site).toBe(
+        'your-domain.atlassian.net',
+      );
+    });
+
+    it.each([[null], [42], [{}], [['your-domain.atlassian.net']]])(
+      'drops a persisted Atlassian site that is not a string: %j',
+      (site) => {
+        const account = { ...mockBitbucketAccount, site: site as unknown as Hostname };
+
+        expect(sanitizeAccounts([account])[0].site).toBeUndefined();
+      },
+    );
+
     it('preserves Gitea accounts with an optional port after rehydration', async () => {
       const accounts = [
         mockGiteaAccount,
@@ -235,6 +264,40 @@ describe('renderer/stores/useAccountsStore.ts', () => {
       name: mockAuthenticatedResponse.name ?? null,
       login: mockAuthenticatedResponse.login,
       avatar: mockAuthenticatedResponse.avatar_url as Link,
+    });
+
+    describe('Bitbucket accounts', () => {
+      it.each([
+        [
+          'normalizes the site',
+          'https://Your-Domain.atlassian.net/jira',
+          'your-domain.atlassian.net',
+        ],
+        ['keeps an invalid site for the lookup to reject', 'your-domain', 'your-domain'],
+      ])('%s', async (_, site, expected) => {
+        const fetchUserSpy = vi
+          .spyOn(bitbucketClient, 'fetchBitbucketAuthenticatedUser')
+          .mockResolvedValue({
+            me: { user: { accountId: 'atlas-001', name: 'Test User', picture: '' } },
+          } as MeQuery);
+
+        await useAccountsStore
+          .getState()
+          .createAccount(
+            'Personal Access Token',
+            'my-api-token' as Token,
+            'bitbucket.org' as Hostname,
+            'bitbucket',
+            'user@example.com',
+            undefined,
+            undefined,
+            { site: site as Hostname },
+          );
+
+        expect(fetchUserSpy.mock.calls[0][0].site).toBe(expected);
+        expect(useAccountsStore.getState().accounts[0].site).toBe(expected);
+        fetchUserSpy.mockRestore();
+      });
     });
 
     describe('GitHub Cloud accounts', () => {

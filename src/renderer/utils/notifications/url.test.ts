@@ -46,6 +46,32 @@ describe('renderer/utils/notifications/url.ts', () => {
       },
     );
 
+    it('copies the derived page when neither the comment nor the thread can be read', async () => {
+      follow.mockRejectedValue(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      await expect(getShareableNotificationUrl(mockGitifyNotification)).resolves.toBe(
+        'https://github.com/gitify-app/notifications-test/issues/1#issuecomment-302888448',
+      );
+      expect(follow).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects when the API cannot be read and no page can be derived', async () => {
+      const error = Object.assign(new Error('Not Found'), { status: 404 });
+      follow.mockRejectedValueOnce(error);
+
+      await expect(
+        getShareableNotificationUrl({
+          ...mockGitifyNotification,
+          subject: {
+            title: 'v1.0.0',
+            type: 'Release',
+            url: 'https://api.github.com/repos/gitify-app/notifications-test/releases/1' as Link,
+            latestCommentUrl: null,
+          },
+        }),
+      ).rejects.toBe(error);
+    });
+
     it('does not make another request after a rate limit', async () => {
       const error = Object.assign(new Error('Slow down'), { status: 429 });
       follow.mockRejectedValueOnce(error);
@@ -60,6 +86,12 @@ describe('renderer/utils/notifications/url.ts', () => {
       'notification_referrer_id=MDE4Ok5vdGlmaWNhdGlvblRocmVhZDEzODY2MTA5NjoxMjM0NTY3ODk%3D';
 
     const followUrlSpy = vi.spyOn(githubAdapter.accountOps, 'followUrl');
+    const deriveWebUrlSpy = vi.spyOn(githubAdapter, 'deriveWebUrl');
+
+    afterEach(() => {
+      followUrlSpy.mockReset();
+      deriveWebUrlSpy.mockReset();
+    });
 
     it('Subject HTML URL: prefer if available from enrichment stage', async () => {
       const mockSubjectHtmlUrl = 'https://gitify.io/' as Link;
@@ -136,6 +168,42 @@ describe('renderer/utils/notifications/url.ts', () => {
       expect(followUrlSpy).toHaveBeenCalledTimes(1);
       expect(followUrlSpy).toHaveBeenCalledWith(mockGitHubCloudAccount, mockSubjectUrl);
       expect(result).toBe(`${mockHtmlUrl}?${mockNotificationReferrer}`);
+    });
+
+    it('opens the derived comment page when the API cannot be read', async () => {
+      followUrlSpy.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      const result = await generateNotificationWebUrl(mockGitifyNotification);
+
+      expect(result).toBe(
+        `https://github.com/gitify-app/notifications-test/issues/1?${mockNotificationReferrer}#issuecomment-302888448`,
+      );
+    });
+
+    it('does not derive a page when the API lookup succeeds', async () => {
+      followUrlSpy.mockResolvedValueOnce({ html_url: mockHtmlUrl });
+
+      await generateNotificationWebUrl(mockGitifyNotification);
+
+      expect(deriveWebUrlSpy).not.toHaveBeenCalled();
+    });
+
+    it('opens the default page when the API cannot be read and no page can be derived', async () => {
+      followUrlSpy.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+
+      const result = await generateNotificationWebUrl({
+        ...mockGitifyNotification,
+        subject: {
+          title: 'v1.0.0',
+          type: 'Release',
+          url: 'https://api.github.com/repos/gitify-app/notifications-test/releases/1' as Link,
+          latestCommentUrl: null,
+        },
+      });
+
+      expect(result).toBe(
+        `https://github.com/gitify-app/notifications-test/releases?${mockNotificationReferrer}`,
+      );
     });
 
     it('falls back to the repository URL when a Bitbucket notification has no subject URL', async () => {

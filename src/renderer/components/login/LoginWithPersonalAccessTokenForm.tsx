@@ -21,6 +21,7 @@ import {
   summarizeLoginError,
   validatePersonalAccessTokenForm,
 } from '../../utils/auth/loginValidation';
+import { normalizeSite } from '../../utils/auth/utils';
 import { rendererLogError, toError } from '../../utils/core/logger';
 import { getAdapter } from '../../utils/forges/registry';
 import { openExternalLink } from '../../utils/system/comms';
@@ -53,6 +54,8 @@ export interface LoginWithPersonalAccessTokenFormProps {
   showUsernameField?: boolean;
   usernamePlaceholder?: string;
   usernameCaption?: string;
+  /** When true, renders an optional Atlassian site field (for Bitbucket). */
+  showSiteField?: boolean;
   /** Forge-specific content rendered below the token settings row (e.g. scope hints). */
   children?: ReactNode;
 }
@@ -76,6 +79,7 @@ export function LoginWithPersonalAccessTokenForm({
   showUsernameField = false,
   usernamePlaceholder = '',
   usernameCaption = '',
+  showSiteField = false,
   children,
 }: Readonly<LoginWithPersonalAccessTokenFormProps>) {
   const { t } = useTranslation();
@@ -94,18 +98,20 @@ export function LoginWithPersonalAccessTokenForm({
     hostname: reAuthAccount?.hostname ?? adapter.defaultHostname ?? ('' as Hostname),
     token: '' as Token,
     username: reAuthAccount?.username ?? '',
+    site: reAuthAccount?.site ?? '',
   } as PersonalAccessTokenFormData);
 
   const [errors, setErrors] = useState({} as PersonalAccessTokenFormErrors);
 
   const handleSubmit = async () => {
     setIsVerifyingCredentials(true);
-    const newErrors = validatePersonalAccessTokenForm(formData, forge);
+    const data = { ...formData, site: normalizeSite(formData.site ?? '') };
+    const newErrors = validatePersonalAccessTokenForm(data, forge);
 
     setErrors(newErrors);
 
-    if (!newErrors.hostname && !newErrors.token && !newErrors.username) {
-      await verifyLoginCredentials(formData);
+    if (!newErrors.hostname && !newErrors.token && !newErrors.username && !newErrors.site) {
+      await verifyLoginCredentials(data);
     }
     setIsVerifyingCredentials(false);
   };
@@ -125,6 +131,7 @@ export function LoginWithPersonalAccessTokenForm({
           hostname: data.hostname,
           token: data.token,
           ...(data.username ? { username: data.username } : {}),
+          ...(data.site ? { site: data.site } : {}),
           forge,
         });
         void navigate('/');
@@ -188,6 +195,33 @@ export function LoginWithPersonalAccessTokenForm({
               />
               {errors.username && (
                 <FormControl.Validation variant="error">{errors.username}</FormControl.Validation>
+              )}
+            </FormControl>
+          )}
+
+          {showSiteField && (
+            <FormControl id="login-site">
+              <FormControl.Label>
+                {t('login.pat.atlassian_site', 'Atlassian site')}
+              </FormControl.Label>
+              <FormControl.Caption>
+                <Text as="i">
+                  {t(
+                    'login.pat.atlassian_site_caption',
+                    'Optional. Set this if your notifications do not appear.',
+                  )}
+                </Text>
+              </FormControl.Caption>
+              <TextInput
+                aria-invalid={errors.site ? 'true' : 'false'}
+                block
+                name="site"
+                onChange={handleInputChange}
+                placeholder="your-domain.atlassian.net"
+                value={formData.site ?? ''}
+              />
+              {errors.site && (
+                <FormControl.Validation variant="error">{errors.site}</FormControl.Validation>
               )}
             </FormControl>
           )}

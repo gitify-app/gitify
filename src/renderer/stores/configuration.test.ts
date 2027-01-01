@@ -133,6 +133,27 @@ describe('renderer configuration', () => {
     expect(bridge().update).not.toHaveBeenCalled();
   });
 
+  it('persists the inbox SSO warning preference across configuration connections', async () => {
+    connection = connectConfiguration();
+    await connection.ready;
+    expect(useSettingsStore.getState().hideInboxSsoWarning).toBe(false);
+
+    const patch = { settings: { hideInboxSsoWarning: true } };
+    const saved = snapshot(2, patch);
+    bridge().update.mockResolvedValueOnce(saved);
+    useSettingsStore.getState().toggleSetting('hideInboxSsoWarning');
+    expect(bridge().update).toHaveBeenCalledExactlyOnceWith(patch, { settings: {} });
+    await vi.waitFor(() => expect(useConfigurationStore.getState().snapshot).toEqual(saved));
+
+    connection.dispose();
+    useSettingsStore.getState().reset();
+    expect(useSettingsStore.getState().hideInboxSsoWarning).toBe(false);
+    bridge().initialize.mockResolvedValueOnce(saved);
+    connection = connectConfiguration();
+    await connection.ready;
+    expect(useSettingsStore.getState().hideInboxSsoWarning).toBe(true);
+  });
+
   it('does not discard the legacy state when using a custom path or on a failed migration', async () => {
     legacy(Constants.STORAGE.SETTINGS, { playSound: false });
     legacy(Constants.STORAGE.FILTERS, { states: ['open'] });

@@ -69,6 +69,57 @@ describe('renderer/routes/bitbucket/LoginWithPersonalAccessToken.tsx', () => {
     });
   });
 
+  it.each([
+    'your-domain.atlassian.net',
+    'https://your-domain.atlassian.net',
+    ' https://Your-Domain.atlassian.net/jira/your-work ',
+  ])('logs in with the Atlassian site %s', async (site) => {
+    loginWithPersonalAccessTokenMock.mockResolvedValueOnce(null);
+
+    renderWithProviders(<BitbucketLoginWithPersonalAccessTokenRoute />, {
+      loginWithPersonalAccessToken: loginWithPersonalAccessTokenMock,
+    });
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^Atlassian Email/ }),
+      'user@example.com',
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: /^Atlassian site/ }), site);
+    await userEvent.type(screen.getByLabelText(/^Token/), 'my-api-token');
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    await waitFor(() =>
+      expect(loginWithPersonalAccessTokenMock).toHaveBeenCalledWith({
+        hostname: 'bitbucket.org',
+        token: 'my-api-token',
+        username: 'user@example.com',
+        site: 'your-domain.atlassian.net',
+        forge: 'bitbucket',
+      }),
+    );
+  });
+
+  it('does not submit an invalid Atlassian site', async () => {
+    renderWithProviders(<BitbucketLoginWithPersonalAccessTokenRoute />, {
+      loginWithPersonalAccessToken: loginWithPersonalAccessTokenMock,
+    });
+
+    await userEvent.type(
+      screen.getByRole('textbox', { name: /^Atlassian Email/ }),
+      'user@example.com',
+    );
+    await userEvent.type(screen.getByRole('textbox', { name: /^Atlassian site/ }), 'your-domain');
+    await userEvent.type(screen.getByLabelText(/^Token/), 'my-api-token');
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    expect(await screen.findByText('Atlassian site format is invalid')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Atlassian site/ })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(loginWithPersonalAccessTokenMock).not.toHaveBeenCalled();
+  });
+
   it('shows an error banner on login failure', async () => {
     loginWithPersonalAccessTokenMock.mockRejectedValueOnce(new Error('invalid credentials'));
 
@@ -102,13 +153,13 @@ describe('renderer/routes/bitbucket/LoginWithPersonalAccessToken.tsx', () => {
     );
   });
 
-  it('prefills username and hostname from the re-auth account in location state', () => {
+  it('prefills username, site and hostname from the re-auth account in location state', () => {
     renderWithProviders(<BitbucketLoginWithPersonalAccessTokenRoute />, {
       initialEntries: [
         {
           pathname: '/login/bitbucket/personal-access-token',
           state: {
-            account: mockBitbucketAccount,
+            account: { ...mockBitbucketAccount, site: 'your-domain.atlassian.net' },
           },
         },
       ],
@@ -116,6 +167,9 @@ describe('renderer/routes/bitbucket/LoginWithPersonalAccessToken.tsx', () => {
 
     expect(screen.getByRole('textbox', { name: /^Atlassian Email/ })).toHaveValue(
       'user@example.com',
+    );
+    expect(screen.getByRole('textbox', { name: /^Atlassian site/ })).toHaveValue(
+      'your-domain.atlassian.net',
     );
     // hostname is always bitbucket.org and not shown as an editable field
     expect(screen.queryByRole('textbox', { name: /hostname/i })).not.toBeInTheDocument();

@@ -35,9 +35,9 @@ jobs:
           - os: windows-latest
             platform: Windows
             package-cmd: vp run package:win --publish=never
-            cleanup-path: dist/win-unpacked
-            verify-path: dist/win-unpacked
-            fuse-path: dist/win-unpacked/Gitify.exe
+            cleanup-path: dist/win-unpacked dist/win-arm64-unpacked
+            verify-path: dist/win-unpacked dist/win-arm64-unpacked
+            fuse-path: dist/win-unpacked/Gitify.exe dist/win-arm64-unpacked/Gitify.exe
             artifact-name: Gitify-dist-win
           - os: ubuntu-latest
             platform: Linux
@@ -55,7 +55,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1.23.2
+        uses: voidzero-dev/setup-vp@v1.23.3
         with:
           cache: true
 
@@ -71,10 +71,10 @@ jobs:
 
       - name: Verify packaged dependencies
         shell: bash
-        run: node scripts/verifyPackagedDependencies.js "${{ matrix.verify-path }}"
+        run: node scripts/verifyPackagedDependencies.js ${{ matrix.verify-path }}
 
       - name: Verify Electron fuses
-        run: node scripts/verifyFuses.js "${{ matrix.fuse-path }}"
+        run: node scripts/verifyFuses.js ${{ matrix.fuse-path }}
 
       - name: Clean up builds
         shell: bash
