@@ -210,8 +210,8 @@ importers:
   .:
     dependencies:
       electron-log:
-        specifier: 5.4.4
-        version: 5.4.4
+        specifier: 5.5.0
+        version: 5.5.0
       electron-menubar:
         specifier: 11.1.4
         version: 11.1.4(electron@45.8.2(supports-color@7.2.0))
@@ -2843,8 +2843,8 @@ packages:
     engines: {node: '>=14.0.0'}
     hasBin: true
 
-  electron-log@5.4.4:
-    resolution: {integrity: sha512-istWgaXjBfURBSS8LWVW9C3jsc6+ac+tY1lXrQEOTp0lVj+a4OlO1Tmqb36GgnEUDv92DGC9VI1HNXwJinWpgA==}
+  electron-log@5.5.0:
+    resolution: {integrity: sha512-a5igrpgWxweHRMxH1UXtULXfuaPkD492sBXNZmtBtjD2z0KXc5lzHCYPmpmehbC2aaR5VIhdnLvYEL3KzXxEuA==}
     engines: {node: '>= 14'}
 
   electron-menubar@11.1.4:
@@ -7009,7 +7009,7 @@ snapshots:
       - electron-builder-squirrel-windows
       - supports-color
 
-  electron-log@5.4.4: {}
+  electron-log@5.5.0: {}
 
   electron-menubar@11.1.4(electron@45.8.2(supports-color@7.2.0)):
     dependencies:

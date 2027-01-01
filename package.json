@@ -84,7 +84,7 @@
     "test:visual:update": "scripts/visual.sh --update"
   },
   "dependencies": {
-    "electron-log": "5.4.4",
+    "electron-log": "5.5.0",
     "electron-menubar": "11.1.4",
     "electron-updater": "6.8.11",
     "semver": "7.8.6",
