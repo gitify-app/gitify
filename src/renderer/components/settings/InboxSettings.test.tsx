@@ -136,6 +136,7 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
     ['Mark as done on unsubscribe', 'markAsDoneOnUnsubscribe'],
     ['Sticky repository headers', 'stickyRepositoryHeaders'],
     ['Show account header', 'showAccountHeader'],
+    ['Hide SSO warning in inbox', 'hideInboxSsoWarning'],
     ['Show full notification title', 'wrapNotificationTitle'],
     ['Delay notification removal', 'delayNotificationState'],
   ] as const)('toggles %s switch', async (label, setting) => {
