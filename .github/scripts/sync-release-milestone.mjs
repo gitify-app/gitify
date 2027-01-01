@@ -1,4 +1,5 @@
 const RELEASE_PLEASE_BRANCH_PREFIX = 'release-please--';
+const RELEASE_MILESTONE_PREFIX = 'Release ';
 const COMMIT_BATCH_SIZE = 50;
 
 export function isReleasePleasePullRequest(pullRequest) {
@@ -10,6 +11,12 @@ export function isReleasePleasePullRequest(pullRequest) {
 export function isEligiblePullRequest(pullRequest) {
   return Boolean(
     pullRequest.merged && pullRequest.headRefName && !isReleasePleasePullRequest(pullRequest),
+  );
+}
+
+export function isReleaseMilestone(milestone) {
+  return (
+    typeof milestone?.title === 'string' && milestone.title.startsWith(RELEASE_MILESTONE_PREFIX)
   );
 }
 
@@ -168,6 +175,12 @@ export async function syncReleaseMilestone(
     }
 
     if (pullRequest.milestone?.number === milestoneNumber) {
+      skipped += 1;
+      continue;
+    }
+
+    // Preserve pull requests that belong to a non-release milestone category.
+    if (pullRequest.milestone && !isReleaseMilestone(pullRequest.milestone)) {
       skipped += 1;
       continue;
     }
