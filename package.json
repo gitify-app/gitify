@@ -135,7 +135,7 @@
     "graphql-config": "6.0.0",
     "happy-dom": "21.0.4",
     "husky": "9.1.7",
-    "i18next": "27.2.16",
+    "i18next": "27.2.17",
     "i18next-browser-languagedetector": "8.3.2",
     "i18next-cli": "1.100.1",
     "playwright": "1.66.1",
