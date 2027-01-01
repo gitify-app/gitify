@@ -320,6 +320,9 @@
     "pat": {
       "atlassian_email": "Atlassian Email",
       "atlassian_email_required": "Atlassian email is required",
+      "atlassian_site": "Atlassian site",
+      "atlassian_site_caption": "Optional. Set this if your notifications do not appear.",
+      "atlassian_site_invalid": "Atlassian site format is invalid",
       "docs_tooltip_bitbucket": "Atlassian API token documentation",
       "docs_tooltip_gitea": "Gitea API documentation",
       "docs_tooltip_github": "GitHub documentation",

@@ -56,6 +56,30 @@ describe('renderer/utils/auth/loginValidation.ts', () => {
       expect(validatePersonalAccessTokenForm(values, 'bitbucket')).toEqual({});
     });
 
+    describe('Atlassian site', () => {
+      const validateSite = (site?: string) =>
+        validatePersonalAccessTokenForm(
+          {
+            hostname: 'bitbucket.org' as Hostname,
+            token: 'my-api-token' as Token,
+            username: 'user@example.com',
+            site: site as Hostname | undefined,
+          },
+          'bitbucket',
+        );
+
+      it.each([undefined, '', 'your-domain.atlassian.net'])('accepts %s', (site) => {
+        expect(validateSite(site)).toEqual({});
+      });
+
+      it.each(['your-domain', 'not a site', 'your-domain.atlassian.net:443'])(
+        'rejects %s',
+        (site) => {
+          expect(validateSite(site)).toEqual({ site: 'Atlassian site format is invalid' });
+        },
+      );
+    });
+
     it('accepts the modern GitLab routing-prefixed token format', () => {
       const values: PersonalAccessTokenFormData = {
         hostname: 'gitlab.com' as Hostname,

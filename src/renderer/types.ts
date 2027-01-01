@@ -78,6 +78,8 @@ export interface Account {
   clientId?: ClientID;
   /** Atlassian account email — required for Bitbucket Basic Auth (email:token). */
   username?: string;
+  /** Atlassian site hostname (e.g. `your-domain.atlassian.net`) that Bitbucket notifications are read from. */
+  site?: Hostname;
   /**
    * Identity this GitHub CLI account is pinned to. Absent for accounts created
    * before identities were recorded (and for non-CLI methods); those resolve

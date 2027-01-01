@@ -9,6 +9,7 @@ export interface PersonalAccessTokenFormData {
   token: Token;
   hostname: Hostname;
   username?: string;
+  site?: Hostname;
 }
 
 /** Personal access token login form errors. */
@@ -16,6 +17,7 @@ export interface PersonalAccessTokenFormErrors {
   token?: string;
   hostname?: string;
   username?: string;
+  site?: string;
   invalidCredentialsForHost?: string;
   invalidCredentialsDetail?: string;
 }
@@ -65,6 +67,10 @@ export const validatePersonalAccessTokenForm = (
 
   if (forge === 'bitbucket' && !values.username) {
     errors.username = i18n.t('login.pat.atlassian_email_required', 'Atlassian email is required');
+  }
+
+  if (values.site && !isValidHostname(values.site)) {
+    errors.site = i18n.t('login.pat.atlassian_site_invalid', 'Atlassian site format is invalid');
   }
 
   if (!values.token) {

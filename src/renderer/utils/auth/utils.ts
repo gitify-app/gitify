@@ -6,7 +6,7 @@ import { getAccountAdapter } from '../forges/registry';
 import { assertAuthActive } from './lifecycle';
 import { hasRequiredScopes } from './scopes';
 
-export { getAccountUUID, isValidHostname } from './identity';
+export { getAccountUUID, isValidHostname, normalizeSite } from './identity';
 
 /**
  * Refresh an account's user profile, version, and OAuth scopes from the API.

@@ -9,6 +9,8 @@ export interface AuthOperationOptions {
 /** Called synchronously after a valid account commit; cancellation cannot undo it. */
 export interface AccountCreationOptions extends AuthOperationOptions {
   onCommit?: (replacedAccounts: Account[]) => void;
+  /** Atlassian site hostname to record on a Bitbucket account. */
+  site?: Hostname;
 }
 
 export type AuthMethod =
@@ -41,6 +43,8 @@ export interface LoginPersonalAccessTokenOptions {
   token: Token;
   /** Atlassian account email — required for Bitbucket Basic Auth. */
   username?: string;
+  /** Atlassian site hostname to read Bitbucket notifications from. */
+  site?: Hostname;
   /** Defaults to GitHub when omitted. */
   forge?: Forge;
 }

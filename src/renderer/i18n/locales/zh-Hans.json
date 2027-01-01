@@ -320,6 +320,9 @@
     "pat": {
       "atlassian_email": "Atlassian 邮箱",
       "atlassian_email_required": "请输入 Atlassian 邮箱",
+      "atlassian_site": "Atlassian 站点",
+      "atlassian_site_caption": "可选。如果通知未显示，请填写此项。",
+      "atlassian_site_invalid": "Atlassian 站点格式无效",
       "docs_tooltip_bitbucket": "Atlassian API 令牌文档",
       "docs_tooltip_gitea": "Gitea API 文档",
       "docs_tooltip_github": "GitHub 文档",
