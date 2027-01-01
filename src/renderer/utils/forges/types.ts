@@ -145,6 +145,17 @@ export interface ForgeAdapter {
    */
   getDisplayHelpers(notification: RawGitifyNotification): NotificationDisplayHelpers;
 
+  /**
+   * Derive a notification's web page without a request, for when the API lookup
+   * fails (e.g. the token cannot read a private repository). Used for opening
+   * and for copying links. Optional: without a derived page, opening uses
+   * `defaultUrl` and copying reports an error.
+   *
+   * @param notification - The notification to locate.
+   * @returns The web page, or `undefined` when it cannot be derived.
+   */
+  deriveWebUrl?(notification: RawGitifyNotification): Link | undefined;
+
   // --- Login & token UX ---
 
   /** Default hostname pre-filled in the PAT login form. */
