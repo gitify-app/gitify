@@ -18,10 +18,10 @@ import i18n from '../../i18n';
 import {
   type PersonalAccessTokenFormData,
   type PersonalAccessTokenFormErrors,
-  normalizeSite,
   summarizeLoginError,
   validatePersonalAccessTokenForm,
 } from '../../utils/auth/loginValidation';
+import { normalizeSite } from '../../utils/auth/utils';
 import { rendererLogError, toError } from '../../utils/core/logger';
 import { getAdapter } from '../../utils/forges/registry';
 import { openExternalLink } from '../../utils/system/comms';

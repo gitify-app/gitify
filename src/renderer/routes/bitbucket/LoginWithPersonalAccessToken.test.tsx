@@ -113,6 +113,10 @@ describe('renderer/routes/bitbucket/LoginWithPersonalAccessToken.tsx', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Login' }));
 
     expect(await screen.findByText('Atlassian site format is invalid')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Atlassian site/ })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
     expect(loginWithPersonalAccessTokenMock).not.toHaveBeenCalled();
   });
 

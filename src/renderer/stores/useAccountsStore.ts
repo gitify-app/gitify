@@ -10,7 +10,7 @@ import type { AccountCreationOptions, AuthMethod } from '../utils/auth/types';
 import type { AccountsState, AccountsStore } from './types';
 
 import i18n from '../i18n';
-import { isValidHostname, sanitizeCliIdentity } from '../utils/auth/identity';
+import { isValidHostname, normalizeSite, sanitizeCliIdentity } from '../utils/auth/identity';
 import { assertAuthActive } from '../utils/auth/lifecycle';
 import { externallyManagedScopes, hasRequiredScopes } from '../utils/auth/scopes';
 import { getAccountUUID, refreshAccount } from '../utils/auth/utils';
@@ -76,6 +76,7 @@ export function sanitizeAccounts(accounts: Account[]): Account[] {
     if (!a.hostname || !getAdapter(forge).validateHostname(a.hostname)) {
       return [];
     }
+    const site = typeof a.site === 'string' ? normalizeSite(a.site) : undefined;
     const sanitised: Account = {
       forge,
       method: migrateLegacyAuthMethod(a.method as string),
@@ -85,7 +86,7 @@ export function sanitizeAccounts(accounts: Account[]): Account[] {
       token: a.token,
       clientId: a.clientId,
       username: a.username,
-      site: a.site && isValidHostname(a.site) ? a.site : undefined,
+      site: site && isValidHostname(site) ? site : undefined,
       cliIdentity: sanitizeCliIdentity(a.cliIdentity),
       user: a.user,
       scopes: a.scopes,
@@ -127,7 +128,7 @@ const useAccountsStore = create<AccountsStore>()(
           token: encryptedToken,
           clientId,
           username,
-          site: options?.site,
+          site: options?.site && normalizeSite(options.site),
           cliIdentity,
           user: null, // Will be updated during the refresh call below
         };

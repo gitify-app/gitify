@@ -29,8 +29,18 @@ import {
   TenantContextsDocument,
 } from './graphql/generated/graphql';
 
-// Cloud IDs per Atlassian site hostname. A site keeps its cloud ID, so entries never expire.
-const cloudIdCache = new Map<Hostname, string>();
+// Cloud ID lookups per user and site. A site keeps its cloud ID, so entries never expire.
+// Lookups are cached in flight so that concurrent requests share one. They are not shared
+// between users, so an account with a revoked token cannot fail another one on the same site.
+const cloudIdCache = new Map<string, Promise<string>>();
+
+/**
+ * Clear the cloud ID cache. Intended for use in tests to keep the module-level
+ * state from leaking across cases.
+ */
+export function clearCloudIdCache(): void {
+  cloudIdCache.clear();
+}
 
 async function buildAuthHeaders(account: Account): Promise<HeadersInit> {
   if (!account.username) {
@@ -78,6 +88,50 @@ async function performAtlassianRequest<TResult, TVariables>(
 }
 
 /**
+ * Look up the cloud ID of an Atlassian site.
+ *
+ * @param account - The Bitbucket account making the request.
+ * @param site - The site hostname.
+ * @returns The cloud ID of the site.
+ * @throws When Atlassian does not know the site.
+ */
+async function fetchCloudId(account: Account, site: Hostname): Promise<string> {
+  const data = await performAtlassianRequest<TenantContextsQuery, TenantContextsQueryVariables>(
+    account,
+    TenantContextsDocument,
+    { hostNames: [site] },
+  );
+  const cloudId = data.tenantContexts?.[0]?.cloudId;
+  if (!cloudId) {
+    throw new Error(`Atlassian site ${site} was not found`);
+  }
+  return cloudId;
+}
+
+/**
+ * Get the cloud ID of an Atlassian site, from the cache when possible.
+ *
+ * @param account - The Bitbucket account making the request.
+ * @param site - The site hostname.
+ * @returns The cloud ID of the site.
+ * @throws When the lookup fails. The failure is not cached, so a later call retries.
+ */
+function getCloudId(account: Account, site: Hostname): Promise<string> {
+  const key = `${account.username}|${site}`;
+  const cached = cloudIdCache.get(key);
+  if (cached) {
+    return cached;
+  }
+
+  const lookup = fetchCloudId(account, site).catch((err: unknown) => {
+    cloudIdCache.delete(key);
+    throw err;
+  });
+  cloudIdCache.set(key, lookup);
+  return lookup;
+}
+
+/**
  * Build the routing variables that scope a notifications request to the account's site.
  *
  * Some Atlassian tenants return an empty feed, without an error, unless the
@@ -93,20 +147,7 @@ async function getSiteRouting(account: Account): Promise<{ collabContextRoutingA
     return {};
   }
 
-  let cloudId = cloudIdCache.get(site);
-  if (!cloudId) {
-    const data = await performAtlassianRequest<TenantContextsQuery, TenantContextsQueryVariables>(
-      account,
-      TenantContextsDocument,
-      { hostNames: [site] },
-    );
-    cloudId = data.tenantContexts?.[0]?.cloudId ?? undefined;
-    if (!cloudId) {
-      throw new Error(`Atlassian site ${site} was not found`);
-    }
-    cloudIdCache.set(site, cloudId);
-  }
-
+  const cloudId = await getCloudId(account, site);
   return { collabContextRoutingAri: `ari:cloud:platform::site/${cloudId}` };
 }
 

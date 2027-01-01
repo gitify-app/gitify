@@ -52,20 +52,6 @@ export function summarizeLoginError(err: unknown): string | undefined {
   return firstLine ? firstLine.slice(0, ERROR_DETAIL_MAX_LENGTH) : undefined;
 }
 
-/**
- * Reduce a site address pasted from the browser to its hostname.
- *
- * @param value - The hostname or URL the user entered.
- * @returns The lowercase hostname, without protocol or path.
- */
-export function normalizeSite(value: string): Hostname {
-  return value
-    .trim()
-    .replace(/^https?:\/\//i, '')
-    .replace(/\/.*$/, '')
-    .toLowerCase() as Hostname;
-}
-
 export const validatePersonalAccessTokenForm = (
   values: PersonalAccessTokenFormData,
   forge: Forge = 'github',
