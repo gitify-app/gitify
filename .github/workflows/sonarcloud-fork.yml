@@ -60,6 +60,15 @@ jobs:
               );
               return;
             }
+            const safeName = /^[A-Za-z0-9._/@+-]+$/;
+            if (
+              !/^[0-9a-f]{40}$/.test(pullRequest.head.sha) ||
+              !safeName.test(pullRequest.head.ref) ||
+              !safeName.test(pullRequest.base.ref)
+            ) {
+              core.setFailed('Unexpected pull request metadata');
+              return;
+            }
             core.setOutput('number', String(pullRequest.number));
             core.setOutput('head_sha', pullRequest.head.sha);
             core.setOutput('head_ref', pullRequest.head.ref);
@@ -80,8 +89,9 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags origin "refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          rm -f sonar-project.properties tsconfig.json .sonarcloud.properties
           git show "refs/remotes/origin/${BASE_REF}:sonar-project.properties" > sonar-project.properties
-          rm -f .sonarcloud.properties
+          git show "refs/remotes/origin/${BASE_REF}:tsconfig.json" > tsconfig.json
 
       - name: Download coverage report
         uses: actions/download-artifact@v8.0.2
@@ -98,6 +108,8 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: >-
+            -Dproject.settings=sonar-project.properties
+            -Dsonar.host.url=https://sonarcloud.io
             -Dsonar.ci.autoconfig.disabled=true
             -Dsonar.pullrequest.provider=github
             -Dsonar.pullrequest.github.repository=${{ github.repository }}
