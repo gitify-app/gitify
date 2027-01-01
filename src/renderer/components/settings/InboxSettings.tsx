@@ -71,6 +71,7 @@ export function InboxSettings() {
   const groupBy = useSettingsStore((s) => s.groupBy);
   const stickyRepositoryHeaders = useSettingsStore((s) => s.stickyRepositoryHeaders);
   const showAccountHeader = useSettingsStore((s) => s.showAccountHeader);
+  const hideInboxSsoWarning = useSettingsStore((s) => s.hideInboxSsoWarning);
   const wrapNotificationTitle = useSettingsStore((s) => s.wrapNotificationTitle);
   const markAsDoneOnOpen = useSettingsStore((s) => s.markAsDoneOnOpen);
   const markAsDoneOnUnsubscribe = useSettingsStore((s) => s.markAsDoneOnUnsubscribe);
@@ -531,6 +532,17 @@ export function InboxSettings() {
                 tooltip={t(
                   'settings.inbox.mark_done_help',
                   'Mark as done is supported by GitHub Cloud and GitHub Enterprise Server 3.13 or later.',
+                )}
+              />
+
+              <SettingsToggle
+                checked={hideInboxSsoWarning}
+                label={t('settings.inbox.hide_sso_warning', 'Hide SSO warning in inbox')}
+                name="hideInboxSsoWarning"
+                onChange={() => toggleSetting('hideInboxSsoWarning')}
+                tooltip={t(
+                  'settings.inbox.hide_sso_warning_help',
+                  'Hide the inbox banner when GitHub organization SSO limits notifications. You can still find authorization guidance in Accounts.',
                 )}
               />
             </SettingsList>
