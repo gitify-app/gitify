@@ -64,7 +64,11 @@ describe('portable configuration schema', () => {
     const { language, ...preferences } = settings;
     expect(Object.keys(DEFAULT_SETTINGS_STATE)).toEqual(Object.keys(preferences));
     expect(Object.keys(portable)).toEqual(Object.keys(filters));
-    expect(DEFAULT_SETTINGS_STATE).toMatchObject({ theme: Theme.SYSTEM, playSound: true });
+    expect(DEFAULT_SETTINGS_STATE).toMatchObject({
+      theme: Theme.SYSTEM,
+      playSound: true,
+      openGitifyShortcut: 'CommandOrControl+Shift+Alt+G',
+    });
     expect(Object.values(portable).every((values) => values.length === 0)).toBe(true);
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS_STATE)) {
       expect(preferences[key]).toMatchObject({ default: value });

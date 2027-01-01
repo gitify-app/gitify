@@ -122,7 +122,7 @@ const settings = z.strictObject({
         ),
       )
       .brand<'KeyboardAcceleratorShortcut'>(),
-    'CommandOrControl+Shift+G',
+    'CommandOrControl+Shift+Alt+G',
     'CommandOrControl, optional Shift then Alt, and a letter, digit, punctuation key, Space, Tab or F1\u2013F24. Separate keys with +.',
   ),
   showNotifications: toggle(true, 'Show desktop notifications for new unread items.'),
