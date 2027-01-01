@@ -85,7 +85,11 @@ export default defineConfig({
         test: {
           name: 'node [main, shared]',
           environment: 'node',
-          include: ['src/shared/**/*.test.{ts,tsx}', 'src/main/**/*.test.{ts,tsx}'],
+          include: [
+            'src/shared/**/*.test.{ts,tsx}',
+            'src/main/**/*.test.{ts,tsx}',
+            '.github/scripts/**/*.test.mjs',
+          ],
           setupFiles: [
             './src/__helpers__/electron-log.setup.ts',
             './src/__helpers__/restore-test-spies.setup.ts',
