@@ -157,6 +157,33 @@ describe('main/menu.ts', () => {
     await i18n.changeLanguage('en');
   });
 
+  it('relabels and republishes the menu without losing window or update state in Japanese', async () => {
+    menuBuilder.setAutomaticUpdatesEnabled(true);
+    vi.mocked(Menu.buildFromTemplate).mockReturnValue({} as Electron.Menu);
+    menuBuilder.buildMenu();
+    menuBuilder.setWindowVisibility(true);
+    menuBuilder.setCheckForUpdatesMenuEnabled(false);
+    menuBuilder.setDownloadingUpdateMenuVisibility(true);
+    await i18n.changeLanguage('ja');
+    const template = vi.mocked(Menu.buildFromTemplate).mock.calls.at(-1)?.[0] as (TemplateItem & {
+      visible?: boolean;
+      enabled?: boolean;
+    })[];
+    expect(template.find((item) => item.label === 'Gitify を表示')?.visible).toBe(false);
+    expect(template.find((item) => item.label === 'Gitify を非表示')?.visible).toBe(true);
+    expect(template.find((item) => item.label === 'アップデートを確認')?.enabled).toBe(false);
+    expect(template.find((item) => item.label === 'アップデートをダウンロード中…')?.visible).toBe(
+      true,
+    );
+    expect(template.find((item) => item.label === '開発者')?.submenu?.[0]).toMatchObject({
+      role: 'reload',
+      label: '再読み込み',
+      accelerator: 'CommandOrControl+R',
+    });
+    expect(menubar.setContextMenu).toHaveBeenCalled();
+    await i18n.changeLanguage('en');
+  });
+
   it('preserves the update preference and action across language events', async () => {
     vi.mocked(Menu.buildFromTemplate).mockReturnValue({} as Electron.Menu);
     menuBuilder.buildMenu();

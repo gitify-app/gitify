@@ -276,4 +276,19 @@ describe('renderer/components/notifications/NotificationFooter.tsx', () => {
     expect(time).toHaveAttribute('lang', 'zh-Hans');
     expect(time?.textContent).toBe('2020年1月1日');
   });
+
+  it('localizes an absolute date older than the relative-time threshold in Japanese', async () => {
+    const { container } = renderWithProviders(
+      <NotificationFooter
+        notification={{ ...mockGitifyNotification, updatedAt: '2020-01-01T00:00:00Z' }}
+      />,
+    );
+    await act(async () => {
+      await i18n.changeLanguage('ja');
+    });
+    const time = container.querySelector('relative-time');
+    expect(time).toHaveAttribute('prefix', '日付:');
+    expect(time).toHaveAttribute('lang', 'ja');
+    expect(time?.textContent).toBe('2020年1月1日');
+  });
 });

@@ -13,6 +13,7 @@ import { Constants } from '../../constants';
 
 import { useAccountsStore, useSettingsStore } from '../../stores';
 
+import i18n from '../../i18n';
 import * as comms from '../../utils/system/comms';
 import { InboxSettings } from './InboxSettings';
 
@@ -311,5 +312,14 @@ describe('renderer/components/settings/InboxSettings.tsx', () => {
         'Check for new notifications at this interval. Shorter intervals keep the list fresher but spend more API requests.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('formats the fetch interval duration in Japanese', async () => {
+    await act(async () => {
+      await i18n.changeLanguage('ja');
+      renderWithProviders(<InboxSettings />);
+    });
+
+    expect(screen.getByRole('button', { name: '取得間隔' })).toHaveTextContent('1分');
   });
 });

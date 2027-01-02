@@ -156,7 +156,7 @@ by the main or preload process.
 
 ### Translations
 
-Gitify's interface is translated through [i18next][i18next-website]. The app supports English and Simplified Chinese (`zh-Hans`). The main process stores the explicit language preference in `language.json` under the app’s user-data directory and resolves the system language when no preference is set. The renderer requests the resolved language from the main process before its first render. If the request fails or times out, the renderer starts in English.
+Gitify's interface is translated through [i18next][i18next-website]. The app supports English, Simplified Chinese (`zh-Hans`), and Japanese (`ja`). The main process stores the explicit language preference in `language.json` under the app’s user-data directory and resolves the system language when no preference is set. The renderer requests the resolved language from the main process before its first render. If the request fails or times out, the renderer starts in English.
 
 - Renderer translations live in `src/renderer/i18n/locales/<language>.json`. Native UI translations (`native:` keys) live in `src/shared/i18n/locales/<language>/native.json`. Main and renderer use separate i18next instances and load only their own resources.
 - Generate English resources from the code. Supply English text as the second argument of `t()` or the `defaults` prop on `<Trans>`.

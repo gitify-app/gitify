@@ -206,6 +206,32 @@ describe('main/updater.ts', () => {
     expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
   });
 
+  it('retranslates pending progress and new dialogs without repeating an existing prompt in Japanese', async () => {
+    vi.mocked(dialog.showMessageBox).mockResolvedValue({ response: 1, checkboxChecked: false });
+    await updater.setAutomaticUpdatesEnabled(true);
+    emit('download-progress', { percent: 37.25 });
+    expect(menubar.tray.setToolTip).toHaveBeenLastCalledWith('Gitify\nDownloading update: 37.25%');
+    await i18n.changeLanguage('ja');
+    expect(menubar.tray.setToolTip).toHaveBeenLastCalledWith(
+      'Gitify\nアップデートをダウンロード中: 37.25%',
+    );
+    emit('update-downloaded', { version: '1.2.3' });
+    expect(notificationOptions).toHaveBeenLastCalledWith({
+      title: '新しいアップデートのインストール準備ができました',
+      body: 'Gitify 1.2.3 をダウンロードしました。終了時にインストールされます。',
+    });
+    expect(dialog.showMessageBox).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        buttons: ['再起動', '後で', 'リリースノート'],
+        title: 'アプリのアップデート',
+      }),
+    );
+    await i18n.changeLanguage('en');
+    emit('update-downloaded', { version: '1.2.3' });
+    expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
+    expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
+  });
+
   it('does not restore disabled update progress after changing language', async () => {
     await updater.setAutomaticUpdatesEnabled(true);
     emit('download-progress', { percent: 37.25 });

@@ -5,16 +5,17 @@ import { DEFAULT_LANGUAGE, LANGUAGES, SUPPORTED_LANGUAGES } from './types';
 import i18n, { initializeLanguage, loadLanguageLocale, setLanguage } from './loader';
 
 describe('renderer/i18n', () => {
-  it('provides both supported languages', () => {
-    expect(SUPPORTED_LANGUAGES).toEqual(['en', 'zh-Hans']);
+  it('provides all supported languages', () => {
+    expect(SUPPORTED_LANGUAGES).toEqual(['en', 'zh-Hans', 'ja']);
     expect(DEFAULT_LANGUAGE).toBe('en');
     expect(LANGUAGES).toEqual([
       { label: 'English', value: 'en' },
       { label: '简体中文', value: 'zh-Hans' },
+      { label: '日本語', value: 'ja' },
     ]);
   });
 
-  it.each(['en', 'zh-Hans'] as const)(
+  it.each(['en', 'zh-Hans', 'ja'] as const)(
     'initializes %s from main without detecting or saving',
     async (language) => {
       vi.mocked(window.gitify.language.get).mockResolvedValueOnce({ language, preference: null });
@@ -39,7 +40,7 @@ describe('renderer/i18n', () => {
     expect(loadLanguageLocale()).toBe('zh-Hans');
   });
 
-  it.each(['en', 'zh-Hans'] as const)(
+  it.each(['en', 'zh-Hans', 'ja'] as const)(
     'waits for the authoritative response before switching to %s',
     async (language) => {
       const previous = language === 'en' ? 'zh-Hans' : 'en';
@@ -58,7 +59,7 @@ describe('renderer/i18n', () => {
     },
   );
 
-  it.each(['en', 'zh-Hans'] as const)(
+  it.each(['en', 'zh-Hans', 'ja'] as const)(
     'keeps active %s when saving in main fails',
     async (language) => {
       await i18n.changeLanguage(language);

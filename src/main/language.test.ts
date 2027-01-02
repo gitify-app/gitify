@@ -39,6 +39,8 @@ describe('native language authority', () => {
   it.each([
     ['en-GB', 'en'],
     ['zh-CN', 'zh-Hans'],
+    ['ja', 'ja'],
+    ['ja-JP', 'ja'],
   ] as const)('resolves %s without persisting an automatic choice', (system, language) => {
     environment.languages = [system];
     initializeMainLanguage();
@@ -48,7 +50,7 @@ describe('native language authority', () => {
     expect(logWarn).not.toHaveBeenCalled();
   });
 
-  it.each(['en', 'zh-Hans'] as const)(
+  it.each(['en', 'zh-Hans', 'ja'] as const)(
     'restores explicit %s before native UI starts',
     (language) => {
       fs.writeFileSync(filename, JSON.stringify({ preference: language }));

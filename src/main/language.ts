@@ -6,6 +6,7 @@ import { app } from 'electron';
 import { createInstance } from 'i18next';
 
 import enNative from '../shared/i18n/locales/en/native.json';
+import jaNative from '../shared/i18n/locales/ja/native.json';
 import zhHansNative from '../shared/i18n/locales/zh-Hans/native.json';
 import {
   DEFAULT_LANGUAGE,
@@ -21,6 +22,7 @@ void i18n.init({
   resources: {
     en: { native: enNative },
     'zh-Hans': { native: zhHansNative },
+    ja: { native: jaNative },
   },
   lng: DEFAULT_LANGUAGE,
   fallbackLng: DEFAULT_LANGUAGE,

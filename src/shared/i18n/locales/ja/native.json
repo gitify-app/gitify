@@ -1,0 +1,47 @@
+{
+  "common": {
+    "cancel": "キャンセル"
+  },
+  "menu": {
+    "check_updates": "アップデートを確認",
+    "developer": "開発者",
+    "devtools": "開発者ツールの切り替え",
+    "downloading_update": "アップデートをダウンロード中…",
+    "hide": "{{appName}} を非表示",
+    "install_update": "再起動してアップデートをインストール",
+    "logs": "アプリログを表示",
+    "no_updates": "利用可能なアップデートはありません",
+    "quit": "{{appName}} を終了",
+    "reload": "再読み込み",
+    "repository": "リポジトリを開く",
+    "reset": "{{appName}} をリセット",
+    "screenshot": "スクリーンショットを撮る",
+    "show": "{{appName}} を表示",
+    "view_releases": "リリースを表示",
+    "website": "ウェブサイトを開く"
+  },
+  "native": {
+    "do_not_move": "移動しない",
+    "move_applications": "アプリケーションフォルダに移動",
+    "move_applications_question": "アプリケーションフォルダに移動しますか？",
+    "reset_message": "{{appName}} をリセットしてもよろしいですか？すべてのアカウントからログアウトされます。"
+  },
+  "settings": {
+    "reset": {
+      "confirm": "リセット"
+    }
+  },
+  "updater": {
+    "available": "新しいアップデートが利用可能です",
+    "downloaded": "{{appName}} {{release}} をダウンロードしました",
+    "downloading": "アップデートをダウンロード中: {{percent}}%",
+    "later": "後で",
+    "notification_body": "{{appName}} {{version}} をダウンロードしました。終了時にインストールされます。",
+    "notification_title": "新しいアップデートのインストール準備ができました",
+    "ready": "新しいアップデートのインストール準備ができました",
+    "release_notes": "リリースノート",
+    "restart": "再起動",
+    "restart_detail": "アップデートを適用するには再起動してください。後でトレイメニューから再起動することもできます。",
+    "title": "アプリのアップデート"
+  }
+}

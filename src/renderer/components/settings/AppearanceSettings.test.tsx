@@ -60,6 +60,17 @@ describe('renderer/components/settings/AppearanceSettings.tsx', () => {
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
   });
 
+  it('switches between English and Japanese', async () => {
+    await act(async () => {
+      renderWithProviders(<AppearanceSettings />);
+    });
+
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Language' }), 'ja');
+    expect(screen.getByRole('combobox', { name: '言語' })).toHaveValue('ja');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '言語' }), 'en');
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('en');
+  });
+
   it('disables the selector until the main process saves the choice', async () => {
     let finish!: (value: Awaited<ReturnType<typeof window.gitify.language.set>>) => void;
     vi.mocked(window.gitify.language.set).mockReturnValueOnce(

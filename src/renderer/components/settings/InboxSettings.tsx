@@ -23,10 +23,11 @@ import {
 import { Banner, Button, ButtonGroup, IconButton, Stack, Text } from '@primer/react';
 
 import { formatDuration } from 'date-fns/formatDuration';
-import { zhCN, enUS } from 'date-fns/locale';
+import { enUS, ja, zhCN } from 'date-fns/locale';
 import { millisecondsToMinutes } from 'date-fns/millisecondsToMinutes';
 
 import { APPLICATION } from '../../../shared/constants';
+import type { Language } from '../../../shared/i18n/types';
 
 import { Constants } from '../../constants';
 
@@ -49,6 +50,12 @@ import { SettingsGroupHeading } from './SettingsGroupHeading';
 export function InboxSettings() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+
+  const durationLocales: Record<Language, typeof enUS> = {
+    en: enUS,
+    'zh-Hans': zhCN,
+    ja,
+  };
 
   // Account store values
   const accounts = useAccountsStore((s) => s.accounts);
@@ -128,7 +135,7 @@ export function InboxSettings() {
                   {
                     minutes: millisecondsToMinutes(fetchInterval),
                   },
-                  { locale: i18n.language === 'zh-Hans' ? zhCN : enUS },
+                  { locale: durationLocales[i18n.language as Language] ?? enUS },
                 )}
               </Button>
 
