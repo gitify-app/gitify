@@ -24,7 +24,7 @@
     "do_not_move": "移動しない",
     "move_applications": "アプリケーションフォルダに移動",
     "move_applications_question": "アプリケーションフォルダに移動しますか？",
-    "reset_message": "{{appName}} をリセットしてもよろしいですか？すべてのアカウントからログアウトされます"
+    "reset_message": "{{appName}} をリセットしてもよろしいですか？すべてのアカウントからログアウトされます。"
   },
   "settings": {
     "reset": {
