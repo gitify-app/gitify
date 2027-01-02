@@ -1,6 +1,6 @@
 export const DEFAULT_LANGUAGE: Language = 'en';
 
-export const SUPPORTED_LANGUAGES = ['en', 'zh-Hans'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'zh-Hans', 'ja'] as const;
 
 /** The supported application languages. */
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
@@ -26,6 +26,9 @@ export function matchLanguage(value: unknown): Language | undefined {
     const locale = new Intl.Locale(normalized);
     if (locale.language === 'en') {
       return 'en';
+    }
+    if (locale.language === 'ja') {
+      return 'ja';
     }
     if (locale.language !== 'zh') {
       return undefined;
